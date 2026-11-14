@@ -1,0 +1,51 @@
+- generic [ref=f1e1]:
+  - banner [ref=f1e2]:
+    - generic [ref=f1e3]:
+      - generic [ref=f1e4]: 营
+      - strong [ref=f1e5]: 内容运营工作台
+    - navigation "工作台导航" [ref=f1e6]:
+      - button "运营日历计划" [ref=f1e7] [cursor=pointer]
+      - button "公众号运营" [active] [ref=f1e8] [cursor=pointer]
+      - button "视频创作流水线" [ref=f1e9] [cursor=pointer]
+      - button "发布管理" [ref=f1e10] [cursor=pointer]
+      - button "数据看板" [ref=f1e11] [cursor=pointer]
+    - button "AI 协助" [ref=f1e12] [cursor=pointer]
+  - main [ref=f1e13]:
+    - generic [ref=f1e133]:
+      - generic [ref=f1e134]:
+        - generic [ref=f1e135]:
+          - heading "文章编辑预览" [level=1] [ref=f1e136]
+          - text: 已保存
+        - generic [ref=f1e137]:
+          - combobox "选择文章" [ref=f1e138] [cursor=pointer]:
+            - option "未命名文章"
+          - button "新建文章" [ref=f1e139] [cursor=pointer]
+          - button "保存草稿" [ref=f1e140] [cursor=pointer]
+          - button "导出当前编辑" [ref=f1e141] [cursor=pointer]
+          - button "导出生成版本" [ref=f1e142] [cursor=pointer]
+          - button "加入今日计划" [ref=f1e143] [cursor=pointer]
+          - button "手机预览" [ref=f1e144] [cursor=pointer]
+      - generic [ref=f1e145]:
+        - button "B" [ref=f1e146] [cursor=pointer]
+        - button "I" [ref=f1e147] [cursor=pointer]
+        - button "H1" [ref=f1e148] [cursor=pointer]
+        - button "H2" [ref=f1e149] [cursor=pointer]
+        - button "引用" [ref=f1e150] [cursor=pointer]
+        - button "链接" [ref=f1e151] [cursor=pointer]
+        - button "撤销" [ref=f1e152] [cursor=pointer]
+        - button "重做" [ref=f1e153] [cursor=pointer]
+        - button "插入图片" [ref=f1e154] [cursor=pointer]
+        - button "AI 协助" [ref=f1e155] [cursor=pointer]
+        - combobox "主题样式" [ref=f1e156] [cursor=pointer]:
+          - option "经典蓝" [selected]
+          - option "清新绿"
+          - option "珊瑚红"
+          - option "雅致紫"
+      - text: 在这里开始写作，也可以通过 AI 协助创作。
+      - region "文章生成预览" [ref=f1e157]:
+        - generic [ref=f1e158]:
+          - generic [ref=f1e161]:
+            - strong [ref=f1e162]: AI 文章预览
+            - status [ref=f1e163]: 正在准备
+          - button "返回编辑" [expanded] [ref=f1e164] [cursor=pointer]
+        - generic [ref=f1e165]: 正在准备文章内容

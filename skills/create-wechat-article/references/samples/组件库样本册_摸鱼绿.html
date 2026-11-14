@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>公众号排版组件库 · 摸鱼绿样本册</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 48px 24px 90px; background: #F1F4F2;
+    font-family: -apple-system, "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+    color: #111827; -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  .head { margin-bottom: 34px; }
+  .head h1 { font-size: 25px; font-weight: 700; margin: 0 0 10px; letter-spacing: -0.4px; }
+  .head p { font-size: 13.5px; line-height: 1.85; color: #5F6B66; margin: 0 0 18px; }
+  .stats { display: flex; gap: 10px; }
+  .stat { flex: 1; background: #fff; border: 1px solid #E3E8E5; border-radius: 10px; padding: 12px 14px; }
+  .stat b { display: block; font-size: 19px; color: #059669; font-weight: 700; }
+  .stat span { font-size: 11.5px; color: #7A857F; }
+
+  .spec { margin-bottom: 14px; }
+  .tag {
+    display: flex; align-items: baseline; gap: 10px;
+    padding: 0 2px 9px;
+  }
+  .tag .no {
+    font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: #059669;
+    background: #E7F6EF; border-radius: 4px; padding: 2px 7px; font-weight: 600;
+  }
+  .tag .nm { font-size: 13px; font-weight: 600; color: #1F2A25; }
+  .tag .id { font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: #A0AAA5; }
+  .tag .use { margin-left: auto; font-size: 11.5px; color: #8A948F; }
+
+  .demo {
+    background: #fff; border: 1px solid #E3E8E5; border-radius: 12px;
+    padding: 22px 20px; margin-bottom: 26px;
+  }
+  .demo .inner { max-width: 460px; margin: 0 auto; }
+  .note { font-size: 12px; color: #9AA4A0; line-height: 1.75; margin: 10px 0 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <h1>组件库样本册 · 摸鱼绿</h1>
+    <p>下面是这套主题里各组件的真实渲染效果，代码全部来自 <code style="background:#E7F6EF;padding:1px 5px;border-radius:3px;font-size:12px;">references/theme-moyu-green.md</code>，装配时逐块取用、替换占位文案。灰色标签行是组件名与用途，只在这个样本册里出现，正式排版会被去掉。</p>
+    <div class="stats">
+      <div class="stat"><b>13</b><span>组件族</span></div>
+      <div class="stat"><b>40+</b><span>可选组件</span></div>
+      <div class="stat"><b>9</b><span>通用增量件</span></div>
+      <div class="stat"><b>0</b><span>依赖 class</span></div>
+    </div>
+  </div>
+
+  <!-- 01 封面 -->
+  <div class="spec">
+    <div class="tag"><span class="no">02</span><span class="nm">封面</span><span class="id">cover-breaking</span><span class="use">文章开头唯一的视觉锚点</span></div>
+    <div class="demo"><div class="inner">
+      <section style="background:#fff;border:1.5px solid rgba(5,150,105,0.15);border-radius:20px;overflow:hidden;box-shadow:0 4px 20px rgba(0,0,0,0.06);">
+        <section style="padding:26px 24px 22px;">
+          <section style="display:flex;align-items:center;margin-bottom:20px;">
+            <span style="width:6px;height:6px;background:#059669;border-radius:50%;"></span>
+            <span style="font-size:10px;font-weight:700;letter-spacing:3px;color:#059669;margin-left:8px;">AI 观察</span>
+            <section style="flex:1;height:1px;background:linear-gradient(to right,rgba(5,150,105,0.15),transparent);margin-left:10px;"></section>
+            <span style="font-size:9px;color:#D1D5DB;font-weight:600;">11 / 09</span>
+          </section>
+          <p style="font-size:14px;color:#D1D5DB;margin:0 0 5px;text-decoration:line-through;letter-spacing:0.5px;">模型越贵，落地越快</p>
+          <p style="font-size:23px;font-weight:900;color:#111827;margin:0;line-height:1.1;letter-spacing:-1.5px;">模型便宜了十倍，</p>
+          <p style="font-size:23px;font-weight:900;color:#059669;margin:0 0 14px;line-height:1.1;letter-spacing:-1.5px;">落地却更贵了</p>
+          <section style="width:46px;height:3px;background:linear-gradient(to right,#059669,#34D399);border-radius:2px;margin-bottom:11px;"></section>
+          <p style="font-size:12px;color:#9CA3AF;margin:0;line-height:1.7;">算力降价 · 试点困境 · 信任真空</p>
+        </section>
+        <section style="background:linear-gradient(135deg,#059669,#10B981);padding:11px 24px;display:flex;align-items:center;justify-content:space-between;">
+          <p style="font-size:11px;color:rgba(255,255,255,0.92);margin:0;font-weight:600;">EasyAIOS　行业观察</p>
+          <section style="display:flex;">
+            <span style="background:rgba(255,255,255,0.2);padding:1px 6px;border-radius:3px;font-size:8px;color:#fff;font-weight:600;">TOKEN</span>
+            <span style="background:rgba(255,255,255,0.2);padding:1px 6px;border-radius:3px;font-size:8px;color:#fff;font-weight:600;margin-left:4px;">TRUST</span>
+          </section>
+        </section>
+      </section>
+      <p class="note">要点：划线旧认知 → 主标题两行（第二行绿色）→ 渐变短线 → 关键词条 → 底部品牌条。右侧还可选配 110px 方图。</p>
+    </div></div>
+  </div>
+
+  <!-- 02 目录 -->
+  <div class="spec">
+    <div class="tag"><span class="no">03</span><span class="nm">横向滚动目录</span><span class="id">toc-scroll</span><span class="use">长文开篇定位</span></div>
+    <div class="demo"><div class="inner">
+      <section style="background:#F9FAFB;border:1px solid #F3F4F6;border-radius:12px;padding:14px 16px;margin-bottom:16px;">
+        <p style="font-size:10px;font-weight:700;letter-spacing:2px;color:#9CA3AF;margin:0 0 10px;">本篇目录</p>
+        <section style="display:flex;">
+          <section style="flex:1;border-left:2px solid #059669;padding-left:9px;">
+            <p style="font-size:11px;color:#059669;margin:0 0 2px;font-weight:700;">01</p>
+            <p style="font-size:11.5px;color:#374151;margin:0;line-height:1.4;">便宜的是 token</p>
+          </section>
+          <section style="flex:1;border-left:2px solid #E5E7EB;padding-left:9px;">
+            <p style="font-size:11px;color:#9CA3AF;margin:0 0 2px;font-weight:700;">02</p>
+            <p style="font-size:11.5px;color:#6B7280;margin:0;line-height:1.4;">账本的另一页</p>
+          </section>
+          <section style="flex:1;border-left:2px solid #E5E7EB;padding-left:9px;">
+            <p style="font-size:11px;color:#9CA3AF;margin:0 0 2px;font-weight:700;">03</p>
+            <p style="font-size:11.5px;color:#6B7280;margin:0;line-height:1.4;">空档是信任</p>
+          </section>
+        </section>
+      </section>
+      <p class="note">当前章节用绿竖条高亮，其余降为灰。章节数超过 4 个时改为横向滚动条。</p>
+    </div></div>
+  </div>
+
+  <!-- 03 章节标题 -->
+  <div class="spec">
+    <div class="tag"><span class="no">04</span><span class="nm">章节标题</span><span class="id">chapter-title</span><span class="use">每个 ## 标题的固定形态</span></div>
+    <div class="demo"><div class="inner">
+      <section style="background:#ECFDF5;border-left:4px solid #059669;border-radius:0 8px 8px 0;padding:12px 16px;margin-bottom:14px;">
+        <span style="font-size:10px;font-weight:800;color:#059669;letter-spacing:1px;">01</span>
+        <span style="font-size:16px;font-weight:800;color:#111827;margin-left:8px;">便宜的是 token</span>
+        <p style="font-size:9.5px;color:#6EE7B7;letter-spacing:2px;margin:3px 0 0 26px;font-weight:700;">THE PRICE OF INTELLIGENCE</p>
+      </section>
+      <p class="note">浅绿底 + 左粗边 + 编号 + 英文小标。编号由 <code style="background:#F3F4F6;padding:1px 4px;border-radius:3px;font-size:11px;">##</code> 出现顺序自动分配，末章固定用「///」。</p>
+    </div></div>
+  </div>
+
+  <!-- 04 正文 -->
+  <div class="spec">
+    <div class="tag"><span class="no">05</span><span class="nm">正文段落</span><span class="id">paragraph</span><span class="use">所有普通段落</span></div>
+    <div class="demo"><div class="inner">
+      <p style="font-size:15px;line-height:2;color:#374151;margin:0;text-align:justify;">上周三条降价新闻挤在同一周发生。把这三件事放在一起看，结论只有一句：<span style="border-bottom:2px solid #A7F3D0;font-weight:600;color:#111827;">能力不再是稀缺品</span>。真正稀缺的东西，往往不在采购单上。</p>
+      <p class="note">15px / 行高 2 / 两端对齐。每段标 1–3 个关键词，用绿色下划线；整段划线或漏标都算失败。</p>
+    </div></div>
+  </div>
+
+  <!-- 05 行内强调 -->
+  <div class="spec">
+    <div class="tag"><span class="no">06</span><span class="nm">行内强调</span><span class="id">inline ×9</span><span class="use">9 种变体，按语义分工</span></div>
+    <div class="demo"><div class="inner">
+      <p style="font-size:14px;line-height:2.2;color:#374151;margin:0 0 4px;">① 绿色加粗：<span style="color:#059669;font-weight:700;">核心结论</span>　→ 用在关键判断</p>
+      <p style="font-size:14px;line-height:2.2;color:#374151;margin:0 0 4px;">② 背景标签：<span style="background:#ECFDF5;color:#059669;font-weight:600;padding:1px 6px;border-radius:4px;">产品名</span>　→ 用在名词</p>
+      <p style="font-size:14px;line-height:2.2;color:#374151;margin:0 0 4px;">③ 黄色渐变：<span style="background:linear-gradient(to top,#FDE68A 40%,transparent 40%);font-weight:600;">最想让读者停一下</span>　→ 每段最多 1 处</p>
+      <p style="font-size:14px;line-height:2.2;color:#374151;margin:0 0 4px;">④ 底部高亮：<span style="border-bottom:3px solid #FDE68A;font-weight:600;">强调短语</span>　→ 视觉比下划线重</p>
+      <p style="font-size:14px;line-height:2.2;color:#374151;margin:0 0 4px;">⑤ 绿色下划线：<span style="border-bottom:2px solid #A7F3D0;font-weight:600;">关键词</span>　→ 正文默认标记</p>
+      <p style="font-size:14px;line-height:2.2;color:#374151;margin:0 0 4px;">⑥ 红色下划线：<span style="border-bottom:2px solid #FECACA;font-weight:600;">否定与风险</span>　→ 对比项专用</p>
+      <p style="font-size:14px;line-height:2.2;color:#374151;margin:0;">⑦ 行内代码：<code style="background:#F3F4F6;color:#059669;padding:1px 5px;border-radius:4px;font-family:ui-monospace,Menlo,monospace;font-size:12.5px;">npm install</code>　⑧ 删除线：<span style="text-decoration:line-through;color:#9CA3AF;">过时概念</span></p>
+      <p class="note">同一段里最多叠加两种强调，超过就变成花脸。删除线只用于「旧认知被推翻」这一种语义。</p>
+    </div></div>
+  </div>
+
+  <!-- 06 标签组 -->
+  <div class="spec">
+    <div class="tag"><span class="no">07</span><span class="nm">内容标签</span><span class="id">step / case / skill</span><span class="use">给段落贴语义标签</span></div>
+    <div class="demo"><div class="inner">
+      <p style="margin:0 0 10px;"><span style="background:#059669;color:#fff;font-size:9px;font-weight:800;letter-spacing:1px;padding:3px 8px;border-radius:4px;">STEP 01</span><span style="font-size:13.5px;font-weight:700;color:#111827;margin-left:8px;">先冻结采购预算</span></p>
+      <p style="margin:0 0 10px;"><span style="background:#FEF3C7;color:#D97706;font-size:9px;font-weight:800;letter-spacing:1px;padding:3px 8px;border-radius:4px;">CASE</span><span style="font-size:13.5px;font-weight:700;color:#111827;margin-left:8px;">某制造业客户的三次试点</span></p>
+      <p style="margin:0;"><span style="background:#ECFDF5;color:#059669;font-size:9px;font-weight:800;letter-spacing:1px;padding:3px 8px;border-radius:4px;">TOOL</span><span style="font-size:13.5px;font-weight:700;color:#111827;margin-left:8px;">治理台账模板</span></p>
+      <p class="note">STEP 走绿实心、CASE 走琥珀、TOOL/SKILL 走浅绿描边，三个色阶对应三种内容性质。</p>
+    </div></div>
+  </div>
+
+  <!-- 07 引用 -->
+  <div class="spec">
+    <div class="tag"><span class="no">09</span><span class="nm">引用与亮点</span><span class="id">quote-box / oneliner</span><span class="use">金句、转述、一句话结论</span></div>
+    <div class="demo"><div class="inner">
+      <section style="background:#F9FAFB;border-left:3px solid #D1D5DB;padding:14px 16px;margin-bottom:14px;">
+        <p style="font-size:13px;line-height:1.9;color:#6B7280;margin:0;">「试点的成功率和生产的成功率，是两个不同的指标。」</p>
+      </section>
+      <section style="background:#ECFDF5;border:1px solid #A7F3D0;border-radius:12px;padding:20px;text-align:center;">
+        <p style="font-size:17px;font-weight:800;color:#065F46;line-height:1.6;margin:0;">便宜的是算力，贵的是信任。</p>
+        <p style="font-size:10px;color:#6EE7B7;letter-spacing:2px;margin:8px 0 0;font-weight:700;">THE REAL COST</p>
+      </section>
+      <p class="note">上：灰底转述；下：一句话亮点卡，用于章节收尾或全文立论，全文不超过 2 处。</p>
+    </div></div>
+  </div>
+
+  <!-- 08 提示 -->
+  <div class="spec">
+    <div class="tag"><span class="no">10</span><span class="nm">提示与警示</span><span class="id">warn / green-tip / info</span><span class="use">踩坑点、注意事项</span></div>
+    <div class="demo"><div class="inner">
+      <section style="background:#FFFBEB;border-left:3px solid #F59E0B;border-radius:0 8px 8px 0;padding:14px 16px;margin-bottom:12px;">
+        <p style="font-size:9.5px;font-weight:800;color:#D97706;letter-spacing:1px;margin:0 0 5px;">注意</p>
+        <p style="font-size:13px;line-height:1.85;color:#78350F;margin:0;">预算批下来那一刻，往往才是评估真正开始的时候。</p>
+      </section>
+      <section style="background:#F0FDF4;border-left:3px solid #22C55E;border-radius:0 8px 8px 0;padding:14px 16px;">
+        <p style="font-size:9.5px;font-weight:800;color:#16A34A;letter-spacing:1px;margin:0 0 5px;">建议</p>
+        <p style="font-size:13px;line-height:1.85;color:#14532D;margin:0;">先把一个场景跑满 90 天，再谈第二个。</p>
+      </section>
+      <p class="note">黄色只给风险，绿色只给建议，红色只给否定结论。三种颜色不许互换语义。</p>
+    </div></div>
+  </div>
+
+  <!-- 09 流程 -->
+  <div class="spec">
+    <div class="tag"><span class="no">11b</span><span class="nm">流程卡片</span><span class="id">flow-cards</span><span class="use">三步法、执行路径</span></div>
+    <div class="demo"><div class="inner">
+      <section style="background:#F9FAFB;border:1px solid #F3F4F6;border-radius:12px;padding:16px;margin-bottom:12px;">
+        <section style="display:flex;align-items:center;">
+          <section style="flex:1;text-align:center;padding:10px 8px;background:#fff;border:1px solid #E5E7EB;border-radius:8px;">
+            <p style="font-size:12.5px;font-weight:800;color:#111827;margin:0 0 3px;">定场景</p>
+            <p style="font-size:9.5px;color:#9CA3AF;margin:0;line-height:1.5;">只选一个</p>
+          </section>
+          <section style="color:#D1D5DB;font-size:13px;padding:0 5px;">→</section>
+          <section style="flex:1;text-align:center;padding:10px 8px;background:#fff;border:1px solid #E5E7EB;border-radius:8px;">
+            <p style="font-size:12.5px;font-weight:800;color:#111827;margin:0 0 3px;">跑满 90 天</p>
+            <p style="font-size:9.5px;color:#9CA3AF;margin:0;line-height:1.5;">看留存不看 demo</p>
+          </section>
+          <section style="color:#D1D5DB;font-size:13px;padding:0 5px;">→</section>
+          <section style="flex:1;text-align:center;padding:10px 8px;background:#ECFDF5;border:1px solid #A7F3D0;border-radius:8px;">
+            <p style="font-size:12.5px;font-weight:800;color:#059669;margin:0 0 3px;">再谈扩张</p>
+            <p style="font-size:9.5px;color:#6B7280;margin:0;line-height:1.5;">复制到第二场景</p>
+          </section>
+        </section>
+        <p style="font-size:11px;color:#9CA3AF;text-align:center;margin:11px 0 0;">箭头可换 × 做对比型布局</p>
+      </section>
+      <p class="note">末节点用浅绿高亮表示「终点/收益」，前序节点统一白底灰边。</p>
+    </div></div>
+  </div>
+
+  <!-- 10 三列对比 -->
+  <div class="spec">
+    <div class="tag"><span class="no">11c</span><span class="nm">三列对比卡</span><span class="id">three-col-cards</span><span class="use">方案对比、优劣势</span></div>
+    <div class="demo"><div class="inner">
+      <section style="background:#F9FAFB;padding:14px;border-radius:12px;border:1px solid #F3F4F6;">
+        <section style="display:flex;justify-content:center;">
+          <section style="flex:1;text-align:center;padding:10px 6px;background:linear-gradient(135deg,#059669,#10B981);border-radius:8px;margin-right:5px;">
+            <p style="font-size:12px;font-weight:800;color:#fff;margin:0 0 3px;">自建</p>
+            <p style="font-size:9.5px;color:rgba(255,255,255,0.85);margin:0;line-height:1.5;">可控，慢</p>
+          </section>
+          <section style="flex:1;text-align:center;padding:10px 6px;background:#fff;border:1px solid #E5E7EB;border-radius:8px;margin-right:5px;">
+            <p style="font-size:12px;font-weight:800;color:#111827;margin:0 0 3px;">采购</p>
+            <p style="font-size:9.5px;color:#9CA3AF;margin:0;line-height:1.5;">快，绑死</p>
+          </section>
+          <section style="flex:1;text-align:center;padding:10px 6px;background:#fff;border:1px solid #E5E7EB;border-radius:8px;">
+            <p style="font-size:12px;font-weight:800;color:#111827;margin:0 0 3px;">混合</p>
+            <p style="font-size:9.5px;color:#9CA3AF;margin:0;line-height:1.5;">折中</p>
+          </section>
+        </section>
+      </section>
+      <p class="note">只给一列上色，作为「推荐项」；三列全上色就等于没有重点。</p>
+    </div></div>
+  </div>
+
+  <!-- 11 时间线 -->
+  <div class="spec">
+    <div class="tag"><span class="no">11d</span><span class="nm">时间线</span><span class="id">timeline</span><span class="use">演进、版本、事件序列</span></div>
+    <div class="demo"><div class="inner">
+      <section style="border-left:2px solid #E5E7EB;padding-left:16px;">
+        <section style="position:relative;margin-bottom:14px;">
+          <span style="position:absolute;left:-22px;top:4px;width:8px;height:8px;background:#059669;border-radius:50%;"></span>
+          <p style="font-size:11px;color:#059669;font-weight:800;margin:0 0 2px;letter-spacing:1px;">2024</p>
+          <p style="font-size:13px;color:#374151;line-height:1.7;margin:0;">试点阶段，指标看 demo 效果。</p>
+        </section>
+        <section style="position:relative;margin-bottom:14px;">
+          <span style="position:absolute;left:-22px;top:4px;width:8px;height:8px;background:#059669;border-radius:50%;"></span>
+          <p style="font-size:11px;color:#059669;font-weight:800;margin:0 0 2px;letter-spacing:1px;">2025</p>
+          <p style="font-size:13px;color:#374151;line-height:1.7;margin:0;">进入生产，指标换成留存与成本。</p>
+        </section>
+        <section style="position:relative;">
+          <span style="position:absolute;left:-22px;top:4px;width:8px;height:8px;background:#D1D5DB;border-radius:50%;"></span>
+          <p style="font-size:11px;color:#9CA3AF;font-weight:800;margin:0 0 2px;letter-spacing:1px;">2026</p>
+          <p style="font-size:13px;color:#6B7280;line-height:1.7;margin:0;">治理成为主线，预算开始收紧。</p>
+        </section>
+      </section>
+      <p class="note">实心点表示已发生，灰点表示进行中；竖线贴左边，不画成横向时间轴。</p>
+    </div></div>
+  </div>
+
+  <!-- 12 代码块 -->
+  <div class="spec">
+    <div class="tag"><span class="no">通用</span><span class="nm">代码块</span><span class="id">common · code</span><span class="use">Prompt、命令、配置</span></div>
+    <div class="demo"><div class="inner">
+      <section style="background:#1F2937;border-radius:10px;padding:14px 16px;margin-bottom:12px;">
+        <p style="font-size:9.5px;color:#6B7280;letter-spacing:1.5px;margin:0 0 8px;font-weight:700;">PROMPT</p>
+        <p style="font-size:12.5px;line-height:1.85;color:#D1D5DB;margin:0;font-family:ui-monospace,Menlo,monospace;">你是一名落地顾问。请把下面的场景拆成三个可验证的指标，每个指标给出数据来源。</p>
+      </section>
+      <section style="background:#F9FAFB;border:1px solid #E5E7EB;border-radius:8px;padding:10px 14px;">
+        <code style="font-size:12.5px;color:#059669;font-family:ui-monospace,Menlo,monospace;">pip install easywork-sdk</code>
+      </section>
+      <p class="note">深色块给长代码/Prompt，浅色块给单行命令。来自所有主题共用的通用增量库。</p>
+    </div></div>
+  </div>
+
+  <!-- 13 结尾 -->
+  <div class="spec">
+    <div class="tag"><span class="no">13a</span><span class="nm">结尾三连区</span><span class="id">footer-cta</span><span class="use">每篇固定收尾</span></div>
+    <div class="demo"><div class="inner">
+      <section style="background:#F9FAFB;border:1px solid #E5E7EB;border-radius:16px;padding:24px 20px;text-align:center;">
+        <p style="font-size:12.5px;font-weight:bold;color:#111827;margin:0 0 16px;line-height:1.7;">既然看到这里了，如果觉得有用，随手点个赞、在看、转发三连吧。</p>
+        <section style="display:flex;justify-content:center;">
+          <section style="text-align:center;margin:0 14px;">
+            <section style="width:38px;height:38px;background:#fff;border-radius:11px;border:1px solid #F3F4F6;margin:0 auto 5px;"></section>
+            <span style="font-size:9.5px;font-weight:600;color:#4B5563;">点赞</span>
+          </section>
+          <section style="text-align:center;margin:0 14px;">
+            <section style="width:38px;height:38px;background:#fff;border-radius:11px;border:1px solid #F3F4F6;margin:0 auto 5px;"></section>
+            <span style="font-size:9.5px;font-weight:600;color:#4B5563;">在看</span>
+          </section>
+          <section style="text-align:center;margin:0 14px;">
+            <section style="width:38px;height:38px;background:#fff;border-radius:11px;border:1px solid #F3F4F6;margin:0 auto 5px;"></section>
+            <span style="font-size:9.5px;font-weight:600;color:#059669;">转发</span>
+          </section>
+        </section>
+      </section>
+      <p class="note">正式版本里三个方块是内联 SVG 图标，微信支持，原样保留。整套文案固定，不逐篇改写。</p>
+    </div></div>
+  </div>
+
+  <div style="background:#fff;border:1px solid #E3E8E5;border-radius:12px;padding:22px 24px;margin-top:34px;">
+    <p style="margin:0 0 10px;font-size:14px;font-weight:700;">库里还有什么没有画出来</p>
+    <p style="margin:0;font-size:13px;line-height:1.95;color:#5F6B66;">表格（淡色表头）、胶囊列表、工具说明卡、数字编号列表、图片容器与说明、视频卡片、品牌尾图、绿色信息框、横向目录滚动条、小节黄色下划线标题。加上通用增量库里的三种代码块、三种图片组件、五种小标签标题，总量在 40 个以上，按文章类型组合调用。</p>
+  </div>
+
+</div>
+</body>
+</html>

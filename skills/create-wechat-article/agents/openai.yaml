@@ -1,0 +1,4 @@
+interface:
+  display_name: "公众号三步写作与排版"
+  short_description: "依次选择字数、配图提示词和配色，根据主题另拟标题并生成可复制公众号文章"
+  default_prompt: "使用 $create-wechat-article 帮我做一个学习方法主题的公众号文章，先依次让我选择字数、配图提示词和配色，再直接生成原稿与复制预览。"

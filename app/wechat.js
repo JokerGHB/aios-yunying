@@ -1,0 +1,116 @@
+const esc = (s='') => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+export async function mountWechat(root, api) {
+  let article, timer, saving=Promise.resolve(), dirty=false, disposed=false, reviewing=false
+  const list = await api.listArticles(), items = Array.isArray(list) ? list : list.articles || []
+  article = items.length ? await api.getArticle(items[0].id) : await api.createArticle()
+  root.innerHTML = `<div class="wechat-layout"><section class="wechat-panel"><div class="wechat-header"><div><h1>文章编辑预览</h1><span id="save-status">已保存</span></div><div class="wechat-actions"><select id="article-select" aria-label="选择文章"></select><button id="new-article">新建文章</button><button id="save-article">保存草稿</button><button id="export-current">导出当前编辑</button><button id="exports">导出生成版本</button><button id="add-calendar">加入今日计划</button><button id="preview" class="primary">手机预览</button></div></div><div class="wechat-toolbar"><button data-command="bold" title="加粗"><b>B</b></button><button data-command="italic" title="斜体"><i>I</i></button><button data-block="h1">H1</button><button data-block="h2">H2</button><button data-block="blockquote">引用</button><button data-command="createLink">链接</button><button data-command="undo" title="撤销">撤销</button><button data-command="redo" title="重做">重做</button><button id="insert-image">插入图片</button><input id="image-file" type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden><button id="open-ai">AI 协助</button></div><input id="article-title" class="article-title" placeholder="文章标题"><div id="editor" class="article-editor" contenteditable="true" data-placeholder="在这里开始写作，也可以通过 AI 协助创作。"></div></section></div>`
+  const editor=root.querySelector('#editor'), title=root.querySelector('#article-title'), status=root.querySelector('#save-status'), select=root.querySelector('#article-select')
+  const live = document.createElement('section')
+  live.className = 'generation-preview'
+  live.hidden = true
+  live.setAttribute('aria-label', '文章生成预览')
+  live.innerHTML = `<div class="generation-bar"><div class="generation-heading"><span class="generation-indicator" aria-hidden="true"></span><div><strong>AI 文章预览</strong><span class="generation-status" role="status" aria-atomic="true">正在准备</span></div></div><button type="button" class="generation-switch">返回编辑</button></div><div class="generation-paper"><div class="generation-content"><div class="generation-placeholder">正在准备文章</div></div></div>`
+  root.querySelector('.wechat-panel').append(live)
+  const liveContent = live.querySelector('.generation-content'), liveStatus = live.querySelector('.generation-status'), switchView = live.querySelector('.generation-switch')
+  let liveVisible = false, liveTask = '', liveSuppressed = '', handledLiveTask = '', pollingGeneration = false
+  function setLiveVisible(visible) {
+    liveVisible = visible
+    live.classList.toggle('generation-preview-collapsed', !visible)
+    live.querySelector('.generation-paper').hidden = !visible
+    switchView.textContent = visible ? '返回编辑' : '查看生成进度'
+    switchView.setAttribute('aria-expanded', String(visible))
+    title.hidden = visible
+    editor.hidden = visible
+  }
+  switchView.onclick = () => { liveSuppressed = liveVisible ? liveTask : ''; setLiveVisible(!liveVisible) }
+  const showList = () => { const all=[article,...items.filter(x=>x.id!==article.id)]; select.innerHTML=all.map(a=>`<option value="${esc(a.id)}">${esc(a.title||'未命名文章')}</option>`).join('');select.value=article.id }
+  const theme = document.createElement('select'); theme.title='主题样式'; theme.setAttribute('aria-label','主题样式'); theme.innerHTML='<option value="#4f6ef7">经典蓝</option><option value="#10876f">清新绿</option><option value="#ba5668">珊瑚红</option><option value="#805da2">雅致紫</option>';root.querySelector('.wechat-toolbar').append(theme)
+  const display = () => { title.value=article.title||'';editor.innerHTML=article.html||'';theme.value=article.theme||'#4f6ef7';editor.style.setProperty('--article-theme',theme.value);dirty=false;status.textContent='已保存';showList() }
+  const save = async () => { clearTimeout(timer);if(!dirty)return saving;const id=article.id, html=editor.innerHTML, name=title.value.trim()||'未命名文章', chosenTheme=theme.value, expectedVersion=article.version||0;saving=saving.catch(()=>{}).then(async()=>{status.textContent='保存中';const updated=await api.saveArticle(id,{title:name,html,theme:chosenTheme,expectedVersion});if(article.id===id){article={...article,...updated};dirty=editor.innerHTML!==html||title.value.trim()!==name||theme.value!==chosenTheme;status.textContent=dirty?'未保存':'已保存';showList()}}).catch(e=>{status.textContent=`保存失败：${e.message}`;throw e});return saving }
+  const changed = () => {dirty=true;status.textContent='未保存';clearTimeout(timer);timer=setTimeout(()=>save().catch(()=>{}),700)}
+  theme.onchange=()=>{editor.style.setProperty('--article-theme',theme.value);changed()}
+  title.addEventListener('input',changed);editor.addEventListener('input',changed)
+  root.querySelector('.wechat-toolbar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;editor.focus();if(b.dataset.command){let value=null;if(b.dataset.command==='createLink'){value=prompt('输入链接地址');if(!value)return;if(!/^https?:\/\//i.test(value)){alert('请输入以 http:// 或 https:// 开头的链接');return}}document.execCommand(b.dataset.command,false,value);changed()}if(b.dataset.block){document.execCommand('formatBlock',false,b.dataset.block);changed()}})
+  root.querySelector('#save-article').onclick=()=>save().catch(e=>alert(e.message))
+  root.querySelector('#export-current').onclick=async()=>{try{await save();const blob=new Blob([editor.innerHTML],{type:'text/html;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`${(title.value.trim()||'公众号文章').replace(/[\\/:*?"<>|]/g,'_')}_当前编辑.html`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}catch(e){alert(e.message)}}
+  root.querySelector('#new-article').onclick=async()=>{try{await save();items.unshift(article);article=await api.createArticle();display()}catch(e){alert(e.message)}}
+  select.onchange=async()=>{try{const id=select.value;await save();items.push(article);article=await api.getArticle(id);display()}catch(e){alert(e.message);select.value=article.id}}
+  root.querySelector('#open-ai').onclick=()=>api.openAI()
+  root.querySelector('#exports').onclick=async()=>{try{const versions=await api.listExports(article.id);if(!versions.length){alert('尚无 AI 生成版本');return}const dialog=document.createElement('dialog');dialog.className='calendar-dialog';dialog.innerHTML=`<h2>导出生成版本</h2><p>这些文件来自 AI 生成时的版本，不包含之后的手工修改。</p><select aria-label="选择生成版本">${versions.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('')}</select><div class="dialog-actions">${[['markdown','原稿'],['html','排版 HTML'],['preview','预览 HTML'],['json','article.json']].map(([k,label])=>`<button data-kind="${k}">${label}</button>`).join('')}<button data-close>关闭</button></div>`;dialog.querySelector('[data-close]').onclick=()=>dialog.close();dialog.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{const a=document.createElement('a');a.href=api.exportUrl(article.id,dialog.querySelector('select').value,b.dataset.kind);a.click()});dialog.onclose=()=>dialog.remove();root.append(dialog);dialog.showModal()}catch(e){alert(e.message)}}
+  root.querySelector('#insert-image').onclick=()=>root.querySelector('#image-file').click()
+  const insertImage=async file=>{if(!file)return;try{const result=await api.uploadAsset(article.id,file);editor.focus();document.execCommand('insertImage',false,result.url);changed()}catch(err){alert(err.message)}}
+  root.querySelector('#image-file').onchange=async e=>{await insertImage(e.target.files[0]);e.target.value=''}
+  editor.addEventListener('dragover',e=>e.preventDefault());editor.addEventListener('drop',e=>{if(e.dataTransfer.files.length){e.preventDefault();insertImage(e.dataTransfer.files[0])}})
+  root.querySelector('#add-calendar').onclick=async()=>{try{await save();const d=new Date(), date=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;await api.addToCalendar({date,title:`公众号：${article.title}`,type:'article',articleId:article.id});alert('已加入今日计划')}catch(e){alert(e.message)}}
+  root.querySelector('#preview').onclick=async()=>{
+    try{
+      await save()
+      const dialog=document.createElement('dialog')
+      dialog.className='phone-preview-dialog'
+      dialog.innerHTML=`<div class="phone-preview-stage"><div class="phone-preview-tools"><fieldset class="preview-mode"><legend class="sr-only">预览主题</legend><label><input type="radio" name="preview-mode" value="light" checked><span>浅色</span></label><label><input type="radio" name="preview-mode" value="dark"><span>深色</span></label></fieldset><button class="copy-article" data-copy>复制全文</button></div><div class="phone-shell"><div class="phone-screen" data-mode="light"><div class="phone-nav"><button type="button" data-close aria-label="返回文章编辑">‹</button></div><div class="phone-scroll"><article class="phone-article"></article></div></div></div></div>`
+      const screen=dialog.querySelector('.phone-screen'), body=dialog.querySelector('.phone-article')
+      body.innerHTML=editor.innerHTML
+      screen.style.setProperty('--article-theme',theme.value||'#4f6ef7')
+      dialog.querySelectorAll('input[name="preview-mode"]').forEach(input=>input.addEventListener('change',()=>{if(input.checked)screen.dataset.mode=input.value}))
+      dialog.querySelector('[data-close]').onclick=()=>dialog.close()
+      dialog.querySelector('[data-copy]').onclick=async()=>{
+        try{
+          const clone=body.cloneNode(true),source=[body,...body.querySelectorAll('*')],target=[clone,...clone.querySelectorAll('*')]
+          const properties=['color','background-color','font-size','font-weight','font-style','line-height','text-align','text-decoration','margin','padding','border-left','max-width','height','font-family']
+          source.forEach((node,i)=>{const css=getComputedStyle(node);properties.forEach(key=>target[i].style.setProperty(key,css.getPropertyValue(key)))})
+          await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([clone.innerHTML],{type:'text/html'}),'text/plain':new Blob([body.innerText],{type:'text/plain'})})])
+          alert('已复制全文')
+        }catch{alert('复制失败，请检查剪贴板权限')}
+      }
+      dialog.onclose=()=>dialog.remove()
+      root.append(dialog)
+      dialog.showModal()
+    }catch(e){alert(e.message)}
+  }
+  const deferredDrafts=new Set()
+  async function pollGeneration() {
+    if (pollingGeneration) return
+    pollingGeneration = true
+    const articleId = article.id
+    try {
+      const current = await api.getGenerationPreview(articleId)
+      if (disposed || article.id !== articleId) return
+      if (!current) { live.hidden = true; setLiveVisible(false); liveTask = ''; return }
+      if (current.id === handledLiveTask) { live.hidden = true; setLiveVisible(false); return }
+      if (current.id !== liveTask) { liveTask = current.id; liveSuppressed = ''; setLiveVisible(!dirty && !editor.innerHTML.trim()) }
+      live.hidden = false
+      live.dataset.state = current.status
+      liveStatus.textContent = ({ preparing: '正在准备创作', writing: '正在撰写文章', formatting: '正在生成正式排版', complete: '文章已生成', failed: '生成失败', interrupted: '生成已中断' })[current.status] || '正在准备'
+      const fields = Array.isArray(current.fields) ? current.fields : []
+      const colors = { onlygreen:'#007C7E', 'green-fishing':'#059669', 'red-white':'#DC2626', 'graphite-minimal':'#52525B', '留白禅意':'#4A5D52', 'green-review':'#059669', 'olive-notes':'#1E1F23', 'silver-blue':'#3E6E9E', 'deep-blue-tech':'#0B3D91', 'theme-mist-slate':'#4A5B6B', 'theme-cinnabar-paper':'#9E2B25', 'theme-electric-indigo':'#2F35A8', 'theme-dusty-rose':'#8E4C60', 'theme-tundra-clay':'#6A5A3C', 'theme-dusty-plum':'#4B2E52', 'theme-cyber-neon':'#FF2E88', 'theme-sakura':'#D96C86' }
+      live.style.setProperty('--generation-accent', colors[fields.find(field => field.kind === 'theme')?.text] || '#235e49')
+      const markup = fields.filter(field => ['title', 'summary', 'heading', 'text'].includes(field.kind) && typeof field.text === 'string').map(field => {
+        const tag = field.kind === 'title' ? 'h1' : field.kind === 'heading' ? 'h2' : 'p'
+        const cls = field.kind === 'summary' ? ' class="generation-summary"' : ''
+        return `<${tag}${cls}>${esc(field.text)}</${tag}>`
+      }).join('')
+      const next = markup || `<div class="generation-placeholder">${esc(current.message || '正在准备文章内容')}</div>`
+      if (liveContent.innerHTML !== next) liveContent.innerHTML = next
+      if (liveSuppressed === liveTask && liveVisible) setLiveVisible(false)
+    } catch (error) { console.error('无法获取文章生成状态', error) } finally { pollingGeneration = false }
+  }
+  async function pollDraft() {
+    if(disposed||reviewing)return
+    try {
+      const targetArticleId=article.id, drafts=await api.getAIDrafts(targetArticleId);if(disposed||reviewing||article.id!==targetArticleId||!drafts.length)return
+      const draft=drafts.find(item=>!deferredDrafts.has(item.id));if(!draft)return;reviewing=true
+      const parsed=new DOMParser().parseFromString(draft.html,'text/html')
+      parsed.querySelectorAll('script,iframe,object,embed,link,meta,base').forEach(n=>n.remove())
+      parsed.querySelectorAll('*').forEach(node=>[...node.attributes].forEach(attr=>{if(/^on/i.test(attr.name)||/javascript:/i.test(attr.value)||(['src','href','xlink:href'].includes(attr.name.toLowerCase())&&!/^(https?:|data:image\/|\/api\/dsh-yunying-workbench\/asset)/i.test(attr.value)))node.removeAttribute(attr.name)}))
+      const html=parsed.body.innerHTML
+      if(draft.autoApply&&!dirty&&article.id===draft.articleId&&!editor.innerHTML.trim()&&(article.version||0)===draft.baseVersion){try{article=await api.applyAIDraft(draft.id).then(result=>result.article);display();handledLiveTask=draft.id;setLiveVisible(false);live.hidden=true;reviewing=false;return}catch(error){console.warn('自动显示生成结果失败，将转为人工确认',error)}}
+      const isEdit=draft.kind==='edit',dialog=document.createElement('dialog');dialog.className='phone-dialog';dialog.innerHTML=isEdit?'<div class="preview-head"><b>AI 修改建议</b><div><button data-defer>稍后处理</button><button data-discard>放弃</button><button data-apply-edit>确认应用</button></div></div><div class="phone-view"><article></article></div>':'<div class="preview-head"><b>AI 生成结果</b><div><button data-defer>稍后处理</button><button data-discard>放弃</button><button data-create>新建文章</button><button data-replace>替换全文</button></div></div><div class="phone-view"><article></article></div>'
+      dialog.querySelector('article').innerHTML=html
+      const finish=async mode=>{try{if(mode==='replace'&&!confirm('确认替换当前文章？系统会保留替换前版本。'))return;if(mode==='replace'){await save();article=await api.replaceWithAIDraft(draft.id,article.version||0).then(result=>result.article);display()}else if(mode==='apply-edit'){if(!confirm('确认应用 AI 修改？当前版本会保存在历史记录中。'))return;await save();article=await api.applyAIEdit(draft.id,article.version||0).then(result=>result.article);display()}else if(mode==='create'){await save();items.unshift(article);article=await api.createArticleFromAIDraft(draft.id);display()}else await api.dismissAIDraft(draft.id);handledLiveTask=draft.id;live.hidden=true;setLiveVisible(false);dialog.close()}catch(e){alert(e.message)}}
+      dialog.querySelector('[data-defer]').onclick=()=>{deferredDrafts.add(draft.id);dialog.close()};dialog.querySelector('[data-discard]').onclick=()=>finish(null);dialog.querySelector('[data-create]')?.addEventListener('click',()=>finish('create'));dialog.querySelector('[data-replace]')?.addEventListener('click',()=>finish('replace'));dialog.querySelector('[data-apply-edit]')?.addEventListener('click',()=>finish('apply-edit'))
+      dialog.onclose=()=>{dialog.remove();reviewing=false};root.append(dialog);dialog.showModal()
+    } catch(e){console.error('无法获取 AI 文章',e)}
+  }
+  display(); await pollDraft(); await pollGeneration();const interval=setInterval(pollDraft,3000), generationInterval=setInterval(pollGeneration,800)
+  return async()=>{if(disposed)return;await save();disposed=true;clearInterval(interval);clearInterval(generationInterval)}
+}

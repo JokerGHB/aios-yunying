@@ -1,0 +1,5 @@
+- insert:
+    - id: dsh-yunying-workbench
+      name: dsh-yunying-workbench
+      config:
+        root: !!js dshHomePath('yunying')

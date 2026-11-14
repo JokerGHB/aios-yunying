@@ -1,0 +1,1379 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="./theme.css"><style>
+  :root {
+    --primary: #4f6ef7;
+    --primary-soft: #eef1fe;
+    --primary-deep: #3a55d9;
+    --bg: #f5f7fb;
+    --panel: #ffffff;
+    --border: #e6eaf2;
+    --text: #1f2533;
+    --text-sub: #6b7488;
+    --green: #10b981;
+    --orange: #f59e0b;
+    --red: #ef4444;
+    --purple: #8b5cf6;
+    --radius: 14px;
+    --shadow: 0 2px 12px rgba(31, 40, 70, 0.06);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+  }
+
+  /* ===== 顶部导航 ===== */
+  .topbar {
+    height: 56px;
+    background: #fff;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 24px;
+    gap: 32px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 16px;
+  }
+  .logo-mark {
+    width: 30px; height: 30px;
+    border-radius: 9px;
+    background: linear-gradient(135deg, #4f6ef7, #9b6ef7);
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 15px; font-weight: 800;
+  }
+  .nav-tabs { display: flex; gap: 8px; flex: 1; }
+  .nav-tab {
+    padding: 7px 16px;
+    border-radius: 10px;
+    cursor: pointer;
+    color: var(--text-sub);
+    font-weight: 500;
+    transition: all .15s;
+    user-select: none;
+    white-space: nowrap;
+  }
+  .nav-tab:hover { background: var(--primary-soft); color: var(--primary); }
+  .nav-tab.active { background: var(--primary); color: #fff; }
+  .user-area { display: flex; align-items: center; gap: 12px; }
+  .avatar {
+    width: 34px; height: 34px; border-radius: 50%;
+    background: linear-gradient(135deg, #f7b267, #f79d65);
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 13px; font-weight: 600;
+  }
+
+  .page { display: none; padding: 20px 24px 40px; }
+  .page.active { display: block; }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+  .panel-header {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .panel-title { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .tag {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-weight: 500;
+    display: inline-flex; align-items: center; gap: 4px;
+  }
+  .tag-blue { background: var(--primary-soft); color: var(--primary); }
+  .tag-green { background: #e7f8f1; color: var(--green); }
+  .tag-orange { background: #fef3e2; color: var(--orange); }
+  .tag-red { background: #fdf0f0; color: var(--red); }
+  .tag-purple { background: #f3eefe; color: var(--purple); }
+  .tag-gray { background: #eef1f6; color: var(--text-sub); }
+
+  .tool-btn {
+    padding: 5px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fff;
+    cursor: pointer;
+    font-size: 12px;
+    color: var(--text-sub);
+    transition: all .15s;
+  }
+  .tool-btn:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-soft); }
+  .tool-btn.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .tool-btn.primary:hover { background: var(--primary-deep); }
+
+  /* ============================================================
+     公众号运营页
+     ============================================================ */
+  .gzh-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 400px;
+    gap: 16px;
+    max-width: 1440px;
+    margin: 0 auto;
+  }
+
+  .article-panel { overflow: hidden; }
+
+  .article-toolbar {
+    display: flex; gap: 8px; padding: 10px 20px;
+    border-bottom: 1px dashed var(--border);
+    background: #fafbfe;
+    flex-wrap: wrap;
+  }
+
+  .article-body {
+    padding: 28px 36px 40px;
+    outline: none;
+    line-height: 1.9;
+    font-size: 15px;
+  }
+  .article-body:focus { box-shadow: inset 0 0 0 2px var(--primary-soft); }
+  .article-body h1 { font-size: 24px; line-height: 1.4; margin-bottom: 8px; }
+  .article-meta { color: var(--text-sub); font-size: 12px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+  .article-body h2 {
+    font-size: 18px;
+    margin: 26px 0 12px;
+    padding-left: 12px;
+    border-left: 4px solid var(--primary);
+  }
+  .article-body p { margin-bottom: 12px; color: #333a48; }
+  .article-body blockquote {
+    background: var(--primary-soft);
+    border-left: 4px solid var(--primary);
+    padding: 12px 16px;
+    border-radius: 0 8px 8px 0;
+    color: var(--primary-deep);
+    margin: 16px 0;
+    font-size: 14px;
+  }
+  .highlight { color: var(--primary); font-weight: 600; }
+
+  .img-slot {
+    position: relative;
+    border-radius: 12px;
+    overflow: hidden;
+    cursor: pointer;
+    margin: 18px 0;
+    transition: transform .2s, box-shadow .2s;
+    display: block;
+  }
+  .img-slot:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(31,40,70,.12); }
+  .img-slot .img-canvas {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 40px;
+  }
+  .img-slot .img-label {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    background: linear-gradient(transparent, rgba(0,0,0,.55));
+    color: #fff;
+    padding: 20px 14px 10px;
+    font-size: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+  }
+  .replace-tip {
+    background: rgba(255,255,255,.22);
+    backdrop-filter: blur(4px);
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+  }
+
+  /* 右侧对话面板 */
+  .chat-panel { display: flex; flex-direction: column; height: calc(100vh - 160px); position: sticky; top: 80px; }
+  .chat-quick { display: flex; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  .quick-chip {
+    padding: 6px 12px;
+    border-radius: 18px;
+    background: var(--primary-soft);
+    color: var(--primary);
+    font-size: 12px;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: all .15s;
+  }
+  .quick-chip:hover { background: var(--primary); color: #fff; }
+
+  .chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    background: #fafbfe;
+  }
+  .msg { display: flex; gap: 10px; max-width: 92%; }
+  .msg.user { align-self: flex-end; flex-direction: row-reverse; }
+  .msg-avatar {
+    width: 30px; height: 30px; border-radius: 50%;
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px;
+    color: #fff;
+  }
+  .msg.ai .msg-avatar { background: linear-gradient(135deg, #4f6ef7, #9b6ef7); }
+  .msg.user .msg-avatar { background: linear-gradient(135deg, #f7b267, #f79d65); }
+  .msg-bubble {
+    padding: 10px 14px;
+    border-radius: 12px;
+    line-height: 1.7;
+    font-size: 13px;
+  }
+  .msg.ai .msg-bubble { background: #fff; border: 1px solid var(--border); border-top-left-radius: 4px; }
+  .msg.user .msg-bubble { background: var(--primary); color: #fff; border-top-right-radius: 4px; }
+
+  .gen-img-card { width: 220px; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); background: #fff; }
+  .gen-img-card .img-canvas { aspect-ratio: 1 / 1; }
+  .gen-img-actions { display: flex; gap: 6px; padding: 8px; }
+  .gen-img-actions button {
+    flex: 1;
+    padding: 5px 0;
+    font-size: 11px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: #fff;
+    cursor: pointer;
+    color: var(--text-sub);
+  }
+  .gen-img-actions button:hover { color: var(--primary); border-color: var(--primary); }
+
+  .typing-dots { display: inline-flex; gap: 4px; align-items: center; padding: 4px 0; }
+  .typing-dots span {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--primary);
+    animation: blink 1.2s infinite;
+  }
+  .typing-dots span:nth-child(2) { animation-delay: .2s; }
+  .typing-dots span:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%,80%,100% { opacity: .25; } 40% { opacity: 1; } }
+
+  .chat-input-area {
+    border-top: 1px solid var(--border);
+    padding: 12px 16px 14px;
+    background: #fff;
+    border-radius: 0 0 var(--radius) var(--radius);
+  }
+  .chat-input-box {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 13px;
+    color: var(--text);
+    line-height: 1.6;
+    min-height: 44px;
+    outline: none;
+    margin-bottom: 10px;
+  }
+  .chat-input-box:empty::before { content: attr(data-placeholder); color: #a8b0c0; }
+  .chat-input-box:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+  .chat-input-footer { display: flex; align-items: center; justify-content: space-between; }
+  .icon-btns { display: flex; gap: 6px; }
+  .icon-btn {
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #fff;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+    color: var(--text-sub);
+  }
+  .icon-btn:hover { border-color: var(--primary); color: var(--primary); }
+  .send-btn {
+    padding: 8px 20px;
+    background: var(--primary);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .send-btn:hover { background: var(--primary-deep); }
+
+  /* ===== 运营日历（独立大页） ===== */
+  .cal-layout {
+    max-width: 1440px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 330px;
+    gap: 16px;
+    align-items: start;
+  }
+  .big-cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 8px;
+    padding: 0 20px 20px;
+  }
+  .big-cal-grid .cal-day { min-height: 116px; padding: 8px 9px; }
+  .big-cal-grid .cal-num { font-size: 14px; }
+  .cal-week { font-size: 10px; color: #a8b0c0; font-weight: 500; margin-left: 3px; }
+  .cal-day.today .cal-week { color: var(--primary); font-weight: 700; }
+  .big-cal-grid .cal-plan { font-size: 10px; padding: 3px 6px; margin-top: 4px; cursor: pointer; }
+  .big-cal-grid .cal-plan:hover { filter: brightness(.94); box-shadow: 0 2px 6px rgba(31,40,70,.15); }
+  .big-cal-grid .cal-plan.more { background: #eef1f6; color: var(--text-sub); text-align: center; }
+  .cal-empty { font-size: 10px; color: #b8c0d0; margin-top: 6px; }
+  .calendar-section { max-width: 1440px; margin: 16px auto 0; }
+  .calendar-legend { display: flex; gap: 14px; font-size: 12px; color: var(--text-sub); align-items: center; flex-wrap: wrap; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; margin-right: 5px; vertical-align: -1px; }
+
+  .calendar-grid {
+    padding: 16px 20px 20px;
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 8px;
+  }
+  .cal-head {
+    text-align: center;
+    font-size: 12px;
+    color: var(--text-sub);
+    font-weight: 600;
+    padding: 6px 0;
+  }
+  .cal-day {
+    min-height: 86px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 6px 7px;
+    cursor: pointer;
+    transition: all .15s;
+    background: #fff;
+    position: relative;
+  }
+  .cal-day:hover { border-color: var(--primary); box-shadow: 0 4px 12px rgba(79,110,247,.12); }
+  .cal-day.today { border-color: var(--primary); background: var(--primary-soft); }
+  .cal-day.selected { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-soft), 0 6px 16px rgba(79,110,247,.15); }
+  .cal-day.other { background: #fafbfd; opacity: .55; }
+  .cal-num { font-size: 12px; font-weight: 700; color: var(--text-sub); }
+  .cal-day.today .cal-num { color: var(--primary); }
+  .cal-plan {
+    margin-top: 5px;
+    font-size: 10px;
+    line-height: 1.4;
+    padding: 3px 6px;
+    border-radius: 6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .cal-plan.article { background: var(--primary-soft); color: var(--primary); }
+  .cal-plan.video { background: #f3eefe; color: var(--purple); }
+  .cal-plan.live { background: #fef3e2; color: var(--orange); }
+  .cal-plan.done { opacity: .6; text-decoration: line-through; }
+  .cal-add {
+    position: absolute;
+    right: 6px; top: 4px;
+    width: 18px; height: 18px;
+    border-radius: 5px;
+    background: var(--primary-soft);
+    color: var(--primary);
+    font-size: 12px;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+  }
+  .cal-day:hover .cal-add { display: flex; }
+
+  /* 日历弹窗 */
+  .modal-mask {
+    position: fixed; inset: 0;
+    background: rgba(31,37,51,.35);
+    display: none;
+    align-items: center; justify-content: center;
+    z-index: 500;
+  }
+  .modal-mask.show { display: flex; }
+  .modal {
+    background: #fff;
+    border-radius: 16px;
+    width: 420px;
+    max-width: 92vw;
+    box-shadow: 0 20px 60px rgba(31,40,70,.25);
+    overflow: hidden;
+  }
+  .modal-head { padding: 16px 20px; border-bottom: 1px solid var(--border); font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+  .modal-body { padding: 16px 20px; }
+  .modal-body input, .modal-body select {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    font-size: 13px;
+    outline: none;
+    margin-bottom: 10px;
+  }
+  .modal-body input:focus, .modal-body select:focus { border-color: var(--primary); }
+  .modal-foot { padding: 0 20px 18px; display: flex; gap: 10px; justify-content: flex-end; }
+  .modal-foot button { padding: 8px 20px; border-radius: 9px; cursor: pointer; font-size: 13px; border: 1px solid var(--border); background: #fff; }
+  .modal-foot button.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+  /* ============================================================
+     视频创作流水线页
+     ============================================================ */
+  .video-layout {
+    max-width: 1440px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 380px;
+    gap: 16px;
+    align-items: start;
+  }
+  .pipeline { display: flex; flex-direction: column; gap: 16px; }
+
+  .step-card { overflow: hidden; }
+  .step-head {
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 20px;
+  }
+  .step-num {
+    width: 28px; height: 28px;
+    border-radius: 9px;
+    background: var(--primary);
+    color: #fff;
+    font-weight: 700;
+    font-size: 13px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .step-head .panel-title { font-size: 14px; }
+  .step-body { padding: 0 20px 18px; }
+
+  .topic-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .topic-card {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    cursor: pointer;
+    transition: all .15s;
+    background: #fff;
+  }
+  .topic-card:hover { border-color: var(--primary); transform: translateY(-2px); box-shadow: 0 6px 14px rgba(31,40,70,.1); }
+  .topic-card.selected { border-color: var(--primary); background: var(--primary-soft); }
+  .topic-title { font-size: 13px; font-weight: 600; line-height: 1.5; margin-bottom: 8px; }
+  .topic-meta { display: flex; justify-content: space-between; align-items: center; }
+  .heat { font-size: 11px; color: var(--red); font-weight: 600; }
+
+  .custom-select-row { display: flex; gap: 8px; margin-top: 10px; }
+  .custom-select-row input {
+    flex: 1;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 9px 12px;
+    font-size: 13px;
+    outline: none;
+  }
+  .custom-select-row input:focus { border-color: var(--primary); }
+
+  .script-editor {
+    background: #fafbfe;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    font-size: 13px;
+    line-height: 1.9;
+    color: #333a48;
+    contenteditable: true;
+  }
+  .script-editor .sc-tag { color: var(--purple); font-weight: 700; }
+  .script-editor .sc-note { color: var(--text-sub); font-size: 12px; }
+
+  .shot-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .shot-card {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    background: #fff;
+    transition: all .15s;
+  }
+  .shot-card:hover { border-color: var(--purple); }
+  .shot-thumb {
+    aspect-ratio: 16/9;
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 22px;
+    position: relative;
+  }
+  .shot-idx {
+    position: absolute; top: 8px; left: 8px;
+    background: rgba(0,0,0,.4);
+    color: #fff;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 12px;
+  }
+  .shot-body { padding: 10px 12px; }
+  .shot-prompt {
+    font-size: 11px;
+    color: var(--text-sub);
+    line-height: 1.6;
+    background: #f6f8fd;
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .shot-actions { display: flex; gap: 6px; }
+  .shot-actions button {
+    flex: 1;
+    font-size: 11px;
+    padding: 5px 0;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: #fff;
+    cursor: pointer;
+    color: var(--text-sub);
+  }
+  .shot-actions button:hover { color: var(--purple); border-color: var(--purple); }
+
+  .tagcloud { display: flex; flex-wrap: wrap; gap: 8px; }
+  .hash-chip {
+    padding: 6px 13px;
+    border-radius: 18px;
+    border: 1px solid var(--border);
+    background: #fff;
+    font-size: 12px;
+    cursor: pointer;
+    color: var(--text);
+    transition: all .15s;
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .hash-chip:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-soft); }
+  .hash-heat { font-size: 10px; color: var(--red); }
+
+  .platform-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 14px; }
+  .plat-card {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 6px;
+    text-align: center;
+    cursor: pointer;
+    transition: all .15s;
+    background: #fff;
+  }
+  .plat-card:hover { border-color: var(--green); }
+  .plat-card.on { border-color: var(--green); background: #e7f8f1; }
+  .plat-icon { font-size: 22px; margin-bottom: 5px; }
+  .plat-name { font-size: 12px; font-weight: 600; }
+  .plat-sub { font-size: 10px; color: var(--text-sub); margin-top: 2px; }
+
+  /* 右侧：视频生成器 */
+  .generator-panel { position: sticky; top: 80px; display: flex; flex-direction: column; max-height: calc(100vh - 100px); }
+  .prompt-area {
+    margin: 14px 16px 0;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #fafbfe;
+    padding: 12px;
+    font-size: 12px;
+    line-height: 1.7;
+    color: #333a48;
+    min-height: 110px;
+    max-height: 200px;
+    overflow-y: auto;
+    outline: none;
+  }
+  .prompt-area:empty::before { content: "点击左侧「发送到生成区」，或在这里直接粘贴 / 编辑视频提示词…"; color: #a8b0c0; }
+  .prompt-area:focus { border-color: var(--primary); background: #fff; }
+  .gen-opts { display: flex; gap: 8px; padding: 10px 16px 0; flex-wrap: wrap; }
+  .gen-opts select {
+    flex: 1;
+    min-width: 90px;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 12px;
+    outline: none;
+    background: #fff;
+  }
+  .gen-actions { display: flex; gap: 8px; padding: 12px 16px; }
+  .gen-actions .tool-btn { flex: 1; padding: 9px 0; text-align: center; }
+
+  .gen-results { flex: 1; overflow-y: auto; padding: 0 16px 16px; display: flex; flex-direction: column; gap: 12px; }
+  .gen-video-card {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    background: #fff;
+  }
+  .gen-video-thumb {
+    aspect-ratio: 16/9;
+    position: relative;
+    display: flex; align-items: center; justify-content: center;
+    color: rgba(255,255,255,.9);
+    font-size: 20px;
+  }
+  .gen-video-thumb .vplay {
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    background: rgba(255,255,255,.2);
+    border: 2px solid rgba(255,255,255,.55);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+    cursor: pointer;
+  }
+  .gen-video-meta { padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; }
+  .rendering-bar { height: 6px; background: #eef1f8; border-radius: 4px; overflow: hidden; margin: 10px 12px; }
+  .rendering-fill { height: 100%; width: 62%; background: linear-gradient(90deg,#8b5cf6,#4f6ef7); border-radius: 4px; animation: shimmer 1.6s infinite; }
+  @keyframes shimmer { 0% { opacity: .6; } 50% { opacity: 1; } 100% { opacity: .6; } }
+
+  /* ============================================================
+     发布管理页
+     ============================================================ */
+  .pub-grid {
+    max-width: 1440px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 14px;
+  }
+  .stat-card { padding: 16px 18px; position: relative; overflow: hidden; cursor: pointer; transition: transform .15s; }
+  .stat-card:hover { transform: translateY(-2px); }
+  .stat-card .corner { position: absolute; top: 0; left: 0; width: 100%; height: 3px; }
+  .stat-label { color: var(--text-sub); font-size: 12px; margin-bottom: 7px; }
+  .stat-value { font-size: 24px; font-weight: 700; }
+  .stat-delta { font-size: 11px; margin-top: 5px; color: var(--text-sub); }
+
+  .pub-tabs {
+    max-width: 1440px;
+    margin: 16px auto 0;
+    display: flex;
+    gap: 8px;
+  }
+  .pub-tab {
+    padding: 9px 20px;
+    border-radius: 10px;
+    background: #fff;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--text-sub);
+    font-weight: 500;
+    transition: all .15s;
+    display: flex; align-items: center; gap: 7px;
+  }
+  .pub-tab:hover { color: var(--primary); border-color: var(--primary); }
+  .pub-tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .pub-count {
+    font-size: 11px;
+    background: rgba(79,110,247,.12);
+    color: var(--primary);
+    padding: 1px 7px;
+    border-radius: 10px;
+    font-weight: 700;
+  }
+  .pub-tab.active .pub-count { background: rgba(255,255,255,.25); color: #fff; }
+
+  .pub-panel { max-width: 1440px; margin: 14px auto 0; }
+  .pub-list { padding: 6px 20px 14px; }
+  .pub-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 13px 6px;
+    border-bottom: 1px dashed var(--border);
+  }
+  .pub-row:last-child { border-bottom: none; }
+  .pub-plat {
+    width: 38px; height: 38px;
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+  .pub-info { flex: 1; min-width: 0; }
+  .pub-title { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pub-sub { font-size: 11px; color: var(--text-sub); margin-top: 4px; display: flex; gap: 12px; flex-wrap: wrap; }
+  .pub-actions { display: flex; gap: 6px; flex-shrink: 0; }
+  .pub-actions button {
+    padding: 5px 12px;
+    font-size: 11px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: #fff;
+    cursor: pointer;
+    color: var(--text-sub);
+  }
+  .pub-actions button:hover { color: var(--primary); border-color: var(--primary); }
+  .pub-actions button.danger:hover { color: var(--red); border-color: var(--red); }
+  .status-pill { font-size: 11px; padding: 3px 10px; border-radius: 12px; font-weight: 600; flex-shrink: 0; white-space: nowrap; }
+
+  .err-box {
+    background: #fdf6f6;
+    border: 1px solid #f5d5d5;
+    border-radius: 8px;
+    font-size: 11px;
+    color: var(--red);
+    padding: 6px 10px;
+    line-height: 1.5;
+  }
+
+  /* ============================================================
+     数据看板页
+     ============================================================ */
+  .dash-grid {
+    max-width: 1440px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 14px;
+  }
+  .dash-row { max-width: 1440px; margin: 14px auto 0; display: grid; grid-template-columns: 2fr 1fr; gap: 14px; }
+  .chart-wrap { padding: 18px 20px; }
+  .chart-title { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+  .chart-sub { color: var(--text-sub); font-size: 12px; margin-bottom: 16px; }
+
+  .bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .bar-name { width: 84px; font-size: 12px; color: var(--text-sub); text-align: right; flex-shrink: 0; }
+  .bar-track { flex: 1; height: 14px; background: #eef1f8; border-radius: 8px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 8px; }
+
+  .platform-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; max-width: 1440px; margin: 14px auto 0; }
+  .rank-item { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px dashed var(--border); }
+  .rank-item:last-child { border-bottom: none; }
+  .rank-no {
+    width: 22px; height: 22px; border-radius: 7px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; color: #fff; flex-shrink: 0;
+  }
+
+  #toast {
+    position: fixed;
+    bottom: 30px; left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: rgba(31,37,51,.92);
+    color: #fff;
+    padding: 10px 22px;
+    border-radius: 24px;
+    font-size: 13px;
+    opacity: 0;
+    pointer-events: none;
+    transition: all .3s;
+    z-index: 999;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-thumb { background: #d3dae8; border-radius: 4px; }
+</style><style>body{background:#f5f7fb}.page{display:none}.page.active{display:block}.demo-label{padding:8px 20px;background:#fff8df;color:#805800;font-size:12px}</style></head><body><div class="demo-label">演示数据：视频生成、发布及统计均为模拟</div><div class="page" id="page-video">
+  <div class="video-layout">
+
+    <!-- 左侧：创作流水线 -->
+    <div class="pipeline">
+
+      <!-- ① 爆款选题推荐 -->
+      <div class="panel step-card">
+        <div class="step-head">
+          <div class="step-num">1</div>
+          <div class="panel-title">🔥 爆款选题推荐 <span class="tag tag-red">全网热点 · 每小时更新</span></div>
+          <div style="flex:1"></div>
+          <button class="tool-btn" onclick="toast('正在刷新全网热点（演示）')">↻ 刷新热点</button>
+        </div>
+        <div class="step-body">
+          <div class="topic-grid">
+            <div class="topic-card" onclick="pickTopic(this,'AI 智能体正在重塑内容运营的边界')">
+              <div class="topic-title">你的运营同事，可能已经在用智能体加班了</div>
+              <div class="topic-meta"><span class="heat">🔥 热度 96</span><span class="tag tag-gray">职场</span></div>
+            </div>
+            <div class="topic-card" onclick="pickTopic(this,'一条对话流，搞定公众号从选题到发布')">
+              <div class="topic-title">一条对话流，搞定公众号从选题到发布</div>
+              <div class="topic-meta"><span class="heat">🔥 热度 91</span><span class="tag tag-gray">AI 工具</span></div>
+            </div>
+            <div class="topic-card" onclick="pickTopic(this,'内容运营最贵的不是人力，是切换成本')">
+              <div class="topic-title">内容运营最贵的不是人力，是切换成本</div>
+              <div class="topic-meta"><span class="heat">🔥 热度 88</span><span class="tag tag-gray">效率</span></div>
+            </div>
+            <div class="topic-card" onclick="pickTopic(this,'COPD 患者的第二双眼睛：智能体守护呼吸')">
+              <div class="topic-title">COPD 患者的第二双眼睛：智能体守护呼吸</div>
+              <div class="topic-meta"><span class="heat">🔥 热度 84</span><span class="tag tag-gray">医疗 AI</span></div>
+            </div>
+            <div class="topic-card" onclick="pickTopic(this,'2026 年，普通人如何搭一个自己的 AI 工作流')">
+              <div class="topic-title">2026 年，普通人如何搭一个自己的 AI 工作流</div>
+              <div class="topic-meta"><span class="heat">🔥 热度 82</span><span class="tag tag-gray">教程</span></div>
+            </div>
+            <div class="topic-card" onclick="pickTopic(this,' EasyAIOS 上线「一键成片」，视频运营卷疯了')">
+              <div class="topic-title">EasyAIOS 上线「一键成片」，视频运营卷疯了</div>
+              <div class="topic-meta"><span class="heat">🔥 热度 79</span><span class="tag tag-gray">产品</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ② 定制选题 -->
+      <div class="panel step-card">
+        <div class="step-head">
+          <div class="step-num">2</div>
+          <div class="panel-title">🎯 定制选题 <span class="tag tag-blue">结合你的账号定位</span></div>
+        </div>
+        <div class="step-body">
+          <div class="custom-select-row">
+            <input id="customTopic" placeholder="输入你的想法，如：面向北医三院汇报的 COPD 智能体故事线…" onkeydown="if(event.key==='Enter')customTopic()">
+            <button class="tool-btn primary" onclick="customTopic()">✨ AI 生成选题包</button>
+          </div>
+          <div style="margin-top:10px;font-size:12px;color:var(--text-sub)">
+            当前已选：<span class="tag tag-blue" id="pickedTopic">未选择（点击上方选题卡或输入定制）</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ③ AI 脚本撰写 -->
+      <div class="panel step-card">
+        <div class="step-head">
+          <div class="step-num">3</div>
+          <div class="panel-title">✍️ AI 脚本撰写 <span class="tag tag-purple">MG 动画 + 口播通用</span></div>
+          <div style="flex:1"></div>
+          <button class="tool-btn" onclick="toast('AI 正在基于选题撰写脚本（演示）')">✨ 重新生成脚本</button>
+        </div>
+        <div class="step-body">
+          <div class="script-editor" contenteditable="true" spellcheck="false">
+            <p><b>《一条对话流，搞定公众号从选题到发布》· 视频 60s 脚本</b> <span class="sc-note">（可点击直接编辑）</span></p>
+            <p><span class="sc-tag">【00:00-00:08 开场钩子】</span>旁白:"每天 5 个工具来回切换？你的运营时间，一半浪费在复制粘贴上。"</p>
+            <p><span class="sc-tag">【00:08-00:25 痛点展开】</span>画面：分屏展示传统流程 vs AI 工作流。<span class="sc-note">MG 动画：工具图标不断弹出又关闭，节奏加快。</span></p>
+            <p><span class="sc-tag">【00:25-00:45 产品演示】</span>旁白:"现在，一个对话窗口，选题、成稿、配图、排版，一次搞定。"画面：左侧实时成稿，右侧对话框一句话生成配图。</p>
+            <p><span class="sc-tag">【00:45-00:60 价值升华】</span>旁白:"把时间还给创意，把重复交给智能体。"</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ④ 分镜头 AI 视频提示词 -->
+      <div class="panel step-card">
+        <div class="step-head">
+          <div class="step-num">4</div>
+          <div class="panel-title">🎞️ 分镜头 · AI 生成视频提示词 <span class="tag tag-purple">一键复制到右侧生成</span></div>
+          <div style="flex:1"></div>
+          <button class="tool-btn" onclick="sendAllShots()">⏫ 全部发送到生成区</button>
+        </div>
+        <div class="step-body">
+          <div class="shot-grid">
+            <div class="shot-card">
+              <div class="shot-thumb" style="background:linear-gradient(135deg,#64748b,#334155)">
+                <span class="shot-idx">镜头 1 · 8s</span>⚡
+              </div>
+              <div class="shot-body">
+                <div class="shot-prompt">MG 动画风格，扁平化插画：忙碌的运营者在 5 个软件窗口间快速切换，鼠标疯狂点击，屏幕弹出"切换成本"数字不断上涨，冷灰色调，节奏紧凑，竖屏 9:16</div>
+                <div class="shot-actions">
+                  <button onclick="sendToGenerator(this)">⏫ 发送到生成区</button>
+                  <button onclick="copyText(this,'MG 动画风格，扁平化插画：忙碌的运营者在 5 个软件窗口间快速切换…')">📋 复制提示词</button>
+                </div>
+              </div>
+            </div>
+            <div class="shot-card">
+              <div class="shot-thumb" style="background:linear-gradient(135deg,#4f6ef7,#312e81)">
+                <span class="shot-idx">镜头 2 · 17s</span>🪟
+              </div>
+              <div class="shot-body">
+                <div class="shot-prompt">MG 动画，分屏对比：左边杂乱的多窗口流程逐渐崩塌消散，右边汇聚成一个简洁的对话窗口，蓝色科技渐变，流畅转场，16:9</div>
+                <div class="shot-actions">
+                  <button onclick="sendToGenerator(this)">⏫ 发送到生成区</button>
+                  <button onclick="copyText(this,'MG 动画，分屏对比：左边杂乱的多窗口流程逐渐崩塌消散…')">📋 复制提示词</button>
+                </div>
+              </div>
+            </div>
+            <div class="shot-card">
+              <div class="shot-thumb" style="background:linear-gradient(135deg,#10b981,#065f46)">
+                <span class="shot-idx">镜头 3 · 20s</span>💬
+              </div>
+              <div class="shot-body">
+                <div class="shot-prompt">UI 演示动画：界面特写，左侧排版精致的文章实时生成，右侧对话框输入一句话，配图从模糊到清晰浮现，光影流转效果，品牌蓝紫色调，16:9</div>
+                <div class="shot-actions">
+                  <button onclick="sendToGenerator(this)">⏫ 发送到生成区</button>
+                  <button onclick="copyText(this,'UI 演示动画：界面特写，左侧排版精致的文章实时生成…')">📋 复制提示词</button>
+                </div>
+              </div>
+            </div>
+            <div class="shot-card">
+              <div class="shot-thumb" style="background:linear-gradient(135deg,#ec4899,#831843)">
+                <span class="shot-idx">镜头 4 · 15s</span>🌅
+              </div>
+              <div class="shot-body">
+                <div class="shot-prompt">MG 动画收尾：画面中所有元素汇聚成一颗发光的星，展开为"把时间还给创意"文字，暖色光晕，镜头缓缓拉远，落版 LOGO，16:9</div>
+                <div class="shot-actions">
+                  <button onclick="sendToGenerator(this)">⏫ 发送到生成区</button>
+                  <button onclick="copyText(this,'MG 动画收尾：画面中所有元素汇聚成一颗发光的星…')">📋 复制提示词</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ⑤ 标签话题推荐 -->
+      <div class="panel step-card">
+        <div class="step-head">
+          <div class="step-num">5</div>
+          <div class="panel-title">🏷️ 标签话题推荐 <span class="tag tag-orange">点击复制 · 按平台热度排序</span></div>
+          <div style="flex:1"></div>
+          <button class="tool-btn" onclick="copyText(this,'#AI工作流 #内容运营 #效率工具 #智能体 #AI创作 #公众号运营')">📋 复制全部</button>
+        </div>
+        <div class="step-body">
+          <div class="tagcloud">
+            <span class="hash-chip" onclick="copyText(this,'#AI工作流')">#AI工作流 <span class="hash-heat">🔥2.3亿</span></span>
+            <span class="hash-chip" onclick="copyText(this,'#内容运营')">#内容运营 <span class="hash-heat">🔥8600万</span></span>
+            <span class="hash-chip" onclick="copyText(this,'#效率工具')">#效率工具 <span class="hash-heat">🔥5200万</span></span>
+            <span class="hash-chip" onclick="copyText(this,'#智能体')">#智能体 <span class="hash-heat">🔥4100万</span></span>
+            <span class="hash-chip" onclick="copyText(this,'#AI创作')">#AI创作 <span class="hash-heat">🔥3800万</span></span>
+            <span class="hash-chip" onclick="copyText(this,'#公众号运营')">#公众号运营 <span class="hash-heat">1800万</span></span>
+            <span class="hash-chip" onclick="copyText(this,'#EasyAIOS')">#EasyAIOS <span class="tag tag-blue">品牌</span></span>
+            <span class="hash-chip" onclick="copyText(this,'#数乘科技')">#数乘科技 <span class="tag tag-blue">品牌</span></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ⑥ 多平台发布助手 -->
+      <div class="panel step-card">
+        <div class="step-head">
+          <div class="step-num">6</div>
+          <div class="panel-title">🚀 多平台发布助手 <span class="tag tag-green">一键分发 · 自动适配规格</span></div>
+        </div>
+        <div class="step-body">
+          <div class="platform-grid">
+            <div class="plat-card on" onclick="togglePlat(this)"><div class="plat-icon">💬</div><div class="plat-name">公众号</div><div class="plat-sub">封面已适配</div></div>
+            <div class="plat-card on" onclick="togglePlat(this)"><div class="plat-icon">📺</div><div class="plat-name">视频号</div><div class="plat-sub">竖屏 9:16</div></div>
+            <div class="plat-card on" onclick="togglePlat(this)"><div class="plat-icon">🎵</div><div class="plat-name">抖音</div><div class="plat-sub">竖屏 9:16</div></div>
+            <div class="plat-card" onclick="togglePlat(this)"><div class="plat-icon">📕</div><div class="plat-name">小红书</div><div class="plat-sub">3:4 图文</div></div>
+            <div class="plat-card" onclick="togglePlat(this)"><div class="plat-icon">📹</div><div class="plat-name">B 站</div><div class="plat-sub">横屏 16:9</div></div>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center">
+            <input id="pubSchedule" style="flex:1;border:1px solid var(--border);border-radius:9px;padding:9px 12px;font-size:13px;outline:none" placeholder="定时发布时间，如：2026-11-13 09:00（留空则立即发布）">
+            <button class="tool-btn primary" onclick="publishAll()">🚀 加入发布队列</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右侧：AI 视频生成器 -->
+    <div class="panel generator-panel">
+      <div class="panel-header">
+        <div class="panel-title">🎥 AI 视频生成器 <span class="tag tag-purple">提示词 → 成片</span></div>
+      </div>
+      <div class="prompt-area" contenteditable="true" id="promptArea"></div>
+      <div class="gen-opts">
+        <select><option>文生视频</option><option>图生视频</option><option>首尾帧生成</option></select>
+        <select><option>时长 8s</option><option selected>时长 15s</option><option>时长 20s</option></select>
+        <select><option>16:9</option><option selected>9:16 竖屏</option><option>3:4</option></select>
+      </div>
+      <div class="gen-actions">
+        <button class="tool-btn primary" onclick="generateVideo()">✨ 生成视频</button>
+        <button class="tool-btn" onclick="document.getElementById('promptArea').textContent=''; toast('提示词已清空')">🗑️ 清空</button>
+      </div>
+      <div style="padding:0 16px 6px;font-size:12px;color:var(--text-sub);font-weight:600">生成结果</div>
+      <div class="gen-results" id="genResults">
+        <div class="gen-video-card">
+          <div class="rendering-bar"><div class="rendering-fill"></div></div>
+          <div style="padding:0 12px 12px;font-size:12px;color:var(--text-sub)">镜头 1 · MG 动画渲染中… 62%</div>
+        </div>
+        <div class="gen-video-card">
+          <div class="gen-video-thumb" style="background:linear-gradient(135deg,#312e81,#4f6ef7,#9b6ef7)">
+            <span class="shot-idx">镜头 2 · 17s</span>
+            <div class="vplay" onclick="toast('播放视频（演示）')">▶</div>
+          </div>
+          <div class="gen-video-meta">
+            <span style="font-size:12px;font-weight:600">分屏对比转场 · 已完成</span>
+            <span class="tag tag-green">可用</span>
+          </div>
+        </div>
+        <div class="gen-video-card">
+          <div class="gen-video-thumb" style="background:linear-gradient(135deg,#065f46,#10b981,#6ee7b7)">
+            <span class="shot-idx">镜头 3 · 20s</span>
+            <div class="vplay" onclick="toast('播放视频（演示）')">▶</div>
+          </div>
+          <div class="gen-video-meta">
+            <span style="font-size:12px;font-weight:600">UI 演示动画 · 已完成</span>
+            <span class="tag tag-green">可用</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 发布管理页 ============ -->
+<div class="page" id="page-publish">
+
+  <!-- 顶部指标 -->
+  <div class="pub-grid">
+    <div class="panel stat-card" onclick="switchPubTab('queue')"><div class="corner" style="background:var(--primary)"></div><div class="stat-label">待发布</div><div class="stat-value">12</div><div class="stat-delta">含定时 8 条</div></div>
+    <div class="panel stat-card" onclick="switchPubTab('history')"><div class="corner" style="background:var(--green)"></div><div class="stat-label">已发布（本月）</div><div class="stat-value">146</div><div class="stat-delta">▲ 18% 环比</div></div>
+    <div class="panel stat-card" onclick="switchPubTab('queue')"><div class="corner" style="background:var(--orange)"></div><div class="stat-label">今日计划</div><div class="stat-value">5</div><div class="stat-delta">已完成 2 · 进行中 3</div></div>
+    <div class="panel stat-card" onclick="switchPubTab('error')"><div class="corner" style="background:var(--red)"></div><div class="stat-label">异常处理</div><div class="stat-value">2</div><div class="stat-delta">需要人工介入</div></div>
+    <div class="panel stat-card" onclick="switchPage('dash')"><div class="corner" style="background:var(--purple)"></div><div class="stat-label">本周曝光</div><div class="stat-value">128.4w</div><div class="stat-delta up" style="color:var(--green)">▲ 23.4% 环比</div></div>
+  </div>
+
+  <!-- 子页签 -->
+  <div class="pub-tabs">
+    <div class="pub-tab active" data-ptab="queue" onclick="switchPubTab('queue')">📋 发布队列 <span class="pub-count">8</span></div>
+    <div class="pub-tab" data-ptab="history" onclick="switchPubTab('history')">🗂️ 发布记录 <span class="pub-count">146</span></div>
+    <div class="pub-tab" data-ptab="pending" onclick="switchPubTab('pending')">⏳ 待发布 <span class="pub-count">12</span></div>
+    <div class="pub-tab" data-ptab="error" onclick="switchPubTab('error')">⚠️ 异常任务 <span class="pub-count" style="background:#fdf0f0;color:var(--red)">2</span></div>
+  </div>
+
+  <!-- 发布队列 -->
+  <div class="panel pub-panel" id="ptab-queue">
+    <div class="panel-header">
+      <div class="panel-title">📋 发布队列 <span class="tag tag-blue">按计划时间自动执行</span></div>
+      <button class="tool-btn primary" onclick="toast('已从各工作台同步最新内容（演示）')">↻ 同步待发布内容</button>
+    </div>
+    <div class="pub-list">
+      <div class="pub-row">
+        <div class="pub-plat" style="background:var(--primary-soft)">💬</div>
+        <div class="pub-info">
+          <div class="pub-title">《AI 智能体正在重塑内容运营的边界》</div>
+          <div class="pub-sub"><span>🕐 今天 18:00</span><span>公众号 · 已排版</span><span>封面图 1 张</span></div>
+        </div>
+        <span class="status-pill" style="background:var(--primary-soft);color:var(--primary)">即将发布</span>
+        <div class="pub-actions"><button onclick="toast('已调至最前（演示）')">置顶</button><button class="danger" onclick="removeRow(this)">移除</button></div>
+      </div>
+      <div class="pub-row">
+        <div class="pub-plat" style="background:#f3eefe">📺</div>
+        <div class="pub-info">
+          <div class="pub-title">《一条对话流，搞定公众号从选题到发布》60s 竖屏</div>
+          <div class="pub-sub"><span>🕐 今天 19:30</span><span>视频号 + 抖音 同步</span><span>已配标签 6 个</span></div>
+        </div>
+        <span class="status-pill" style="background:var(--primary-soft);color:var(--primary)">即将发布</span>
+        <div class="pub-actions"><button onclick="toast('已调至最前（演示）')">置顶</button><button class="danger" onclick="removeRow(this)">移除</button></div>
+      </div>
+      <div class="pub-row">
+        <div class="pub-plat" style="background:#e7f8f1">🎵</div>
+        <div class="pub-info">
+          <div class="pub-title">Easy系列口播稿 Vol.13：智能体工作流编排</div>
+          <div class="pub-sub"><span>🕐 明天 09:00</span><span>抖音 · 定时</span><span>话题 #AI工作流</span></div>
+        </div>
+        <span class="status-pill" style="background:#fef3e2;color:var(--orange)">排队中</span>
+        <div class="pub-actions"><button onclick="toast('已调至最前（演示）')">置顶</button><button class="danger" onclick="removeRow(this)">移除</button></div>
+      </div>
+      <div class="pub-row">
+        <div class="pub-plat" style="background:#fef3e2">💬</div>
+        <div class="pub-info">
+          <div class="pub-title">COPD 智能体临床试点进展（北医三院沟通版）</div>
+          <div class="pub-sub"><span>🕐 明天 10:00</span><span>公众号 · 定时 · 草稿待终审</span></div>
+        </div>
+        <span class="status-pill" style="background:#fef3e2;color:var(--orange)">排队中</span>
+        <div class="pub-actions"><button onclick="toast('已调至最前（演示）')">置顶</button><button class="danger" onclick="removeRow(this)">移除</button></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 发布记录 -->
+  <div class="panel pub-panel" id="ptab-history" style="display:none">
+    <div class="panel-header">
+      <div class="panel-title">🗂️ 发布记录 <span class="tag tag-gray">本月 146 条</span></div>
+      <div style="display:flex;gap:8px">
+        <select style="padding:5px 10px;border:1px solid var(--border);border-radius:8px;font-size:12px"><option>全部平台</option><option>公众号</option><option>视频号</option><option>抖音</option><option>小红书</option></select>
+        <button class="tool-btn">📥 导出记录</button>
+      </div>
+    </div>
+    <div class="pub-list">
+      <div class="pub-row">
+        <div class="pub-plat" style="background:var(--primary-soft)">💬</div>
+        <div class="pub-info">
+          <div class="pub-title">《Easy系列口播稿 Vol.12：工作流编排》</div>
+          <div class="pub-sub"><span>📅 11-11 09:00</span><span>公众号</span><span>阅读 6.4k · 分享 356</span></div>
+        </div>
+        <span class="status-pill" style="background:#e7f8f1;color:var(--green)">已发布</span>
+        <div class="pub-actions"><button onclick="toast('跳转数据详情（演示）')">数据</button></div>
+      </div>
+      <div class="pub-row">
+        <div class="pub-plat" style="background:#f3eefe">📺</div>
+        <div class="pub-info">
+          <div class="pub-title">COPD 演示视频 · 竖屏精华版</div>
+          <div class="pub-sub"><span>📅 11-10 19:30</span><span>视频号</span><span>播放 2.1w · 完播 48%</span></div>
+        </div>
+        <span class="status-pill" style="background:#e7f8f1;color:var(--green)">已发布</span>
+        <div class="pub-actions"><button onclick="toast('跳转数据详情（演示）')">数据</button></div>
+      </div>
+      <div class="pub-row">
+        <div class="pub-plat" style="background:#fdf2f2">📕</div>
+        <div class="pub-info">
+          <div class="pub-title">《2026 智能体运营指南》图文版</div>
+          <div class="pub-sub"><span>📅 11-10 12:00</span><span>小红书</span><span>曝光 1.8w · 收藏 412</span></div>
+        </div>
+        <span class="status-pill" style="background:#e7f8f1;color:var(--green)">已发布</span>
+        <div class="pub-actions"><button onclick="toast('跳转数据详情（演示）')">数据</button></div>
+      </div>
+      <div class="pub-row">
+        <div class="pub-plat" style="background:#fdf2f2">🎵</div>
+        <div class="pub-info">
+          <div class="pub-title">「切换成本」痛点短片</div>
+          <div class="pub-sub"><span>📅 11-09 20:00</span><span>抖音</span><span>播放 5.6w · 点赞 1.2k</span></div>
+        </div>
+        <span class="status-pill" style="background:#e7f8f1;color:var(--green)">已发布</span>
+        <div class="pub-actions"><button onclick="toast('跳转数据详情（演示）')">数据</button></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 待发布 -->
+  <div class="panel pub-panel" id="ptab-pending" style="display:none">
+    <div class="panel-header">
+      <div class="panel-title">⏳ 待发布 <span class="tag tag-orange">内容已就绪 · 待排期</span></div>
+      <button class="tool-btn primary" onclick="toast('已批量排期（演示）')">📅 批量排期</button>
+    </div>
+    <div class="pub-list">
+      <div class="pub-row">
+        <div class="pub-plat" style="background:var(--primary-soft)">💬</div>
+        <div class="pub-info">
+          <div class="pub-title">《AI 智能体正在重塑内容运营的边界》（当前编辑中）</div>
+          <div class="pub-sub"><span>来源：公众号工作台</span><span>排版完成 · 配图 2 张</span></div>
+        </div>
+        <span class="status-pill" style="background:#eef1f6;color:var(--text-sub)">待排期</span>
+        <div class="pub-actions"><button onclick="toast('已排期明天 18:00（演示）')">排期</button><button onclick="toast('跳转公众号工作台编辑（演示）')">编辑</button></div>
+      </div>
+      <div class="pub-row">
+        <div class="pub-plat" style="background:#f3eefe">🎬</div>
+        <div class="pub-info">
+          <div class="pub-title">60s 竖屏短片 · 4 个镜头已完成 3 个</div>
+          <div class="pub-sub"><span>来源：视频创作流水线</span><span>镜头 1 渲染中</span></div>
+        </div>
+        <span class="status-pill" style="background:#fef3e2;color:var(--orange)">素材生成中</span>
+        <div class="pub-actions"><button onclick="toast('跳转视频工作台（演示）')">查看</button></div>
+      </div>
+      <div class="pub-row">
+        <div class="pub-plat" style="background:#e7f8f1">📕</div>
+        <div class="pub-info">
+          <div class="pub-title">EasyAIOS 功能更新图文 · 小红书 3:4 版</div>
+          <div class="pub-sub"><span>来源：多平台发布助手</span><span>已适配 3:4 规格</span></div>
+        </div>
+        <span class="status-pill" style="background:#eef1f6;color:var(--text-sub)">待排期</span>
+        <div class="pub-actions"><button onclick="toast('已排期周五 12:00（演示）')">排期</button><button class="danger" onclick="removeRow(this)">删除</button></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 异常任务 -->
+  <div class="panel pub-panel" id="ptab-error" style="display:none">
+    <div class="panel-header">
+      <div class="panel-title">⚠️ 异常任务 <span class="tag tag-red">需人工处理</span></div>
+      <button class="tool-btn" onclick="toast('已重试全部异常任务（演示）')">↻ 全部重试</button>
+    </div>
+    <div class="pub-list">
+      <div class="pub-row">
+        <div class="pub-plat" style="background:#fdf0f0">📺</div>
+        <div class="pub-info">
+          <div class="pub-title">COPD 演示视频 · 横屏完整版</div>
+          <div class="err-box">视频号发布失败：视频时长 02:58 超出单条上限，建议拆分为上下两集或压缩至 60 分钟内 · 失败时间 11-12 10:24</div>
+        </div>
+        <span class="status-pill" style="background:#fdf0f0;color:var(--red)">发布失败</span>
+        <div class="pub-actions"><button onclick="toast('已重试（演示）')">重试</button><button onclick="toast('已标记忽略（演示）')">忽略</button></div>
+      </div>
+      <div class="pub-row">
+        <div class="pub-plat" style="background:#fdf0f0">💬</div>
+        <div class="pub-info">
+          <div class="pub-title">《智能体安全白皮书解读》</div>
+          <div class="err-box">公众号接口异常：封面图过审被驳回（含"最"字绝对化用语），建议修改封面文案后重新提交 · 失败时间 11-11 16:40</div>
+        </div>
+        <span class="status-pill" style="background:#fdf0f0;color:var(--red)">封面驳回</span>
+        <div class="pub-actions"><button onclick="toast('已跳转修改封面（演示）')">去修改</button><button onclick="toast('已标记忽略（演示）')">忽略</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 数据看板页 ============ -->
+<div class="page" id="page-dash">
+  <div style="max-width:1440px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+    <div class="panel-title" style="font-size:17px">📊 运营数据看板 <span style="font-size:12px;color:var(--text-sub);font-weight:400;margin-left:8px">公众号 + 视频号 + 多平台 · 近 30 天</span></div>
+    <div style="display:flex;gap:8px">
+      <button class="tool-btn">近 7 天</button>
+      <button class="tool-btn primary">近 30 天</button>
+      <button class="tool-btn">📥 导出报表</button>
+    </div>
+  </div>
+
+  <!-- 双平台核心指标 -->
+  <div class="dash-grid">
+    <div class="panel stat-card"><div class="stat-label">公众号总阅读</div><div class="stat-value">128,647</div><div class="stat-delta up" style="color:var(--green)">▲ 23.4% 环比</div></div>
+    <div class="panel stat-card"><div class="stat-label">公众号净增关注</div><div class="stat-value">2,318</div><div class="stat-delta up" style="color:var(--green)">▲ 11.2% 环比</div></div>
+    <div class="panel stat-card"><div class="stat-label">视频号播放量</div><div class="stat-value">86,302</div><div class="stat-delta up" style="color:var(--green)">▲ 45.8% 环比</div></div>
+    <div class="panel stat-card"><div class="stat-label">视频号完播率</div><div class="stat-value">42.6%</div><div class="stat-delta down" style="color:var(--red)">▼ 2.1% 环比</div></div>
+    <div class="panel stat-card"><div class="stat-label">全平台曝光</div><div class="stat-value">512.8w</div><div class="stat-delta up" style="color:var(--green)">▲ 31.5% 环比</div></div>
+    <div class="panel stat-card"><div class="stat-label">互动总量（赞评转藏）</div><div class="stat-value">36,452</div><div class="stat-delta up" style="color:var(--green)">▲ 19.7% 环比</div></div>
+  </div>
+
+  <!-- 公众号趋势 + 流量来源 -->
+  <div class="dash-row">
+    <div class="panel chart-wrap">
+      <div class="chart-title">📈 公众号阅读量趋势（近 30 天）</div>
+      <div class="chart-sub">推文日阅读 · 蓝线：阅读量 / 绿区：分享带来的阅读</div>
+      <svg viewBox="0 0 620 240" width="100%">
+        <g stroke="#edf0f7" stroke-width="1">
+          <line x1="40" y1="30" x2="600" y2="30"/><line x1="40" y1="80" x2="600" y2="80"/><line x1="40" y1="130" x2="600" y2="130"/><line x1="40" y1="180" x2="600" y2="180"/><line x1="40" y1="210" x2="600" y2="210"/>
+        </g>
+        <g fill="#9aa3b5" font-size="10" text-anchor="end">
+          <text x="34" y="34">8k</text><text x="34" y="84">6k</text><text x="34" y="134">4k</text><text x="34" y="184">2k</text><text x="34" y="214">0</text>
+        </g>
+        <path d="M40,200 L80,190 L120,185 L160,175 L200,178 L240,165 L280,158 L320,150 L360,142 L400,138 L440,125 L480,118 L520,108 L560,100 L600,92 L600,210 L40,210 Z" fill="rgba(16,185,129,0.14)"/>
+        <path d="M40,195 L80,178 L120,182 L160,158 L200,150 L240,132 L280,120 L320,126 L360,105 L400,92 L440,98 L480,72 L520,60 L560,48 L600,38" fill="none" stroke="#4f6ef7" stroke-width="2.5" stroke-linejoin="round"/>
+        <g fill="#4f6ef7">
+          <circle cx="40" cy="195" r="3"/><circle cx="160" cy="158" r="3"/><circle cx="280" cy="120" r="3"/><circle cx="400" cy="92" r="3"/><circle cx="520" cy="60" r="3"/><circle cx="600" cy="38" r="4" stroke="#fff" stroke-width="2"/>
+        </g>
+        <g fill="#9aa3b5" font-size="10" text-anchor="middle">
+          <text x="40" y="228">10/14</text><text x="160" y="228">10/24</text><text x="280" y="228">11/03</text><text x="400" y="228">11/13</text><text x="520" y="228">11/23</text>
+        </g>
+        <g><rect x="520" y="16" width="70" height="20" rx="6" fill="#4f6ef7"/><text x="555" y="30" fill="#fff" font-size="10" text-anchor="middle">峰值 8.2k</text></g>
+      </svg>
+    </div>
+    <div class="panel chart-wrap">
+      <div class="chart-title">📊 公众号流量来源</div>
+      <div class="chart-sub">近 30 天 · 占比</div>
+      <div class="bar-row"><span class="bar-name">会话打开</span><div class="bar-track"><div class="bar-fill" style="width:82%;background:linear-gradient(90deg,#4f6ef7,#9b6ef7)"></div></div><span style="font-size:11px;color:var(--text-sub)">38%</span></div>
+      <div class="bar-row"><span class="bar-name">朋友圈</span><div class="bar-track"><div class="bar-fill" style="width:60%;background:linear-gradient(90deg,#10b981,#34d399)"></div></div><span style="font-size:11px;color:var(--text-sub)">27%</span></div>
+      <div class="bar-row"><span class="bar-name">搜一搜</span><div class="bar-track"><div class="bar-fill" style="width:45%;background:linear-gradient(90deg,#f59e0b,#fbbf24)"></div></div><span style="font-size:11px;color:var(--text-sub)">19%</span></div>
+      <div class="bar-row"><span class="bar-name">视频号引流</span><div class="bar-track"><div class="bar-fill" style="width:30%;background:linear-gradient(90deg,#8b5cf6,#a78bfa)"></div></div><span style="font-size:11px;color:var(--text-sub)">11%</span></div>
+      <div class="bar-row"><span class="bar-name">其他</span><div class="bar-track"><div class="bar-fill" style="width:12%;background:#c3cad9"></div></div><span style="font-size:11px;color:var(--text-sub)">5%</span></div>
+    </div>
+  </div>
+
+  <!-- 双平台对比 -->
+  <div class="platform-compare">
+    <div class="panel chart-wrap">
+      <div class="chart-title">📺 视频号播放趋势（近 30 天）</div>
+      <div class="chart-sub">日播放量 · 橙线为抖音同步发布数据</div>
+      <svg viewBox="0 0 620 220" width="100%">
+        <g stroke="#edf0f7" stroke-width="1">
+          <line x1="40" y1="30" x2="600" y2="30"/><line x1="40" y1="80" x2="600" y2="80"/><line x1="40" y1="130" x2="600" y2="130"/><line x1="40" y1="180" x2="600" y2="180"/>
+        </g>
+        <g fill="#9aa3b5" font-size="10" text-anchor="end">
+          <text x="34" y="34">6k</text><text x="34" y="84">4k</text><text x="34" y="134">2k</text><text x="34" y="184">0</text>
+        </g>
+        <path d="M40,165 L80,158 L120,150 L160,155 L200,138 L240,130 L280,142 L320,118 L360,105 L400,112 L440,88 L480,70 L520,76 L560,52 L600,44" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linejoin="round"/>
+        <path d="M40,178 L80,172 L120,166 L160,170 L200,152 L240,146 L280,158 L320,136 L360,122 L400,128 L440,104 L480,88 L520,94 L560,68 L600,58" fill="none" stroke="#8b5cf6" stroke-width="2" stroke-dasharray="5 4"/>
+        <g fill="#f59e0b">
+          <circle cx="40" cy="165" r="3"/><circle cx="200" cy="138" r="3"/><circle cx="320" cy="118" r="3"/><circle cx="440" cy="88" r="3"/><circle cx="600" cy="44" r="4" stroke="#fff" stroke-width="2"/>
+        </g>
+        <g fill="#9aa3b5" font-size="10">
+          <text x="46" y="163">视频号</text><text x="46" y="186" fill="#8b5cf6">抖音(同步)</text>
+          <text x="40" y="205" text-anchor="middle">10/14</text><text x="200" y="205" text-anchor="middle">10/24</text><text x="320" y="205" text-anchor="middle">11/03</text><text x="440" y="205" text-anchor="middle">11/13</text><text x="560" y="205" text-anchor="middle">11/23</text>
+        </g>
+      </svg>
+    </div>
+    <div class="panel chart-wrap">
+      <div class="chart-title">🏆 各平台内容表现 TOP3</div>
+      <div class="chart-sub">公众号 / 视频号 / 抖音 · 近 30 天</div>
+      <div class="rank-item"><div class="rank-no" style="background:var(--orange)">1</div><div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">「切换成本」痛点短片 · 抖音</div><div style="font-size:11px;color:var(--text-sub)">播放 5.6w · 点赞 1.2k</div></div></div>
+      <div class="rank-item"><div class="rank-no" style="background:var(--primary)">2</div><div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">AI 智能体正在重塑内容运营的边界 · 公众号</div><div style="font-size:11px;color:var(--text-sub)">阅读 8.2k · 分享 412</div></div></div>
+      <div class="rank-item"><div class="rank-no" style="background:var(--purple)">3</div><div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">COPD 演示视频 · 竖屏精华版 · 视频号</div><div style="font-size:11px;color:var(--text-sub)">播放 2.1w · 完播 48%</div></div></div>
+      <div style="margin-top:12px;padding-top:12px;border-top:1px dashed var(--border);font-size:12px;color:var(--text-sub);line-height:1.8">
+        💡 AI 洞察：视频号完播率小幅下滑，建议将开头钩子前移 3 秒；小红书收藏率高于均值 40%，适合加推图文干货。
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div><script>  // ===== 视频流水线 =====
+  function pickTopic(el, title) {
+    document.querySelectorAll('.topic-card').forEach(c => c.classList.remove('selected'));
+    el.classList.add('selected');
+    document.getElementById('pickedTopic').textContent = title;
+    toast('已选定选题，AI 将基于此撰写脚本（演示）');
+  }
+  function customTopic() {
+    const v = document.getElementById('customTopic').value.trim();
+    if (!v) { toast('先输入你的选题想法'); return; }
+    document.getElementById('pickedTopic').textContent = v;
+    toast('AI 已生成选题包：3 个角度 / 5 个标题 / 1 份脚本框架（演示）');
+  }
+
+  function copyText(btn, text) {
+    if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {});
+    toast('提示词已复制，可粘贴到右侧生成器或第三方视频工具 ✅');
+  }
+
+  function sendToGenerator(btn) {
+    const card = btn.closest('.shot-body');
+    const prompt = card.querySelector('.shot-prompt').textContent.trim();
+    const area = document.getElementById('promptArea');
+    area.textContent += (area.textContent ? '\n\n---\n\n' : '') + prompt;
+    area.scrollTop = area.scrollHeight;
+    toast('提示词已发送到右侧生成区 ⏫');
+  }
+  function sendAllShots() {
+    const area = document.getElementById('promptArea');
+    const prompts = [...document.querySelectorAll('.shot-prompt')].map(p => p.textContent.trim());
+    area.textContent = prompts.join('\n\n---\n\n');
+    toast('4 个分镜提示词已全部发送到生成区');
+  }
+
+  function togglePlat(el) { el.classList.toggle('on'); }
+  function publishAll() {
+    const n = document.querySelectorAll('.plat-card.on').length;
+    const time = document.getElementById('pubSchedule').value.trim();
+    toast(n ? `已将内容加入 ${n} 个平台的${time ? '定时' : ''}发布队列（演示）` : '请先选择至少一个平台');
+  }
+
+  function generateVideo() {
+    const area = document.getElementById('promptArea');
+    if (!area.textContent.trim()) { toast('请先填入视频提示词'); return; }
+    const box = document.getElementById('genResults');
+    const card = document.createElement('div');
+    card.className = 'gen-video-card';
+    card.innerHTML = `<div class="rendering-bar"><div class="rendering-fill" style="width:8%"></div></div>
+      <div style="padding:0 12px 12px;font-size:12px;color:var(--text-sub)">正在按提示词生成视频… 8%</div>`;
+    box.prepend(card);
+    toast('已开始生成视频（演示：真实环境将调用视频生成模型）');
+    let p = 8;
+    const timer = setInterval(() => {
+      p += Math.floor(Math.random() * 22) + 10;
+      if (p >= 100) {
+        clearInterval(timer);
+        card.outerHTML = `<div class="gen-video-card">
+          <div class="gen-video-thumb" style="background:linear-gradient(135deg,#312e81,#4f6ef7,#9b6ef7)">
+            <span class="shot-idx">新片段</span><div class="vplay" onclick="toast('播放视频（演示）')">▶</div>
+          </div>
+          <div class="gen-video-meta"><span style="font-size:12px;font-weight:600">AI 生成片段 · 已完成</span><span class="tag tag-green">可用</span></div>
+        </div>`;
+        toast('视频生成完成 ✅');
+      } else {
+        card.querySelector('.rendering-fill').style.width = p + '%';
+        card.querySelector('div:last-child').textContent = `正在按提示词生成视频… ${p}%`;
+      }
+    }, 800);
+  }
+
+  // ===== 发布管理 =====
+  function switchPubTab(name) {
+    document.querySelectorAll('.pub-tab').forEach(t => t.classList.toggle('active', t.dataset.ptab === name));
+    ['queue', 'history', 'pending', 'error'].forEach(k => {
+      document.getElementById('ptab-' + k).style.display = k === name ? '' : 'none';
+    });
+  }
+  function removeRow(btn) { btn.closest('.pub-row').remove(); toast('已从队列移除（演示）'); }
+
+  // ===== Toast =====
+  let toastTimer;
+  function toast(text) {
+    const t = document.getElementById('toast');
+    t.textContent = text;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+  }
+
+;window.addEventListener('message', (event) => { if (event.origin === location.origin && event.source === window.parent && event.data?.channel === 'dsh-yunying-workbench' && event.data.type === 'theme') document.documentElement.dataset.theme = event.data.dark ? 'dark' : 'light' });const name=new URLSearchParams(location.search).get('page')||'video';document.getElementById('page-'+name)?.classList.add('active');</script></body></html>

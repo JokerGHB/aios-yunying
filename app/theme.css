@@ -1,0 +1,21 @@
+html[data-theme=dark]{color-scheme:dark;background:#17191d;color:#edf0f5}
+html[data-theme=dark] body{background:#17191d;color:#edf0f5}
+html[data-theme=dark] .topbar,html[data-theme=dark] .calendar-panel,html[data-theme=dark] .wechat-panel,html[data-theme=dark] .calendar-dialog{background:#25282e;border-color:#3b4049;color:#edf0f5}
+html[data-theme=dark] .calendar-header,html[data-theme=dark] .side-head,html[data-theme=dark] .wechat-header,html[data-theme=dark] .wechat-toolbar,html[data-theme=dark] .plan-row,html[data-theme=dark] .candidate-row{border-color:#3b4049}
+html[data-theme=dark] .calendar-layout button,html[data-theme=dark] .calendar-dialog button,html[data-theme=dark] .wechat-panel button,html[data-theme=dark] .wechat-panel select,html[data-theme=dark] .ai-button,html[data-theme=dark] .calendar-dialog input,html[data-theme=dark] .calendar-dialog select{background:#30343c;color:#edf0f5;border-color:#4a505d}
+html[data-theme=dark] .calendar-layout button.primary,html[data-theme=dark] .calendar-dialog button.primary,html[data-theme=dark] .wechat-panel button.primary{background:#526fe5;color:#fff;border-color:#526fe5}
+html[data-theme=dark] .calendar-grid .calendar-day{background:#2d3037}
+html[data-theme=dark] .calendar-grid .calendar-day.selected{background:#303d61;border-color:#8097ff}
+html[data-theme=dark] .plan-chip{background:#34416a;color:#d5dfff}
+html[data-theme=dark] .muted,html[data-theme=dark] .calendar-header span,html[data-theme=dark] .wechat-header span,html[data-theme=dark] .summary span,html[data-theme=dark] .nav,html[data-theme=dark] .plan-row small,html[data-theme=dark] .calendar-dialog label{color:#b5bdca}
+html[data-theme=dark] .nav.active{color:#9cafed}
+html[data-theme=dark] .article-title,html[data-theme=dark] .article-editor{background:#25282e;color:#edf0f5}
+html[data-theme=dark] .article-editor blockquote{background:#303d61}
+html[data-theme=dark] .phone-dialog{background:#f4f5f8;color:#1f2533;color-scheme:light}
+html[data-theme=dark] .phone-view,html[data-theme=dark] .preview-head{background:#fff;color:#1f2533}
+html[data-theme=dark] .phone-view blockquote{background:#eef1fe}
+html[data-theme=dark]{--bg:#17191d;--panel:#25282e;--border:#3b4049;--text:#edf0f5;--text-sub:#b5bdca;--primary-soft:#303d61;--primary:#a8b8ff;--primary-deep:#c1ccff;--shadow:none}
+html[data-theme=dark] .topic-card,html[data-theme=dark] .shot-card,html[data-theme=dark] .plat-card,html[data-theme=dark] .gen-video-card,html[data-theme=dark] .tool-btn,html[data-theme=dark] .shot-actions button,html[data-theme=dark] .hash-chip,html[data-theme=dark] .gen-opts select,html[data-theme=dark] .pub-tab,html[data-theme=dark] .pub-actions button{background:#30343c;color:#edf0f5;border-color:#4a505d}
+html[data-theme=dark] .topic-card.selected,html[data-theme=dark] .plat-card.on{background:#303d61}
+html[data-theme=dark] .script-editor,html[data-theme=dark] .prompt-area,html[data-theme=dark] .prompt-area:focus,html[data-theme=dark] .shot-prompt{background:#202329;color:#edf0f5}
+html[data-theme=dark] .pub-tab.active,html[data-theme=dark] .tool-btn.primary{background:#526fe5;color:#fff;border-color:#526fe5}

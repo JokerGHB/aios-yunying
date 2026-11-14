@@ -1,0 +1,5 @@
+**/__pycache__/
+**/*.pyc
+skills/create-wechat-article/scripts/__pycache__/
+skills/create-wechat-article/scripts/__pycache__/**
+.playwright-cli/

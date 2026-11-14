@@ -1,0 +1,448 @@
+import Schema from '@deepseek-ai/schemastery'
+import { defineTool } from '@deepseek-ai/dsh-tools'
+import { randomUUID } from 'node:crypto'
+import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises'
+import { readdirSync } from 'node:fs'
+import { dirname, extname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import { articlePreview } from './article-stream.js'
+import { validatePlan, validateTasks } from './calendar-data.js'
+
+export const name = 'dsh-yunying-workbench'
+export const inject = ['connection', 'tools', 'systemPrompt']
+export const Config = Schema.object({ root: Schema.string().required() })
+const APP = resolve(dirname(fileURLToPath(import.meta.url)), '../app')
+const SKILL = resolve(APP, '../skills/create-wechat-article')
+const runFile = promisify(execFile)
+const PREFIX = '/api/dsh-yunying-workbench'
+const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' }
+const json = (value, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } })
+const validId = (id) => typeof id === 'string' && /^[a-z0-9-]{1,80}$/i.test(id)
+async function load(path, fallback) {
+  try { return JSON.parse(await readFile(path, 'utf8')) } catch (e) { if (e.code === 'ENOENT') return fallback; throw e }
+}
+async function save(path, value) {
+  await mkdir(dirname(path), { recursive: true })
+  const temp = `${path}.${randomUUID()}.tmp`
+  await writeFile(temp, JSON.stringify(value, null, 2))
+  await rename(temp, path)
+}
+export function apply(ctx, config) {
+  const root = resolve(config.root)
+  const calendar = join(root, 'calendar.json')
+  const calendarContext = join(root, 'calendar-context.json')
+  const articles = join(root, 'articles.json')
+  const candidateFile = join(root, 'candidates.json')
+  const activeArticleFile = join(root, 'active-article.json')
+  const draftFile = join(root, 'ai-drafts.json')
+  const generationFile = join(root, 'article-generations.json')
+  const liveBySession = new Map()
+  const liveByArticle = new Map()
+  let queue = Promise.resolve()
+  const exclusive = (fn) => { const result = queue.then(fn); queue = result.catch(() => {}); return result }
+  const handle = async (route, req) => exclusive(async () => {
+    const data = req.method === 'POST' ? await req.json() : {}
+    if (route === 'health') return { ok: true }
+    if (route === 'generation-preview' && req.method === 'GET') {
+      const id = new URL(req.url).searchParams.get('id')
+      if (!validId(id)) throw Error('文章 ID 无效')
+      const live = liveByArticle.get(id)
+      return live ? { id: live.id, status: live.status, fields: live.fields, message: live.message || '' } : null
+    }
+    if (route === 'calendar-context') {
+      const date = String(data.selectedDate || '')
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) !== date) throw Error('选中日期无效')
+      await save(calendarContext, { selectedDate: date, updatedAt: new Date().toISOString() })
+      return { ok: true }
+    }
+    if (route === 'candidates') {
+      const state = await load(candidateFile, { pending: [], committed: [] })
+      if (req.method === 'GET') return state.pending
+      if (data.action === 'dismiss') { state.pending = state.pending.filter(item => item.id !== data.id); await save(candidateFile, state); return { ok: true } }
+      const batch = state.pending.find(item => item.id === data.requestId)
+      if (state.committed.includes(data.requestId)) return { ok: true, duplicate: true }
+      if (!batch || !Array.isArray(data.candidates) || !data.candidates.length) throw Error('候选计划不存在或未选择计划')
+      const chosen = data.candidates.map(validatePlan)
+      const plans = await load(calendar, [])
+      if (!plans.some(p => p.batchId === data.requestId)) {
+        plans.push(...chosen.map(p => ({ ...p, id: randomUUID(), batchId: data.requestId, done: false, createdAt: new Date().toISOString() })))
+        await save(calendar, plans)
+      }
+      state.pending = state.pending.filter(item => item.id !== data.requestId)
+      state.committed.push(data.requestId)
+      await save(candidateFile, state)
+      return { ok: true }
+    }
+    if (route === 'plans') {
+      let plans = await load(calendar, null)
+      if (plans === null) {
+        plans = [
+          { id: randomUUID(), date: '2026-11-04', title: '发布《智能体运营指南》推文', type: 'article', done: true, example: true },
+          { id: randomUUID(), date: '2026-11-13', title: '《重塑内容运营》推文', time: '18:00', type: 'article', done: false, example: true },
+          { id: randomUUID(), date: '2026-11-18', title: '短视频内容策划', type: 'video', done: false, example: true }
+        ]
+        await save(calendar, plans)
+      }
+      if (req.method === 'GET') return plans
+      if (data.action === 'create') {
+        const p = validatePlan(data.plan || {})
+        const plan = { ...p, id: randomUUID(), done: !!p.done, createdAt: new Date().toISOString() }
+        plans.push(plan); await save(calendar, plans); return plan
+      }
+      const i = plans.findIndex((p) => p.id === data.id)
+      if (i < 0) throw Error('计划不存在')
+      if (data.action === 'delete') plans.splice(i, 1)
+      else if (data.action === 'update') {
+        if (data.expectedVersion !== undefined && data.expectedVersion !== (plans[i].version || 0)) throw Error('计划已发生变化，请刷新后重试')
+        plans[i] = { ...validatePlan({ ...plans[i], ...data.plan }), id: data.id, version: (plans[i].version || 0) + 1, updatedAt: new Date().toISOString() }
+      }
+      else throw Error('操作无效')
+      await save(calendar, plans); return { ok: true }
+    }
+    if (route === 'articles') {
+      const list = await load(articles, [])
+      if (req.method === 'GET') return list
+      const article = { id: randomUUID(), title: '未命名文章', html: '', version: 0, updatedAt: new Date().toISOString() }
+      list.unshift(article); await save(articles, list); await save(activeArticleFile, { id: article.id }); return article
+    }
+    if (route === 'article') {
+      if (!validId(data.id)) throw Error('文章 ID 无效')
+      const list = await load(articles, [])
+      const i = list.findIndex((a) => a.id === data.id)
+      if (i < 0) throw Error('文章不存在')
+      if (data.action === 'get') { await save(activeArticleFile, { id: data.id }); return list[i] }
+      if (data.action !== 'save') throw Error('操作无效')
+      if (data.data.expectedVersion !== undefined && data.data.expectedVersion !== (list[i].version || 0)) throw Error('文章版本冲突，请重新载入后再保存')
+      list[i] = { ...list[i], ...data.data, id: data.id, version: (list[i].version || 0) + 1, updatedAt: new Date().toISOString() }
+      delete list[i].expectedVersion
+      await save(articles, list); return list[i]
+    }
+    if (route === 'asset' && req.method === 'POST') {
+      if (!validId(data.id)) throw Error('文章 ID 无效')
+      const list = await load(articles, [])
+      if (!list.some(a => a.id === data.id)) throw Error('文章不存在')
+      const match = /^data:(image\/(?:png|jpeg|gif|webp));base64,([A-Za-z0-9+/=]+)$/.exec(data.data || '')
+      if (!match || match[2].length > 14_000_000) throw Error('图片格式不支持或超过 10 MB')
+      const id = randomUUID(), path = join(root, 'assets', data.id, `${id}.json`)
+      await save(path, { type: match[1], data: match[2] })
+      return { url: `${PREFIX}/asset?article=${data.id}&id=${id}` }
+    }
+    if (route === 'asset' && req.method === 'GET') {
+      const url = new URL(req.url), article = url.searchParams.get('article'), id = url.searchParams.get('id')
+      if (!validId(article) || !validId(id)) throw Error('图片 ID 无效')
+      const asset = await load(join(root, 'assets', article, `${id}.json`), null)
+      if (!asset) throw Error('图片不存在')
+      return { asset }
+    }
+    if (route === 'ai-draft') {
+      const drafts = await load(draftFile, [])
+      if (req.method === 'GET') return drafts.filter(item => item.articleId === new URL(req.url).searchParams.get('id'))
+      if (data.action === 'apply') {
+        const draft = drafts.find(item => item.id === data.id)
+        if (!draft) throw Error('生成结果不存在')
+        const list = await load(articles, []), index = list.findIndex(item => item.id === draft.articleId)
+        if (index < 0) throw Error('目标文章不存在')
+        const current = list[index]
+        if ((current.version || 0) !== draft.baseVersion || current.html !== draft.baseHtml) throw Error('文章已在生成期间修改，请检查生成结果后手动处理')
+        if (current.html) throw Error('文章已有内容，不能自动替换')
+        list[index] = { ...current, title: draft.title || current.title, html: draft.html, version: (current.version || 0) + 1, updatedAt: new Date().toISOString() }
+        await save(articles, list)
+        await save(draftFile, drafts.filter(item => item.id !== data.id))
+        return { ok: true, article: list[index] }
+      }
+      if (data.action === 'replace') {
+        const draft = drafts.find(item => item.id === data.id)
+        if (!draft) throw Error('生成结果不存在')
+        const list = await load(articles, []), index = list.findIndex(item => item.id === draft.articleId)
+        if (index < 0) throw Error('目标文章不存在')
+        const current = list[index]
+        if ((current.version || 0) !== data.expectedVersion) throw Error('文章版本冲突，请重新载入后再替换')
+        if (current.html) await save(join(root, 'article-history', current.id, `${Date.now()}-${current.version || 0}-${randomUUID()}.json`), current)
+        list[index] = { ...current, title: draft.title || current.title, html: draft.html, version: (current.version || 0) + 1, updatedAt: new Date().toISOString() }
+        await save(articles, list)
+        await save(draftFile, drafts.filter(item => item.id !== data.id))
+        return { ok: true, article: list[index] }
+      }
+      if (data.action === 'apply-edit') {
+        const draft = drafts.find(item => item.id === data.id && item.kind === 'edit')
+        if (!draft) throw Error('AI 修改候选不存在')
+        const list = await load(articles, []), index = list.findIndex(item => item.id === draft.articleId)
+        if (index < 0) throw Error('目标文章不存在')
+        const current = list[index]
+        if ((current.version || 0) !== draft.baseVersion || data.expectedVersion !== draft.baseVersion) throw Error('文章已发生变化，请重新让 AI 基于当前稿修改')
+        if (current.html) await save(join(root, 'article-history', current.id, `${Date.now()}-${current.version || 0}-${randomUUID()}.json`), current)
+        list[index] = { ...current, html: draft.html, title: draft.title || current.title, version: (current.version || 0) + 1, updatedAt: new Date().toISOString() }
+        await save(articles, list)
+        await save(draftFile, drafts.filter(item => item.id !== data.id))
+        return { ok: true, article: list[index] }
+      }
+      if (data.action === 'create-article') {
+        const draft = drafts.find(item => item.id === data.id)
+        if (!draft) throw Error('生成结果不存在')
+        const list = await load(articles, []), article = { id: randomUUID(), title: draft.title || '未命名文章', html: draft.html, version: 1, updatedAt: new Date().toISOString(), generatedFrom: draft.id }
+        list.unshift(article); await save(articles, list); await save(activeArticleFile, { id: article.id })
+        await save(draftFile, drafts.filter(item => item.id !== data.id))
+        return article
+      }
+      if (data.action !== 'dismiss') throw Error('操作无效')
+      await save(draftFile, drafts.filter(item => item.id !== data.id)); return { ok: true }
+    }
+    if (route === 'exports' && req.method === 'GET') {
+      const url = new URL(req.url), id = url.searchParams.get('id'), version = url.searchParams.get('version'), kind = url.searchParams.get('kind')
+      if (!validId(id)) throw Error('文章 ID 无效')
+      const base = join(root, 'article-versions', id)
+      if (!version) {
+        let versions = []; try { versions = await readdir(base) } catch (e) { if (e.code !== 'ENOENT') throw e }
+        return versions.filter(validId)
+      }
+      if (!validId(version)) throw Error('版本无效')
+      const dir = join(base, version, 'delivery'), files = await readdir(dir)
+      const name = kind === 'json' ? 'article.json' : files.find(f => f.endsWith(({ markdown: '_原稿.md', html: '_排版.html', preview: '_预览.html' })[kind] || '\u0000'))
+      if (!name || !files.includes(name)) throw Error('导出文件不存在')
+      return { download: { name, data: (await readFile(join(dir, name))).toString('base64') } }
+    }
+    throw Error('此功能尚未接入')
+  })
+  ctx.tools.register(defineTool({
+    name: 'yunying_calendar_read',
+    description: 'Read actual calendar plans and meetings before changing an existing meeting or reporting pending tasks. Returns the current local date and time zone. Resolve relative dates using this context; ask when the meeting or date is ambiguous.',
+    parameters: {},
+    output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: String(value) }] },
+    async execute() {
+      return exclusive(async () => {
+        const now = new Date(), date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+        const context = await load(calendarContext, {})
+        return JSON.stringify({ today: date, selectedDate: context.selectedDate || null, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, plans: await load(calendar, []) })
+      })
+    }
+  }))
+  ctx.tools.register(defineTool({
+    name: 'yunying_calendar_write',
+    description: 'Actually save an explicit meeting or its tasks to the content calendar. The title is the only required field. Use create with JSON {title,date?:YYYY-MM-DD,time?:HH:MM,tasks?:[{title}],location?,meetingUrl?,participants?,notes?} or add_tasks with {id,tasks:[{title}]}; update with {id,version,changes:{title?,date?,time?,location?,meetingUrl?,participants?,notes?}}, task with {id,version,taskId,changes:{title?,done?}}, undo with {id,version,operationId}. Read the calendar first to identify existing meetings and versions. Each requestId must be a unique stable ID for this action and reused on retry. Never invent optional information; ask if the target or requested date is ambiguous. Never use for speculation or unconfirmed destructive changes.',
+    parameters: { operation: { type: 'string', description: 'create, add_tasks, update, task, or undo' }, data: { type: 'string', description: 'JSON operation data' }, requestId: { type: 'string', description: 'Unique request ID, reused for retries' } },
+    output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: String(value) }] },
+    async execute(args) {
+      const data = JSON.parse(args.data || '{}'), requestId = String(args.requestId || '')
+      if (!validId(requestId)) throw Error('请提供有效且唯一的请求 ID')
+      return exclusive(async () => {
+        const plans = await load(calendar, [])
+        const prior = plans.find(p => (p.operations || []).some(op => op.id === requestId))
+        if (prior) return JSON.stringify({ ok: true, duplicate: true, plan: prior })
+        let plan
+        if (args.operation === 'create') {
+          plan = validatePlan({ ...data, type: 'meeting', tasks: data.tasks || [] })
+          plan = { ...plan, id: randomUUID(), done: false, version: 1, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), operations: [{ id: requestId, kind: 'create', version: 1 }] }
+          plans.push(plan)
+        } else {
+          const index = plans.findIndex(p => p.id === data.id && p.type === 'meeting')
+          if (index < 0) throw Error('未找到目标会议，请先查询并确认')
+          const old = plans[index]
+          if (data.version !== undefined && data.version !== (old.version || 0)) throw Error('会议已发生变化，请重新查询')
+          if (['update', 'task', 'undo'].includes(args.operation) && data.version === undefined) throw Error('修改前请查询会议版本')
+          const before = { ...old }; delete before.operations
+          plan = { ...old, tasks: [...(old.tasks || [])] }
+          if (args.operation === 'add_tasks') plan.tasks.push(...validateTasks(data.tasks))
+          else if (args.operation === 'update') {
+            const changes = data.changes || {}
+            plan = validatePlan({ ...plan, ...Object.fromEntries(['date', 'time', 'title', 'location', 'meetingUrl', 'participants', 'notes'].filter(key => key in changes).map(key => [key, changes[key]])) })
+          } else if (args.operation === 'task') {
+            const i = plan.tasks.findIndex(task => task.id === data.taskId)
+            if (i < 0) throw Error('未找到目标待办')
+            const changes = data.changes || {}, task = { ...plan.tasks[i] }
+            if ('title' in changes) task.title = changes.title
+            if ('done' in changes) task.done = !!changes.done
+            plan.tasks[i] = validateTasks([task])[0]
+          } else if (args.operation === 'undo') {
+            const last = (old.operations || []).at(-1)
+            if (!last || last.id !== data.operationId || last.version !== old.version) throw Error('记录已变化，无法直接撤销，请检查当前内容')
+            if (last.kind === 'create') { plans.splice(index, 1); await save(calendar, plans); return JSON.stringify({ ok: true, removed: old.id }) }
+            plan = { ...last.before, operations: old.operations }
+          } else throw Error('不支持的日历操作')
+          plan = { ...plan, version: (old.version || 0) + 1, updatedAt: new Date().toISOString(), operations: [...(old.operations || []), { id: requestId, kind: args.operation, before, version: (old.version || 0) + 1 }].slice(-30) }
+          plans[index] = plan
+        }
+        await save(calendar, plans)
+        return JSON.stringify({ ok: true, operationId: requestId, plan })
+      })
+    }
+  }))
+  ctx.tools.register(defineTool({
+    name: 'yunying_calendar_propose',
+    description: 'Propose calendar plans for the content workbench. This never writes plans; the user confirms them in the calendar UI. Input is JSON array with required title, optional date YYYY-MM-DD, optional time HH:MM, and type article/video/live/other/meeting. Ask the user about ambiguous dates before calling.',
+    parameters: { plans: { type: 'string', description: 'JSON array of proposed plans' } },
+    output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: String(value) }] },
+    async execute(args) {
+      const items = JSON.parse(args.plans)
+      if (!Array.isArray(items) || !items.length || items.length > 50) throw Error('请提供 1 至 50 条计划')
+      const batch = { id: randomUUID(), plans: items.map(validatePlan), createdAt: new Date().toISOString() }
+      await exclusive(async () => { const state = await load(candidateFile, { pending: [], committed: [] }); state.pending.push(batch); await save(candidateFile, state) })
+      return '候选计划已送到运营日历，请在工作台检查并点击确认；尚未写入正式日历。'
+    }
+  }))
+  ctx.tools.register(defineTool({
+    name: 'yunying_wechat_skill',
+    description: 'Read instructions for creating a WeChat article in the content workbench. Call with file SKILL.md first, then read relevant reference files. The skill contains required three-step interaction and article.json format.',
+    parameters: { file: { type: 'string', description: 'SKILL.md or a relative path under references/ or scripts/' } },
+    output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: String(value) }] },
+    async execute(args) {
+      const file = String(args.file || 'SKILL.md')
+      if (file !== 'SKILL.md' && !/^(references|scripts)\/[\w\u4e00-\u9fff./-]+$/.test(file)) throw Error('文件路径无效')
+      const path = resolve(SKILL, file)
+      if (!path.startsWith(`${SKILL}/`)) throw Error('文件路径无效')
+      const content = await readFile(path, 'utf8')
+      if (content.length > 100000) throw Error('文件过长，请读取更具体的参考资料')
+      return content
+    }
+  }))
+  ctx.tools.register(defineTool({
+    name: 'yunying_wechat_read_current',
+    description: 'Read the current editable article from the content workbench. Use this before revising an existing WeChat article; return the latest title, HTML, article id, and version. Never use the original generated article.json as the current edit source.',
+    parameters: {},
+    output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: String(value) }] },
+    async execute() {
+      return exclusive(async () => {
+        const active = await load(activeArticleFile, null), list = await load(articles, []), article = list.find(item => item.id === active?.id)
+        if (!article) throw Error('请先在公众号页面打开一篇文章')
+        const result = { articleId: article.id, version: article.version || 0, title: article.title || '', html: article.html || '' }
+        if (result.html.length > 100000) throw Error('当前文章过长，无法通过会话完整传递；请在左侧选中需要修改的部分后再尝试')
+        return JSON.stringify(result)
+      })
+    }
+  }))
+  ctx.tools.register(defineTool({
+    name: 'yunying_wechat_propose_edit',
+    description: 'Submit a complete replacement HTML candidate after reading the current article with yunying_wechat_read_current. The candidate is shown in the workbench for confirmation and never replaces content automatically.',
+    parameters: { title: { type: 'string', description: 'Updated article title' }, html: { type: 'string', description: 'Complete edited article HTML, based on the current editable article' } },
+    output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: String(value) }] },
+    async execute(args) {
+      if (typeof args.html !== 'string' || !args.html.trim() || args.html.length > 500000) throw Error('修改结果为空或超过 500 KB')
+      return exclusive(async () => {
+        const active = await load(activeArticleFile, null), list = await load(articles, []), article = list.find(item => item.id === active?.id)
+        if (!article) throw Error('请先在公众号页面打开一篇文章')
+        const drafts = await load(draftFile, []), id = randomUUID()
+        drafts.push({ id, kind: 'edit', articleId: article.id, title: String(args.title || article.title || '').slice(0, 200), html: args.html, baseVersion: article.version || 0, baseHtml: article.html || '', autoApply: false, createdAt: new Date().toISOString() })
+        await save(draftFile, drafts)
+        return `AI 修改候选已送达左侧文章 ${article.title || '未命名文章'}，当前内容未更改。请用户确认后再应用。候选编号：${id}`
+      })
+    }
+  }))
+  ctx.tools.register(defineTool({
+    name: 'yunying_wechat_start',
+    description: 'Start a WeChat article generation task before writing. This captures the article currently open in the workbench and its exact version. Use the returned task id in yunying_wechat_generate so results remain bound to the original article even if the user switches articles.',
+    parameters: {},
+    output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: String(value) }] },
+    async execute(_args, exec) {
+      return exclusive(async () => {
+        const active = await load(activeArticleFile, null), list = await load(articles, [])
+        const article = list.find(item => item.id === active?.id)
+        if (!article) throw Error('请先在公众号页面打开一篇文章')
+        const task = { id: randomUUID(), articleId: article.id, baseVersion: article.version || 0, baseHtml: article.html || '', status: 'writing', createdAt: new Date().toISOString() }
+        const tasks = await load(generationFile, []); tasks.push(task); await save(generationFile, tasks)
+        const sessionId = exec?.agent?.session?.id || exec?.agent?.id
+        if (sessionId) {
+          const previousSession = liveBySession.get(sessionId)
+          if (previousSession) { previousSession.status = 'interrupted'; previousSession.message = '已开始新的文章任务，原文章未改变。' }
+          const previous = liveByArticle.get(article.id)
+          if (previous?.sessionId && liveBySession.get(previous.sessionId) === previous) liveBySession.delete(previous.sessionId)
+          const live = { id: task.id, articleId: article.id, sessionId, status: 'preparing', fields: [], calls: new Map(), attemptId: null }
+          liveBySession.set(sessionId, live); liveByArticle.set(article.id, live)
+        }
+        return JSON.stringify({ id: task.id, status: task.status, message: '任务已绑定当前文章。请在本轮完成写作后，将该 task id 传给 yunying_wechat_generate。' })
+      })
+    }
+  }))
+  ctx.tools.register(defineTool({
+    name: 'yunying_wechat_generate',
+    description: 'Generate a WeChat article from the complete article.json defined by the create-wechat-article skill. First call yunying_wechat_start and pass its task id here. Only use after the user has answered all three required choices.',
+    parameters: { taskId: { type: 'string', description: 'Task id returned by yunying_wechat_start' }, article: { type: 'string', description: 'Complete article.json as a JSON string' } },
+    output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: String(value) }] },
+    async execute(args) {
+      const payload = JSON.parse(args.article)
+      if (!validId(args.taskId)) throw Error('请先调用 yunying_wechat_start 并提供返回的任务 ID')
+      if (!payload.word_count_range || typeof payload.ai_image_prompts !== 'boolean' || !payload.theme || !payload.user_theme) throw Error('文章 JSON 缺少三步选择或主题')
+      const task = await exclusive(async () => {
+        const tasks = await load(generationFile, []), current = tasks.find(item => item.id === args.taskId)
+        if (!current) throw Error('公众号创作任务不存在，请重新开始')
+        if (current.status !== 'writing') throw Error('该任务已生成或失败，请重新开始创作')
+        current.status = 'formatting'; current.title = payload.title || ''; await save(generationFile, tasks); return current
+      })
+      const live = liveByArticle.get(task.articleId)
+      if (live?.id === task.id) live.status = 'formatting'
+      const version = task.id, dir = join(root, 'article-versions', task.articleId, version)
+      await mkdir(dir, { recursive: true }); const input = join(dir, 'article.json'); await save(input, payload)
+      const delivery = join(dir, 'delivery')
+      try { await runFile('python3', [join(SKILL, 'scripts/build_article.py'), input, '--output-dir', delivery], { timeout: 120000, maxBuffer: 1024 * 1024 }) }
+      catch (e) {
+        if (live?.id === task.id) { live.status = 'failed'; live.message = '排版失败，请在对话中查看原因并重试。' }
+        await exclusive(async () => { const tasks = await load(generationFile, []), current = tasks.find(item => item.id === task.id); if (current) { current.status = 'failed'; current.error = String(e.stderr || e.message).slice(0, 1000); current.failedAt = new Date().toISOString(); await save(generationFile, tasks) } })
+        throw Error(`文章排版失败：${String(e.stderr || e.message).slice(0, 4000)}`)
+      }
+      const files = await readdir(delivery)
+      const layout = files.find(f => f.endsWith('_排版.html'))
+      if (!layout) throw Error('生成脚本未输出排版 HTML')
+      const html = await readFile(join(delivery, layout), 'utf8')
+      await exclusive(async () => {
+        const list = await load(articles, []), article = list.find(item => item.id === task.articleId)
+        if (!article) throw Error('目标文章不存在，生成文件已保留')
+        const unchanged = (article.version || 0) === task.baseVersion && (article.html || '') === task.baseHtml
+        const drafts = await load(draftFile, [])
+        drafts.push({ id: version, taskId: task.id, articleId: task.articleId, title: payload.title || '', html, baseVersion: task.baseVersion, baseHtml: task.baseHtml, autoApply: unchanged && !task.baseHtml, createdAt: new Date().toISOString() })
+        await save(draftFile, drafts)
+        const tasks = await load(generationFile, []), current = tasks.find(item => item.id === task.id)
+        if (current) { current.status = 'complete'; current.completedAt = new Date().toISOString() }
+        await save(generationFile, tasks)
+      })
+      if (live?.id === task.id) live.status = 'complete'
+      return '公众号文章已生成并发送到左侧工作台。空白且未变更的文章会自动显示；已有内容或发生修改时会保留现稿并等待用户选择。'
+    }
+  }))
+  ctx.systemPrompt.section({ name: 'tool:yunying-workbench', order: 131, text: 'For calendar meetings, call yunying_calendar_read for the actual local date and existing meetings. The meeting or plan title is the only required field. When the user clearly describes a meeting and its date, save it immediately with yunying_calendar_write create, including explicitly requested preparation tasks; if no date is given, save it under undated plans and do not infer one. Report the exact date or that it is unset, and operation ID for undo. Continue adding explicit tasks to the correct meeting by ID. Do not convert advice, speculation, discussion, completed or negated statements into tasks. Do not invent optional details or tasks; ask when the meeting, date or requested action is ambiguous. Read before modifying a meeting and pass its version. Only claim a change succeeded after the tool confirms it; offer undo. Do not delete meetings or tasks using the tools. For other calendar plans, yunying_calendar_propose creates candidates requiring confirmation. For a new WeChat article, call yunying_wechat_start immediately to bind the task, then call yunying_wechat_skill and follow its sequential choices. Keep the same task id throughout the conversation and pass it as the first argument field to yunying_wechat_generate with the complete article JSON after the choices and writing. When the user asks to revise an existing article, first call yunying_wechat_read_current and base the complete proposed replacement on its latest HTML, then call yunying_wechat_propose_edit; never use stale article.json as the current edit source. The UI must obtain confirmation before applying an edit. Never claim a result is visible or saved until the tool confirms success, and never silently replace existing or changed content.' })
+  ctx.effect(() => {
+    const disposers = []
+    if (typeof ctx.on === 'function') {
+      const dispose = ctx.on('agent/assistant-stream', ({ agent, frame }) => {
+        const sessionId = agent?.session?.id || agent?.id, live = liveBySession.get(sessionId)
+        if (!live || !['preparing', 'writing'].includes(live.status)) return
+        if (frame.type === 'start') { clearTimeout(live.previewTimer); live.previewTimer = null; live.attemptId = frame.attemptId; live.calls.clear(); return }
+        if (frame.attemptId !== live.attemptId) return
+        if (frame.type === 'end') { if (frame.outcome?.kind === 'abandoned') { live.status = 'interrupted'; live.message = '生成已中断，原文章未改变。' }; return }
+        const chunk = frame.chunk
+        if (frame.type === 'chunk' && chunk?.type === 'finish' && ['aborted', 'error'].includes(chunk.reason?.kind)) {
+          live.status = chunk.reason.kind === 'aborted' ? 'interrupted' : 'failed'
+          live.message = live.status === 'failed' ? '生成失败，请在对话中查看原因并重试。' : '生成已中断，原文章未改变。'
+          return
+        }
+        if (frame.type !== 'chunk' || chunk?.type !== 'tool-call-delta') return
+        let call = live.calls.get(chunk.id)
+        if (chunk.name === 'yunying_wechat_generate' && !call) { call = { raw: '' }; live.calls.set(chunk.id, call); live.status = 'writing' }
+        if (!call || (chunk.name && chunk.name !== 'yunying_wechat_generate')) return
+        call.raw = (call.raw + (chunk.argumentsDelta || '')).slice(0, 1_000_000)
+        live.pendingCall = call
+        if (!live.previewTimer) {
+          live.previewTimer = setTimeout(() => {
+            live.previewTimer = null
+            if (liveBySession.get(sessionId) !== live || !['preparing', 'writing', 'formatting'].includes(live.status)) return
+            const raw = live.pendingCall?.raw || '', taskMatch = /"taskId"\s*:\s*"([a-z0-9-]+)"/i.exec(raw)
+            if (taskMatch?.[1] === live.id) {
+              try { live.fields = articlePreview(raw) } catch (error) { console.error('[content-workbench] 无法解析文章预览:', error.message) }
+            }
+          }, 200)
+          live.previewTimer.unref?.()
+        }
+      }, { global: true })
+      if (typeof dispose === 'function') disposers.push(dispose)
+    }
+    const add = (entry) => { try { const dispose = ctx.connection.fetch.register(entry); if (typeof dispose === 'function') disposers.push(dispose) } catch (e) { console.error(`[content-workbench] ${entry.path}: ${e.message}`) } }
+    for (const file of readdirSync(APP)) {
+      if (!/^[a-z0-9_.-]+$/i.test(file)) continue
+      add({ path: `${PREFIX}/app/${file}`, methods: ['GET'], requestBody: 'buffered', async fetch() { try { return new Response(await readFile(join(APP, file)), { headers: { 'content-type': mime[extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' } }) } catch { return new Response('Not found', { status: 404 }) } } })
+    }
+    for (const route of ['health', 'plans', 'calendar-context', 'articles', 'article', 'asset', 'generate', 'candidates', 'ai-draft', 'exports', 'generation-preview']) {
+      add({ path: `${PREFIX}/${route}`, methods: ['GET', 'POST'], requestBody: 'buffered', async fetch(req) { try { const result = await handle(route, req); if (route === 'asset' && result.asset) return new Response(Buffer.from(result.asset.data, 'base64'), { headers: { 'content-type': result.asset.type, 'cache-control': 'no-store' } }); if(result.download) return new Response(Buffer.from(result.download.data, 'base64'), { headers: { 'content-type': 'application/octet-stream', 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(result.download.name)}`, 'cache-control': 'no-store' } }); return json(result) } catch (e) { return json({ error: e.message }, 400) } } })
+    }
+    return () => { for (const live of liveByArticle.values()) clearTimeout(live.previewTimer); disposers.forEach((dispose) => dispose()) }
+  }, 'content-workbench: routes')
+}
+
