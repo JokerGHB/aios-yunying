@@ -1,0 +1,33 @@
+.wechat-layout{max-width:1440px;margin:auto;padding:20px 24px 40px;color:#1f2533}
+.wechat-panel{background:#fff;border:1px solid #e6eaf2;border-radius:8px;overflow:hidden;box-shadow:0 2px 12px rgba(31,40,70,.06)}
+.wechat-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:14px 20px;border-bottom:1px solid #e6eaf2}
+.wechat-heading{display:flex;align-items:center;justify-content:flex-start;gap:12px;margin:0}
+.wechat-heading>div{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.wechat-heading h1{font-size:15px;margin:0}.wechat-heading span{font-size:11px;color:#10a875;background:#e7f8f1;border-radius:12px;padding:3px 8px}.wechat-heading span:before{background:#10b981}
+.wechat-heading select{min-width:180px;max-width:320px}
+.wechat-actions,.wechat-toolbar{display:flex;gap:8px;flex-wrap:wrap}.wechat-actions .primary{margin-left:0}
+.wechat-panel button,.wechat-panel select{min-height:30px;padding:5px 12px;border:1px solid #e6eaf2;border-radius:6px;background:#fff;color:#6b7488;font:inherit;font-size:12px}
+.wechat-panel button:hover{border-color:#4f6ef7;color:#4f6ef7;background:#eef1fe}.wechat-panel button.primary{background:#4f6ef7;border-color:#4f6ef7;color:#fff}
+.wechat-toolbar{padding:10px 20px;border:0;border-bottom:1px dashed #e6eaf2;border-radius:0;background:#fafbfe}.wechat-toolbar button{min-width:0;border:1px solid #e6eaf2;background:#fff}.wechat-toolbar select{margin-left:0}
+.article-title,.article-editor{width:100%;margin:0;border:0;border-radius:0;background:#fff;color:#1f2533}
+.article-title{padding:28px 36px 8px;font-size:24px;line-height:1.4}.article-editor{min-height:500px;padding:20px 36px 40px;font-size:15px;line-height:1.9}.article-editor:focus{box-shadow:inset 0 0 0 2px #eef1fe}.article-editor h2{font-size:18px;margin:26px 0 12px;padding-left:12px;border-left:4px solid var(--article-theme,#4f6ef7)}.article-editor p{margin-bottom:12px}.article-editor blockquote{background:#eef1fe;border-left:4px solid var(--article-theme,#4f6ef7);padding:12px 16px;border-radius:0 6px 6px 0}
+.generation-preview{border:0;border-top:1px solid #e6eaf2;border-radius:0}
+html[data-theme=dark] .wechat-panel,html[data-theme=dark] .article-title,html[data-theme=dark] .article-editor{background:#25282e;color:#edf0f5;border-color:#3b4049}html[data-theme=dark] .wechat-header,html[data-theme=dark] .wechat-toolbar{border-color:#3b4049}html[data-theme=dark] .wechat-toolbar{background:#2d3037}html[data-theme=dark] .wechat-toolbar button{background:#30343c;border-color:#4a505d}html[data-theme=dark] .wechat-panel button.primary{background:#526fe5;border-color:#526fe5}
+@media(max-width:850px){.wechat-layout{padding:16px}.wechat-header{padding:14px 16px}.wechat-heading{align-items:flex-start;flex-wrap:wrap}.wechat-actions .primary{margin-left:0}.wechat-toolbar{padding:10px 16px}.article-title{padding:24px 20px 8px}.article-editor{padding:20px 20px 40px}}
+@media(max-width:520px){.wechat-layout{padding:12px}.wechat-heading select{width:100%;max-width:none}.wechat-panel button{padding:6px 9px}.article-title{font-size:22px}}
+html[data-theme=dark] .wechat-heading span{background:#37415b;color:#d5dfff}
+html[data-theme=dark] .wechat-heading span:before{background:#aebeff}
+html[data-theme=dark] .wechat-panel button:hover{background:#394154;border-color:#8399e9;color:#f2f5ff}
+html[data-theme=dark] .wechat-panel button.primary,html[data-theme=dark] .wechat-panel button.primary:hover{background:#526fe5;border-color:#526fe5;color:#fff}
+html[data-theme=dark] .article-editor blockquote{background:#30394d;color:#e2e8ff}
+html[data-theme=dark] .article-editor:focus{box-shadow:inset 0 0 0 2px #536aa5}
+html[data-theme=dark] .generation-preview{background:#25282e;color:#edf0f5;border-color:#404650}
+html[data-theme=dark] .generation-bar{background:#2c313b;border-color:#404650}
+html[data-theme=dark] .generation-heading strong,html[data-theme=dark] .generation-status,html[data-theme=dark] .generation-progress-label{color:#d6deed}
+html[data-theme=dark] .generation-progress{accent-color:#7189ef}
+html[data-theme=dark] .generation-indicator,html[data-theme=dark] .generation-preview[data-state=complete] .generation-indicator{background:#91a6ff;box-shadow:0 0 0 4px #39435e}
+html[data-theme=dark] .generation-paper{background:#292d35;border-color:#454b57}
+html[data-theme=dark] .generation-content{color:#edf0f5}
+html[data-theme=dark] .generation-content h1,html[data-theme=dark] .generation-content h2{color:#d5dfff}
+html[data-theme=dark] .generation-content .generation-summary{background:#343d50;color:#e2e8f5}
+html[data-theme=dark] .generation-placeholder{color:#b4becd}

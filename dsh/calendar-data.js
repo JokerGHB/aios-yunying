@@ -25,5 +25,5 @@ export function validatePlan(value) {
   const time = String(value?.time || '').trim()
   if (time && !TIME_PATTERN.test(time)) throw Error('计划时间无效')
   const type = TYPES.includes(value?.type) ? value.type : 'other'
-  return { ...value, date, time, title, type, ...(type === 'meeting' ? { tasks: validateTasks(value.tasks || []) } : {}) }
+  return { ...value, date, time, title, type, tasks: validateTasks(value.tasks || []) }
 }

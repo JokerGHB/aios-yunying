@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""三步选择状态机；输出供AI宿主/界面渲染的JSON，本脚本本身不创建弹窗。"""
+"""文章选项状态机；输出供AI宿主/界面渲染的JSON，本脚本本身不创建弹窗。"""
 import argparse
 import json
 from pathlib import Path
@@ -128,6 +128,23 @@ def choose(state, value):
     return state
 
 
+def choose_many(state, values):
+    if not isinstance(values, dict) or not values:
+        raise ValueError('请提供包含选择项的 JSON 对象')
+    steps = {step['id']: step for step in STEPS}
+    answers = dict(state.get('answers', {}))
+    for key, value in values.items():
+        if key not in steps:
+            raise ValueError('未知选择项：{}'.format(key))
+        step = steps[key]
+        if key == 'ai_image_prompts' and isinstance(value, bool):
+            value = 'yes' if value else 'no'
+        if value not in [option['value'] for option in step['options']]:
+            raise ValueError('{}只接受：{}'.format(step['title'], '、'.join(option['label'] for option in step['options'])))
+        answers[key] = (value == 'yes') if key == 'ai_image_prompts' else value
+    return dict(state, answers=answers)
+
+
 def request(state):
     if next_step(state) is not None:
         raise ValueError('尚未完成三步选择，不能开始生成文章')
@@ -135,9 +152,12 @@ def request(state):
 
 
 def response(state):
-    step = next_step(state)
-    if step is not None:
-        return {'status': 'awaiting_selection', 'step': step}
+    pending = [dict(step) for step in STEPS if step['id'] not in state.get('answers', {})]
+    for step in pending:
+        if step['id'] == 'theme':
+            step['recommendations'] = recommendations(state.get('user_theme', ''))
+    if pending:
+        return {'status': 'awaiting_selection', 'step': pending[0], 'steps': pending}
     return {'status': 'ready_to_write', 'request': request(state)}
 
 
@@ -149,6 +169,8 @@ def main():
     begin.add_argument('topic')
     answer = actions.add_parser('choose')
     answer.add_argument('value')
+    batch = actions.add_parser('choose-many')
+    batch.add_argument('values', help='JSON object keyed by choice ID')
     actions.add_parser('status')
     args = parser.parse_args()
     try:
@@ -160,6 +182,8 @@ def main():
             state = json.loads(args.state.read_text(encoding='utf-8'))
             if args.action == 'choose':
                 state = choose(state, args.value)
+            elif args.action == 'choose-many':
+                state = choose_many(state, json.loads(args.values))
         if args.action != 'status':
             args.state.parent.mkdir(parents=True, exist_ok=True)
             args.state.write_text(json.dumps(state, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
