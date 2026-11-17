@@ -1,0 +1,4 @@
+interface:
+  display_name: "元演AI剧本创作工作室"
+  short_description: "从剧本开发到 AI 分镜、Seedance 提示词和后期配乐"
+  default_prompt: "使用 script-writing-studio，根据我的视频主题或要求，确认缺失的视频风格、定位、画幅比例和时长，然后直接输出完整逐镜视频脚本；每个镜头包含画面、动画与运镜、音效、旁白或对白，以及独立可复制的 AI 视频生成提示词。单阶段任务不要自动跑完整流水线。"

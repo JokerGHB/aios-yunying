@@ -445,6 +445,8 @@
     gap: 16px;
     align-items: start;
   }
+  body.ai-open .video-layout { grid-template-columns: minmax(0, 1fr); }
+  body.ai-open .generator-panel { display: none; }
   .pipeline { display: flex; flex-direction: column; gap: 16px; }
 
   .step-card { overflow: hidden; }
@@ -466,18 +468,35 @@
   .step-body { padding: 0 20px 18px; }
 
   .topic-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .topic-source { margin-top: 14px; }
+  .topic-source-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+  .topic-source-label { min-width: 0; font-size: 12px; line-height: 1.5; color: var(--text-sub); }
+  .topic-expand, .topic-link { display: inline-flex; align-items: center; justify-content: center; gap: 5px; flex-shrink: 0; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: var(--text-sub); font: inherit; font-size: 12px; line-height: 1; text-decoration: none; cursor: pointer; transition: color .15s, border-color .15s, background-color .15s; }
+  .topic-expand { min-height: 32px; padding: 0 10px; }
+  .topic-link { min-height: 30px; padding: 0 9px; }
+  .topic-expand:hover, .topic-link:hover { color: var(--primary); border-color: var(--primary); background: var(--primary-soft); }
+  .topic-expand:focus-visible, .topic-link:focus-visible, .topic-card:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .topic-expand-icon { font-size: 14px; line-height: 1; }
+  .topic-link-icon { font-size: 14px; line-height: 1; }
+  html[data-theme=dark] .topic-expand:hover, html[data-theme=dark] .topic-link:hover { color: #c1cbff; background: #343c56; border-color: #a5b4fc; }
+  @media (max-width: 700px) {
+    .video-layout { grid-template-columns: minmax(0, 1fr); }
+    .topic-grid { grid-template-columns: 1fr; }
+  }
   .topic-card {
+    position: relative;
     border: 1px solid var(--border);
     border-radius: 10px;
-    padding: 12px;
+    min-height: 116px;
+    padding: 12px 12px 54px;
     cursor: pointer;
     transition: all .15s;
     background: #fff;
   }
   .topic-card:hover { border-color: var(--primary); transform: translateY(-2px); box-shadow: 0 6px 14px rgba(31,40,70,.1); }
   .topic-card.selected { border-color: var(--primary); background: var(--primary-soft); }
-  .topic-title { font-size: 13px; font-weight: 600; line-height: 1.5; margin-bottom: 8px; }
-  .topic-meta { display: flex; justify-content: space-between; align-items: center; }
+  .topic-title { font-size: 13px; font-weight: 600; line-height: 1.5; }
+  .topic-meta { position: absolute; right: 12px; bottom: 12px; left: 12px; display: flex; justify-content: space-between; align-items: center; min-height: 30px; }
   .heat { font-size: 11px; color: var(--red); font-weight: 600; }
 
   .custom-select-row { display: flex; gap: 8px; margin-top: 10px; }
@@ -492,6 +511,7 @@
   .custom-select-row input:focus { border-color: var(--primary); }
 
   .script-editor {
+    white-space: pre-wrap;
     background: #fafbfe;
     border: 1px solid var(--border);
     border-radius: 10px;
@@ -504,55 +524,94 @@
   .script-editor .sc-tag { color: var(--purple); font-weight: 700; }
   .script-editor .sc-note { color: var(--text-sub); font-size: 12px; }
 
-  .shot-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .shot-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
   .shot-card {
     border: 1px solid var(--border);
     border-radius: 10px;
     overflow: hidden;
     background: #fff;
     transition: all .15s;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
   }
   .shot-card:hover { border-color: var(--purple); }
   .shot-thumb {
-    aspect-ratio: 16/9;
-    display: flex; align-items: center; justify-content: center;
-    color: #fff; font-size: 22px;
+    min-height: 44px;
+    box-sizing: border-box;
+    display: flex; align-items: center; justify-content: flex-start;
+    gap: 8px;
+    padding: 10px 12px;
+    color: #fff; font-size: 16px;
     position: relative;
+    border-bottom: 1px solid rgba(255,255,255,.12);
   }
   .shot-idx {
-    position: absolute; top: 8px; left: 8px;
+    position: static;
     background: rgba(0,0,0,.4);
     color: #fff;
     font-size: 11px;
     padding: 2px 8px;
     border-radius: 12px;
   }
-  .shot-body { padding: 10px 12px; }
+  .shot-body {
+    padding: 12px;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 8px;
+  }
   .shot-prompt {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--text-sub);
-    line-height: 1.6;
+    line-height: 1.65;
     background: #f6f8fd;
     border-radius: 8px;
-    padding: 8px 10px;
-    margin-bottom: 8px;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    padding: 10px 11px;
+    margin: 0;
+    min-height: 5.1em;
+    max-height: 9.9em;
+    overflow: auto;
+    overflow-wrap: anywhere;
+    word-break: normal;
+    scrollbar-width: thin;
   }
-  .shot-actions { display: flex; gap: 6px; }
+  .shot-focus {
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--text);
+    background: var(--primary-soft);
+    border-left: 3px solid var(--primary);
+    border-radius: 6px;
+    padding: 9px 10px;
+    max-height: 7.1em;
+    overflow: auto;
+    overflow-wrap: anywhere;
+    word-break: normal;
+    scrollbar-width: thin;
+  }
+  .shot-actions { display: flex; gap: 8px; margin-top: auto; flex-shrink: 0; }
   .shot-actions button {
     flex: 1;
-    font-size: 11px;
-    padding: 5px 0;
+    min-width: 0;
+    min-height: 36px;
+    font-size: 12px;
+    line-height: 1.35;
+    padding: 7px 8px;
     border: 1px solid var(--border);
     border-radius: 7px;
     background: #fff;
     cursor: pointer;
     color: var(--text-sub);
+    overflow-wrap: anywhere;
   }
   .shot-actions button:hover { color: var(--purple); border-color: var(--purple); }
+
+  @media (max-width: 860px) {
+    .shot-grid { grid-template-columns: minmax(0, 1fr); }
+  }
 
   .tagcloud { display: flex; flex-wrap: wrap; gap: 8px; }
   .hash-chip {
@@ -793,37 +852,13 @@
       <div class="panel step-card">
         <div class="step-head">
           <div class="step-num">1</div>
-          <div class="panel-title">🔥 爆款选题推荐 <span class="tag tag-red">全网热点 · 每小时更新</span></div>
+          <div class="panel-title">🔥 爆款选题推荐 <span class="tag tag-red">60s API</span></div>
           <div style="flex:1"></div>
-          <button class="tool-btn" onclick="toast('正在刷新全网热点（演示）')">↻ 刷新热点</button>
+          <button class="tool-btn" id="refreshTopics" onclick="loadHotTopics(true)">↻ 刷新热点</button>
         </div>
         <div class="step-body">
-          <div class="topic-grid">
-            <div class="topic-card" onclick="pickTopic(this,'AI 智能体正在重塑内容运营的边界')">
-              <div class="topic-title">你的运营同事，可能已经在用智能体加班了</div>
-              <div class="topic-meta"><span class="heat">🔥 热度 96</span><span class="tag tag-gray">职场</span></div>
-            </div>
-            <div class="topic-card" onclick="pickTopic(this,'一条对话流，搞定公众号从选题到发布')">
-              <div class="topic-title">一条对话流，搞定公众号从选题到发布</div>
-              <div class="topic-meta"><span class="heat">🔥 热度 91</span><span class="tag tag-gray">AI 工具</span></div>
-            </div>
-            <div class="topic-card" onclick="pickTopic(this,'内容运营最贵的不是人力，是切换成本')">
-              <div class="topic-title">内容运营最贵的不是人力，是切换成本</div>
-              <div class="topic-meta"><span class="heat">🔥 热度 88</span><span class="tag tag-gray">效率</span></div>
-            </div>
-            <div class="topic-card" onclick="pickTopic(this,'COPD 患者的第二双眼睛：智能体守护呼吸')">
-              <div class="topic-title">COPD 患者的第二双眼睛：智能体守护呼吸</div>
-              <div class="topic-meta"><span class="heat">🔥 热度 84</span><span class="tag tag-gray">医疗 AI</span></div>
-            </div>
-            <div class="topic-card" onclick="pickTopic(this,'2026 年，普通人如何搭一个自己的 AI 工作流')">
-              <div class="topic-title">2026 年，普通人如何搭一个自己的 AI 工作流</div>
-              <div class="topic-meta"><span class="heat">🔥 热度 82</span><span class="tag tag-gray">教程</span></div>
-            </div>
-            <div class="topic-card" onclick="pickTopic(this,' EasyAIOS 上线「一键成片」，视频运营卷疯了')">
-              <div class="topic-title">EasyAIOS 上线「一键成片」，视频运营卷疯了</div>
-              <div class="topic-meta"><span class="heat">🔥 热度 79</span><span class="tag tag-gray">产品</span></div>
-            </div>
-          </div>
+          <div id="topicStatus" role="status">正在获取热点…</div>
+          <div id="topicSources"></div>
         </div>
       </div>
 
@@ -850,7 +885,7 @@
           <div class="step-num">3</div>
           <div class="panel-title">✍️ AI 脚本撰写 <span class="tag tag-purple">MG 动画 + 口播通用</span></div>
           <div style="flex:1"></div>
-          <button class="tool-btn" onclick="toast('AI 正在基于选题撰写脚本（演示）')">✨ 重新生成脚本</button>
+          <button class="tool-btn" onclick="customTopic()">✨ 重新生成脚本</button>
         </div>
         <div class="step-body">
           <div class="script-editor" contenteditable="true" spellcheck="false">
@@ -931,10 +966,10 @@
           <div class="step-num">5</div>
           <div class="panel-title">🏷️ 标签话题推荐 <span class="tag tag-orange">点击复制 · 按平台热度排序</span></div>
           <div style="flex:1"></div>
-          <button class="tool-btn" onclick="copyText(this,'#AI工作流 #内容运营 #效率工具 #智能体 #AI创作 #公众号运营')">📋 复制全部</button>
+          <button class="tool-btn" id="copyVideoTags" onclick="copyRecommendedTags(this)">📋 复制全部</button>
         </div>
         <div class="step-body">
-          <div class="tagcloud">
+          <div class="tagcloud" id="videoTags">
             <span class="hash-chip" onclick="copyText(this,'#AI工作流')">#AI工作流 <span class="hash-heat">🔥2.3亿</span></span>
             <span class="hash-chip" onclick="copyText(this,'#内容运营')">#内容运营 <span class="hash-heat">🔥8600万</span></span>
             <span class="hash-chip" onclick="copyText(this,'#效率工具')">#效率工具 <span class="hash-heat">🔥5200万</span></span>
@@ -1288,17 +1323,133 @@
 </div>
 
 <div id="toast"></div><script>  // ===== 视频流水线 =====
-  function pickTopic(el, title) {
+  function pickTopic(el) {
+    const title = el.querySelector('.topic-title').textContent.trim();
     document.querySelectorAll('.topic-card').forEach(c => c.classList.remove('selected'));
     el.classList.add('selected');
     document.getElementById('pickedTopic').textContent = title;
-    toast('已选定选题，AI 将基于此撰写脚本（演示）');
+    document.getElementById('customTopic').value = title;
+    toast('已填入选题');
   }
-  function customTopic() {
+  async function loadHotTopics(refresh = false) {
+    const status = document.getElementById('topicStatus'), container = document.getElementById('topicSources'), button = document.getElementById('refreshTopics');
+    button.disabled = true;
+    status.textContent = '正在获取热点…';
+    try {
+      const response = await fetch(`/api/dsh-yunying-workbench/hot-topics${refresh ? '?refresh=1' : ''}`, { cache: 'no-store' });
+      const data = await response.json();
+      if (!response.ok || !Array.isArray(data.sources)) throw Error(data.error || '热点数据不可用');
+      container.replaceChildren();
+      data.sources.forEach(source => {
+        const section = document.createElement('section'); section.className = 'topic-source';
+        const heading = document.createElement('div'); heading.className = 'topic-source-head';
+        const label = document.createElement('div'); label.className = 'topic-source-label';
+        const time = source.updatedAt ? new Date(source.updatedAt).toLocaleString('zh-CN', { hour12: false }) : '';
+        label.textContent = `${source.name}${time ? ' · 获取于 ' + time : ''}${source.stale ? (time ? ' · 更新失败，显示缓存' : ' · 暂时不可用') : ''}`;
+        heading.append(label);
+        const grid = document.createElement('div'); grid.className = 'topic-grid'; grid.id = `topics-${source.id}`;
+        source.items.forEach((item, index) => {
+          const card = document.createElement('div'); card.className = 'topic-card'; card.tabIndex = 0; card.setAttribute('role', 'button');
+          const title = document.createElement('div'); title.className = 'topic-title'; title.textContent = item.title;
+          const meta = document.createElement('div'); meta.className = 'topic-meta';
+          const heat = document.createElement('span'); heat.className = 'heat'; heat.textContent = item.heat ? `热度 ${item.heat}` : `榜单第 ${index + 1} 名`;
+          meta.append(heat);
+          if (item.link) { const link = document.createElement('a'); link.className = 'topic-link'; link.href = item.link; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.setAttribute('aria-label', `查看原文：${item.title}（新窗口打开）`); link.innerHTML = '原文 <span class="topic-link-icon" aria-hidden="true">↗</span>'; link.onclick = event => event.stopPropagation(); meta.append(link); }
+          card.hidden = index >= 3;
+          card.append(title, meta); card.onclick = () => pickTopic(card); card.onkeydown = event => { if (event.target === card && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); pickTopic(card); } }; grid.append(card);
+        });
+        if (source.items.length > 3) {
+          const toggle = document.createElement('button'); toggle.type = 'button'; toggle.className = 'topic-expand';
+          toggle.setAttribute('aria-controls', grid.id); toggle.setAttribute('aria-expanded', 'false');
+          const updateToggle = expanded => {
+            toggle.setAttribute('aria-expanded', String(expanded));
+            toggle.innerHTML = expanded ? '收起 <span class="topic-expand-icon" aria-hidden="true">⌃</span>' : `展开 ${source.items.length} 条 <span class="topic-expand-icon" aria-hidden="true">⌄</span>`;
+            [...grid.children].forEach((card, index) => { card.hidden = !expanded && index >= 3; });
+          };
+          toggle.onclick = () => updateToggle(toggle.getAttribute('aria-expanded') !== 'true');
+          updateToggle(false); heading.append(toggle);
+        }
+        section.append(heading, grid); container.append(section);
+      });
+      status.textContent = data.sources.some(source => source.items.length) ? '' : '暂时无法获取热点，请稍后刷新';
+    } catch (error) { status.textContent = `热点获取失败：${error.message}`; }
+    finally { button.disabled = false; }
+  }
+  let videoTaskId = '', submittingVideo = false, pendingVideoRequest = '';
+  let currentVideoTags = ['#AI工作流', '#内容运营', '#效率工具', '#智能体', '#AI创作', '#公众号运营', '#EasyAIOS', '#数乘科技'];
+  async function customTopic() {
+    if (submittingVideo) return;
     const v = document.getElementById('customTopic').value.trim();
     if (!v) { toast('先输入你的选题想法'); return; }
-    document.getElementById('pickedTopic').textContent = v;
-    toast('AI 已生成选题包：3 个角度 / 5 个标题 / 1 份脚本框架（演示）');
+    submittingVideo = true;
+    try {
+      const response = await fetch('/api/dsh-yunying-workbench/video-task', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ topic: v }) });
+      const task = await response.json();
+      if (!response.ok) throw new Error(task.error || '创建任务失败');
+      document.getElementById('pickedTopic').textContent = v;
+      const request = `请为选题「${v}」创作视频脚本。任务 ID：${task.id}。请调用 yunying_video_skill 阅读 SKILL.md 和 references/00-direct-video-script.md，按 skill 补齐所需创作要求并完成脚本。脚本最后必须保留 skill 要求的“标签话题推荐：#...”一行；调用 yunying_video_submit 时提交完整脚本、每个镜头对应的视频生成提示词，并在 result.tags 中提交这行里的至少 5 个标签。`;
+      pendingVideoRequest = task.id;
+      window.parent.postMessage({ channel: 'dsh-yunying-workbench', type: 'video-prompt', requestId: task.id, text: request }, location.origin);
+      toast('正在向 AI 会话提交创作请求');
+    } catch (error) { submittingVideo = false; toast(`创建任务失败：${error.message}`); }
+  }
+
+  async function pollVideoTask() {
+    if (name !== 'video') return;
+    try {
+      const response = await fetch('/api/dsh-yunying-workbench/video-task', { cache: 'no-store' });
+      if (!response.ok) return;
+      const task = await response.json();
+      if (!task || task.status !== 'complete' || task.id === videoTaskId || !Array.isArray(task.shots)) return;
+      videoTaskId = task.id;
+      document.getElementById('customTopic').value = task.topic;
+      document.getElementById('pickedTopic').textContent = task.topic;
+      document.querySelector('.script-editor').textContent = task.script;
+      renderVideoTags(task.tags);
+      const grid = document.querySelector('.shot-grid');
+      grid.replaceChildren();
+      task.shots.forEach((shot, index) => {
+        const card = document.createElement('div'); card.className = 'shot-card';
+        const head = document.createElement('div'); head.className = 'shot-thumb';
+        const label = document.createElement('span'); label.className = 'shot-idx'; label.textContent = `镜头 ${index + 1}${shot.duration ? ' · ' + shot.duration : ''}`; head.append(label);
+        const body = document.createElement('div'); body.className = 'shot-body';
+        const focus = document.createElement('div'); focus.className = 'shot-focus'; focus.textContent = `本镜重点：${shot.focus || extractShotFocus(shot.prompt)}`;
+        const prompt = document.createElement('div'); prompt.className = 'shot-prompt'; prompt.textContent = shot.prompt;
+        prompt.title = shot.prompt;
+        const actions = document.createElement('div'); actions.className = 'shot-actions';
+        const send = document.createElement('button'); send.textContent = '⏫ 发送到生成区'; send.onclick = () => sendToGenerator(send);
+        const copy = document.createElement('button'); copy.textContent = '📋 复制提示词'; copy.onclick = () => copyText(copy, prompt.textContent);
+        actions.append(send, copy); body.append(focus, prompt, actions); card.append(head, body); grid.append(card);
+      });
+      toast('脚本和分镜提示词已生成');
+    } catch (error) { console.error('无法获取视频任务', error); }
+  }
+
+  function renderVideoTags(tags) {
+    if (!Array.isArray(tags) || !tags.length) return;
+    currentVideoTags = tags.map(tag => String(tag || '').trim()).filter(Boolean);
+    const container = document.getElementById('videoTags');
+    if (!container) return;
+    container.replaceChildren();
+    currentVideoTags.forEach(tag => {
+      const chip = document.createElement('span');
+      chip.className = 'hash-chip';
+      chip.textContent = tag;
+      chip.onclick = () => copyText(chip, tag);
+      container.append(chip);
+    });
+  }
+
+  function copyRecommendedTags(btn) {
+    copyText(btn, currentVideoTags.join(' '));
+  }
+
+  function extractShotFocus(prompt) {
+    const text = String(prompt || '').trim();
+    const action = text.match(/动作[：:]\s*([^。]+)/)?.[1];
+    if (action) return action;
+    const scene = text.match(/画面[：:]\s*([^。]+)/)?.[1];
+    return scene || text.slice(0, 90);
   }
 
   function copyText(btn, text) {
@@ -1318,7 +1469,7 @@
     const area = document.getElementById('promptArea');
     const prompts = [...document.querySelectorAll('.shot-prompt')].map(p => p.textContent.trim());
     area.textContent = prompts.join('\n\n---\n\n');
-    toast('4 个分镜提示词已全部发送到生成区');
+    toast(`${prompts.length} 个分镜提示词已全部发送到生成区`);
   }
 
   function togglePlat(el) { el.classList.toggle('on'); }
@@ -1376,4 +1527,4 @@
     toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
   }
 
-;window.addEventListener('message', (event) => { if (event.origin === location.origin && event.source === window.parent && event.data?.channel === 'dsh-yunying-workbench' && event.data.type === 'theme') document.documentElement.dataset.theme = event.data.dark ? 'dark' : 'light' });const name=new URLSearchParams(location.search).get('page')||'video';document.getElementById('page-'+name)?.classList.add('active');</script></body></html>
+;window.addEventListener('message', (event) => { if (event.origin !== location.origin || event.source !== window.parent || event.data?.channel !== 'dsh-yunying-workbench') return; if (event.data.type === 'theme') document.documentElement.dataset.theme = event.data.dark ? 'dark' : 'light'; if (event.data.type === 'ai-state') document.body.classList.toggle('ai-open', !!event.data.open); if (event.data.type === 'video-prompt-result' && event.data.requestId === pendingVideoRequest) { submittingVideo = false; pendingVideoRequest = ''; toast(event.data.error || '创作请求已提交，AI 正在处理'); } });const name=new URLSearchParams(location.search).get('page')||'video';document.getElementById('page-'+name)?.classList.add('active');if(name==='video'){document.querySelector('.script-editor').textContent='';document.querySelector('.shot-grid').replaceChildren();loadHotTopics();pollVideoTask();setInterval(pollVideoTask,2000)}</script></body></html>

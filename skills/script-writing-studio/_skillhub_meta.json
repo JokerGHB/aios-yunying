@@ -1,0 +1,12 @@
+{
+  "name": "元演AI剧本创作工作室",
+  "installedAt": 1794558017411,
+  "source": "marketplace",
+  "version": "1.0.0",
+  "skillId": "skill_2117178989576138752",
+  "description_zh": "中文剧本创作与 AI 视频生产工作台，覆盖项目开发、完整剧本、剧本会诊、台词精修、资产库、AI 分镜、Seedance 提示词及后期音乐与声音设计。",
+  "description_en": "A Chinese screenwriting and AI video production workspace for project development, full scripts, script review, dialogue polishing, asset libraries, storyboards, Seedance prompts, and post-production sound design.",
+  "iconSource": "https://openplatform-cdn.codebuddy.cn/public/common/capability_cover/359ac5f0-513b-4232-a1a4-cb4799d5a60b/bd2eddb5-2ed7-412c-b667-9a31f382efa7.png",
+  "iconLocalPath": "/Users/hexi/.workbuddy/skills/script-writing-studio/_icon.png",
+  "iconDownloadedFrom": "https://openplatform-cdn.codebuddy.cn/public/common/capability_cover/359ac5f0-513b-4232-a1a4-cb4799d5a60b/bd2eddb5-2ed7-412c-b667-9a31f382efa7.png"
+}

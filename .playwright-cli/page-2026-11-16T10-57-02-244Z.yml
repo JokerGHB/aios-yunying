@@ -1,0 +1,330 @@
+- generic [ref=e1]:
+  - generic [ref=e2]: 演示数据：视频生成、发布及统计均为模拟
+  - generic [ref=e4]:
+    - generic [ref=e5]:
+      - generic [ref=e6]:
+        - generic [ref=e7]:
+          - generic [ref=e8]: "1"
+          - generic [ref=e9]:
+            - text: 🔥 爆款选题推荐
+            - generic [ref=e10]: 60s API
+          - button "↻ 刷新热点" [ref=e11] [cursor=pointer]
+        - generic [ref=e12]:
+          - status
+          - generic [ref=e13]:
+            - generic [ref=e14]:
+              - generic [ref=e15]: 微博 · 获取于 2026/11/16 18:56:27
+              - generic [ref=e16]:
+                - button "中俄美元首会晤将在深圳举行 热度 1011857 查看原文" [active] [ref=e17] [cursor=pointer]:
+                  - generic [ref=e18]: 中俄美元首会晤将在深圳举行
+                  - generic [ref=e19]:
+                    - generic [ref=e20]: 热度 1011857
+                    - link "查看原文" [ref=e21]:
+                      - /url: https://s.weibo.com/weibo?q=%E4%B8%AD%E4%BF%84%E7%BE%8E%E5%85%83%E9%A6%96%E4%BC%9A%E6%99%A4%E5%B0%86%E5%9C%A8%E6%B7%B1%E5%9C%B3%E4%B8%BE%E8%A1%8C
+                - button "为什么手指永远无法相互触碰 热度 964259 查看原文" [ref=e22] [cursor=pointer]:
+                  - generic [ref=e23]: 为什么手指永远无法相互触碰
+                  - generic [ref=e24]:
+                    - generic [ref=e25]: 热度 964259
+                    - link "查看原文" [ref=e26]:
+                      - /url: https://s.weibo.com/weibo?q=%E4%B8%BA%E4%BB%80%E4%B9%88%E6%89%8B%E6%8C%87%E6%B0%B8%E8%BF%9C%E6%97%A0%E6%B3%95%E7%9B%B8%E4%BA%92%E8%A7%A6%E7%A2%B0
+                - button "中国留下的那些APEC印记 热度 561061 查看原文" [ref=e27] [cursor=pointer]:
+                  - generic [ref=e28]: 中国留下的那些APEC印记
+                  - generic [ref=e29]:
+                    - generic [ref=e30]: 热度 561061
+                    - link "查看原文" [ref=e31]:
+                      - /url: https://s.weibo.com/weibo?q=%E4%B8%AD%E5%9B%BD%E7%95%99%E4%B8%8B%E7%9A%84%E9%82%A3%E4%BA%9BAPEC%E5%8D%B0%E8%AE%B0
+                - button "青稚汇报和好进度 热度 537279 查看原文" [ref=e32] [cursor=pointer]:
+                  - generic [ref=e33]: 青稚汇报和好进度
+                  - generic [ref=e34]:
+                    - generic [ref=e35]: 热度 537279
+                    - link "查看原文" [ref=e36]:
+                      - /url: https://s.weibo.com/weibo?q=%E9%9D%92%E7%A8%9A%E6%B1%87%E6%8A%A5%E5%92%8C%E5%A5%BD%E8%BF%9B%E5%BA%A6
+                - button "中国女保镖贴身保护墨西哥总统 热度 536813 查看原文" [ref=e37] [cursor=pointer]:
+                  - generic [ref=e38]: 中国女保镖贴身保护墨西哥总统
+                  - generic [ref=e39]:
+                    - generic [ref=e40]: 热度 536813
+                    - link "查看原文" [ref=e41]:
+                      - /url: https://s.weibo.com/weibo?q=%E4%B8%AD%E5%9B%BD%E5%A5%B3%E4%BF%9D%E9%95%96%E8%B4%B4%E8%BA%AB%E4%BF%9D%E6%8A%A4%E5%A2%A8%E8%A5%BF%E5%93%A5%E6%80%BB%E7%BB%9F
+                - button "金价或跌至3600美元 热度 533645 查看原文" [ref=e42] [cursor=pointer]:
+                  - generic [ref=e43]: 金价或跌至3600美元
+                  - generic [ref=e44]:
+                    - generic [ref=e45]: 热度 533645
+                    - link "查看原文" [ref=e46]:
+                      - /url: https://s.weibo.com/weibo?q=%E9%87%91%E4%BB%B7%E6%88%96%E8%B7%8C%E8%87%B33600%E7%BE%8E%E5%85%83
+                - button "钟意 DYG试训 热度 531872 查看原文" [ref=e47] [cursor=pointer]:
+                  - generic [ref=e48]: 钟意 DYG试训
+                  - generic [ref=e49]:
+                    - generic [ref=e50]: 热度 531872
+                    - link "查看原文" [ref=e51]:
+                      - /url: https://s.weibo.com/weibo?q=%E9%92%9F%E6%84%8F%20DYG%E8%AF%95%E8%AE%AD
+                - button "曝iPhone20系列春秋两波发布 热度 530318 查看原文" [ref=e52] [cursor=pointer]:
+                  - generic [ref=e53]: 曝iPhone20系列春秋两波发布
+                  - generic [ref=e54]:
+                    - generic [ref=e55]: 热度 530318
+                    - link "查看原文" [ref=e56]:
+                      - /url: https://s.weibo.com/weibo?q=%E6%9B%9DiPhone20%E7%B3%BB%E5%88%97%E6%98%A5%E7%A7%8B%E4%B8%A4%E6%B3%A2%E5%8F%91%E5%B8%83
+                - button "中俄美元首历史首次面对面会晤 热度 528700 查看原文" [ref=e57] [cursor=pointer]:
+                  - generic [ref=e58]: 中俄美元首历史首次面对面会晤
+                  - generic [ref=e59]:
+                    - generic [ref=e60]: 热度 528700
+                    - link "查看原文" [ref=e61]:
+                      - /url: https://s.weibo.com/weibo?q=%E4%B8%AD%E4%BF%84%E7%BE%8E%E5%85%83%E9%A6%96%E5%8E%86%E5%8F%B2%E9%A6%96%E6%AC%A1%E9%9D%A2%E5%AF%B9%E9%9D%A2%E4%BC%9A%E6%99%A4
+                - button "赵本山的宽容不代表AI能随意仿声 热度 524869 查看原文" [ref=e62] [cursor=pointer]:
+                  - generic [ref=e63]: 赵本山的宽容不代表AI能随意仿声
+                  - generic [ref=e64]:
+                    - generic [ref=e65]: 热度 524869
+                    - link "查看原文" [ref=e66]:
+                      - /url: https://s.weibo.com/weibo?q=%E8%B5%B5%E6%9C%AC%E5%B1%B1%E7%9A%84%E5%AE%BD%E5%AE%B9%E4%B8%8D%E4%BB%A3%E8%A1%A8AI%E8%83%BD%E9%9A%8F%E6%84%8F%E4%BB%BF%E5%A3%B0
+            - generic [ref=e67]:
+              - generic [ref=e68]: 抖音 · 获取于 2026/11/16 18:56:26
+              - generic [ref=e69]:
+                - button "习近平将同普京特朗普会晤 热度 11970037 查看原文" [ref=e70] [cursor=pointer]:
+                  - generic [ref=e71]: 习近平将同普京特朗普会晤
+                  - generic [ref=e72]:
+                    - generic [ref=e73]: 热度 11970037
+                    - link "查看原文" [ref=e74]:
+                      - /url: https://www.douyin.com/search/%E4%B9%A0%E8%BF%91%E5%B9%B3%E5%B0%86%E5%90%8C%E6%99%AE%E4%BA%AC%E7%89%B9%E6%9C%97%E6%99%AE%E4%BC%9A%E6%99%A4
+                - button "2分钟读懂APEC 热度 11466543 查看原文" [ref=e75] [cursor=pointer]:
+                  - generic [ref=e76]: 2分钟读懂APEC
+                  - generic [ref=e77]:
+                    - generic [ref=e78]: 热度 11466543
+                    - link "查看原文" [ref=e79]:
+                      - /url: https://www.douyin.com/search/2%E5%88%86%E9%92%9F%E8%AF%BB%E6%87%82APEC
+                - button "10月国民经济运行总体平稳向新向优 热度 11134440 查看原文" [ref=e80] [cursor=pointer]:
+                  - generic [ref=e81]: 10月国民经济运行总体平稳向新向优
+                  - generic [ref=e82]:
+                    - generic [ref=e83]: 热度 11134440
+                    - link "查看原文" [ref=e84]:
+                      - /url: https://www.douyin.com/search/10%E6%9C%88%E5%9B%BD%E6%B0%91%E7%BB%8F%E6%B5%8E%E8%BF%90%E8%A1%8C%E6%80%BB%E4%BD%93%E5%B9%B3%E7%A8%B3%E5%90%91%E6%96%B0%E5%90%91%E4%BC%98
+                - button "火箭147:119奇才 热度 11096474 查看原文" [ref=e85] [cursor=pointer]:
+                  - generic [ref=e86]: 火箭147:119奇才
+                  - generic [ref=e87]:
+                    - generic [ref=e88]: 热度 11096474
+                    - link "查看原文" [ref=e89]:
+                      - /url: https://www.douyin.com/search/%E7%81%AB%E7%AE%AD147%3A119%E5%A5%87%E6%89%8D
+                - button "墨西哥总统辛鲍姆抵达深圳 热度 10536402 查看原文" [ref=e90] [cursor=pointer]:
+                  - generic [ref=e91]: 墨西哥总统辛鲍姆抵达深圳
+                  - generic [ref=e92]:
+                    - generic [ref=e93]: 热度 10536402
+                    - link "查看原文" [ref=e94]:
+                      - /url: https://www.douyin.com/search/%E5%A2%A8%E8%A5%BF%E5%93%A5%E6%80%BB%E7%BB%9F%E8%BE%9B%E9%B2%8D%E5%A7%86%E6%8A%B5%E8%BE%BE%E6%B7%B1%E5%9C%B3
+                - button "欧国联英格兰3:2西班牙 热度 10445338 查看原文" [ref=e95] [cursor=pointer]:
+                  - generic [ref=e96]: 欧国联英格兰3:2西班牙
+                  - generic [ref=e97]:
+                    - generic [ref=e98]: 热度 10445338
+                    - link "查看原文" [ref=e99]:
+                      - /url: https://www.douyin.com/search/%E6%AC%A7%E5%9B%BD%E8%81%94%E8%8B%B1%E6%A0%BC%E5%85%B03%3A2%E8%A5%BF%E7%8F%AD%E7%89%99
+                - button "苹果糖已经进化到这种程度了 热度 9329388 查看原文" [ref=e100] [cursor=pointer]:
+                  - generic [ref=e101]: 苹果糖已经进化到这种程度了
+                  - generic [ref=e102]:
+                    - generic [ref=e103]: 热度 9329388
+                    - link "查看原文" [ref=e104]:
+                      - /url: https://www.douyin.com/search/%E8%8B%B9%E6%9E%9C%E7%B3%96%E5%B7%B2%E7%BB%8F%E8%BF%9B%E5%8C%96%E5%88%B0%E8%BF%99%E7%A7%8D%E7%A8%8B%E5%BA%A6%E4%BA%86
+                - button "草靶子糖葫芦是冬日的第一份甜蜜 热度 9317110 查看原文" [ref=e105] [cursor=pointer]:
+                  - generic [ref=e106]: 草靶子糖葫芦是冬日的第一份甜蜜
+                  - generic [ref=e107]:
+                    - generic [ref=e108]: 热度 9317110
+                    - link "查看原文" [ref=e109]:
+                      - /url: https://www.douyin.com/search/%E8%8D%89%E9%9D%B6%E5%AD%90%E7%B3%96%E8%91%AB%E8%8A%A6%E6%98%AF%E5%86%AC%E6%97%A5%E7%9A%84%E7%AC%AC%E4%B8%80%E4%BB%BD%E7%94%9C%E8%9C%9C
+                - button "不穿贵的只穿帅的 热度 9316364 查看原文" [ref=e110] [cursor=pointer]:
+                  - generic [ref=e111]: 不穿贵的只穿帅的
+                  - generic [ref=e112]:
+                    - generic [ref=e113]: 热度 9316364
+                    - link "查看原文" [ref=e114]:
+                      - /url: https://www.douyin.com/search/%E4%B8%8D%E7%A9%BF%E8%B4%B5%E7%9A%84%E5%8F%AA%E7%A9%BF%E5%B8%85%E7%9A%84
+                - button "非遗暖居过冬仪式感 热度 9312985 查看原文" [ref=e115] [cursor=pointer]:
+                  - generic [ref=e116]: 非遗暖居过冬仪式感
+                  - generic [ref=e117]:
+                    - generic [ref=e118]: 热度 9312985
+                    - link "查看原文" [ref=e119]:
+                      - /url: https://www.douyin.com/search/%E9%9D%9E%E9%81%97%E6%9A%96%E5%B1%85%E8%BF%87%E5%86%AC%E4%BB%AA%E5%BC%8F%E6%84%9F
+            - generic [ref=e120]:
+              - generic [ref=e121]: 知乎 · 获取于 2026/11/16 18:56:26
+              - generic [ref=e122]:
+                - button "中俄美元首将在深圳举行会晤，有哪些信息值得关注？ 热度 3595 万热度 查看原文" [ref=e123] [cursor=pointer]:
+                  - generic [ref=e124]: 中俄美元首将在深圳举行会晤，有哪些信息值得关注？
+                  - generic [ref=e125]:
+                    - generic [ref=e126]: 热度 3595 万热度
+                    - link "查看原文" [ref=e127]:
+                      - /url: https://www.zhihu.com/question/2105588251100700718
+                - button "煮茶叶蛋时为什么不剥皮？剥皮后泡一晚不是更入味吗？ 热度 464 万热度 查看原文" [ref=e128] [cursor=pointer]:
+                  - generic [ref=e129]: 煮茶叶蛋时为什么不剥皮？剥皮后泡一晚不是更入味吗？
+                  - generic [ref=e130]:
+                    - generic [ref=e131]: 热度 464 万热度
+                    - link "查看原文" [ref=e132]:
+                      - /url: https://www.zhihu.com/question/2097014791843989412
+                - button "如何看待 Chovy 总决赛对线仅 1 分钟就被 Knight 发现不对劲并施加「弱者标记」？ 热度 419 万热度 查看原文" [ref=e133] [cursor=pointer]:
+                  - generic [ref=e134]: 如何看待 Chovy 总决赛对线仅 1 分钟就被 Knight 发现不对劲并施加「弱者标记」？
+                  - generic [ref=e135]:
+                    - generic [ref=e136]: 热度 419 万热度
+                    - link "查看原文" [ref=e137]:
+                      - /url: https://www.zhihu.com/question/2105616520579474594
+                - button "最近四川严查 3C 认证、税务、假冒、社保等，据说很多商家都关门了，为什么会突然严查了？ 热度 308 万热度 查看原文" [ref=e138] [cursor=pointer]:
+                  - generic [ref=e139]: 最近四川严查 3C 认证、税务、假冒、社保等，据说很多商家都关门了，为什么会突然严查了？
+                  - generic [ref=e140]:
+                    - generic [ref=e141]: 热度 308 万热度
+                    - link "查看原文" [ref=e142]:
+                      - /url: https://www.zhihu.com/question/2102187852922733004
+                - button "前护士张水华 2026 南昌马拉松夺冠，赛后称「感冒了跑下来有点吃力」，如何评价她的表现？ 热度 285 万热度 查看原文" [ref=e143] [cursor=pointer]:
+                  - generic [ref=e144]: 前护士张水华 2026 南昌马拉松夺冠，赛后称「感冒了跑下来有点吃力」，如何评价她的表现？
+                  - generic [ref=e145]:
+                    - generic [ref=e146]: 热度 285 万热度
+                    - link "查看原文" [ref=e147]:
+                      - /url: https://www.zhihu.com/question/2105304033397362885
+                - button "为什么这次 BLG 夺冠后解说和观众都冷静了许多，没有再大规模造「第一赛区」画面了？ 热度 222 万热度 查看原文" [ref=e148] [cursor=pointer]:
+                  - generic [ref=e149]: 为什么这次 BLG 夺冠后解说和观众都冷静了许多，没有再大规模造「第一赛区」画面了？
+                  - generic [ref=e150]:
+                    - generic [ref=e151]: 热度 222 万热度
+                    - link "查看原文" [ref=e152]:
+                      - /url: https://www.zhihu.com/question/2105608039147331617
+                - button "猪肉价格跌到10年新低，背后的原因是啥？猪肉巨头纷纷预期猪价明年或上涨，猪周期筑底还需多久？ 热度 217 万热度 查看原文" [ref=e153] [cursor=pointer]:
+                  - generic [ref=e154]: 猪肉价格跌到10年新低，背后的原因是啥？猪肉巨头纷纷预期猪价明年或上涨，猪周期筑底还需多久？
+                  - generic [ref=e155]:
+                    - generic [ref=e156]: 热度 217 万热度
+                    - link "查看原文" [ref=e157]:
+                      - /url: https://www.zhihu.com/question/2105321651739030976
+                - button "上海集中涌现「个人学校」，采用小班、一人一课表和专属导师制，究竟是模式创新，还是传统脱产班换了个包装？ 热度 213 万热度 查看原文" [ref=e158] [cursor=pointer]:
+                  - generic [ref=e159]: 上海集中涌现「个人学校」，采用小班、一人一课表和专属导师制，究竟是模式创新，还是传统脱产班换了个包装？
+                  - generic [ref=e160]:
+                    - generic [ref=e161]: 热度 213 万热度
+                    - link "查看原文" [ref=e162]:
+                      - /url: https://www.zhihu.com/question/2105350067041169526
+                - button "如何评价阿里正式上线的 Qwen4-Max 模型？官方称任务成本降低超 60%，实际体验如何？ 热度 212 万热度 查看原文" [ref=e163] [cursor=pointer]:
+                  - generic [ref=e164]: 如何评价阿里正式上线的 Qwen4-Max 模型？官方称任务成本降低超 60%，实际体验如何？
+                  - generic [ref=e165]:
+                    - generic [ref=e166]: 热度 212 万热度
+                    - link "查看原文" [ref=e167]:
+                      - /url: https://www.zhihu.com/question/2105606453759423927
+                - button "为什么末世主题的电影中出现的动物总是狗，很少有猫？ 热度 205 万热度 查看原文" [ref=e168] [cursor=pointer]:
+                  - generic [ref=e169]: 为什么末世主题的电影中出现的动物总是狗，很少有猫？
+                  - generic [ref=e170]:
+                    - generic [ref=e171]: 热度 205 万热度
+                    - link "查看原文" [ref=e172]:
+                      - /url: https://www.zhihu.com/question/497532191
+      - generic [ref=e173]:
+        - generic [ref=e174]:
+          - generic [ref=e175]: "2"
+          - generic [ref=e176]:
+            - text: 🎯 定制选题
+            - generic [ref=e177]: 结合你的账号定位
+        - generic [ref=e178]:
+          - generic [ref=e179]:
+            - textbox "输入你的想法，如：面向北医三院汇报的 COPD 智能体故事线…" [ref=e180]: 中俄美元首会晤将在深圳举行
+            - button "✨ AI 生成选题包" [ref=e181] [cursor=pointer]
+          - generic [ref=e182]:
+            - text: 当前已选：
+            - generic [ref=e183]: 中俄美元首会晤将在深圳举行
+      - generic [ref=e185]:
+        - generic [ref=e186]: "3"
+        - generic [ref=e187]:
+          - text: ✍️ AI 脚本撰写
+          - generic [ref=e188]: MG 动画 + 口播通用
+        - button "✨ 重新生成脚本" [ref=e189] [cursor=pointer]
+      - generic [ref=e193]:
+        - generic [ref=e194]: "4"
+        - generic [ref=e195]:
+          - text: 🎞️ 分镜头 · AI 生成视频提示词
+          - generic [ref=e196]: 一键复制到右侧生成
+        - button "⏫ 全部发送到生成区" [ref=e197] [cursor=pointer]
+      - generic [ref=e199]:
+        - generic [ref=e200]:
+          - generic [ref=e201]: "5"
+          - generic [ref=e202]:
+            - text: 🏷️ 标签话题推荐
+            - generic [ref=e203]: 点击复制 · 按平台热度排序
+          - button "📋 复制全部" [ref=e204] [cursor=pointer]
+        - generic [ref=e206]:
+          - generic [ref=e207] [cursor=pointer]:
+            - text: "#AI工作流"
+            - generic [ref=e208]: 🔥2.3亿
+          - generic [ref=e209] [cursor=pointer]:
+            - text: "#内容运营"
+            - generic [ref=e210]: 🔥8600万
+          - generic [ref=e211] [cursor=pointer]:
+            - text: "#效率工具"
+            - generic [ref=e212]: 🔥5200万
+          - generic [ref=e213] [cursor=pointer]:
+            - text: "#智能体"
+            - generic [ref=e214]: 🔥4100万
+          - generic [ref=e215] [cursor=pointer]:
+            - text: "#AI创作"
+            - generic [ref=e216]: 🔥3800万
+          - generic [ref=e217] [cursor=pointer]:
+            - text: "#公众号运营"
+            - generic [ref=e218]: 1800万
+          - generic [ref=e219] [cursor=pointer]:
+            - text: "#EasyAIOS"
+            - generic [ref=e220]: 品牌
+          - generic [ref=e221] [cursor=pointer]:
+            - text: "#数乘科技"
+            - generic [ref=e222]: 品牌
+      - generic [ref=e223]:
+        - generic [ref=e224]:
+          - generic [ref=e225]: "6"
+          - generic [ref=e226]:
+            - text: 🚀 多平台发布助手
+            - generic [ref=e227]: 一键分发 · 自动适配规格
+        - generic [ref=e228]:
+          - generic [ref=e229]:
+            - generic [ref=e230] [cursor=pointer]:
+              - generic [ref=e231]: 💬
+              - generic [ref=e232]: 公众号
+              - generic [ref=e233]: 封面已适配
+            - generic [ref=e234] [cursor=pointer]:
+              - generic [ref=e235]: 📺
+              - generic [ref=e236]: 视频号
+              - generic [ref=e237]: 竖屏 9:16
+            - generic [ref=e238] [cursor=pointer]:
+              - generic [ref=e239]: 🎵
+              - generic [ref=e240]: 抖音
+              - generic [ref=e241]: 竖屏 9:16
+            - generic [ref=e242] [cursor=pointer]:
+              - generic [ref=e243]: 📕
+              - generic [ref=e244]: 小红书
+              - generic [ref=e245]: 3:4 图文
+            - generic [ref=e246] [cursor=pointer]:
+              - generic [ref=e247]: 📹
+              - generic [ref=e248]: B 站
+              - generic [ref=e249]: 横屏 16:9
+          - generic [ref=e250]:
+            - textbox "定时发布时间，如：2026-11-13 09:00（留空则立即发布）" [ref=e251]
+            - button "🚀 加入发布队列" [ref=e252] [cursor=pointer]
+    - generic [ref=e253]:
+      - generic [ref=e255]:
+        - text: 🎥 AI 视频生成器
+        - generic [ref=e256]: 提示词 → 成片
+      - generic [ref=e257]: 点击左侧「发送到生成区」，或在这里直接粘贴 / 编辑视频提示词…
+      - generic [ref=e258]:
+        - combobox [ref=e259]:
+          - option "文生视频" [selected]
+          - option "图生视频"
+          - option "首尾帧生成"
+        - combobox [ref=e260]:
+          - option "时长 8s"
+          - option "时长 15s" [selected]
+          - option "时长 20s"
+        - combobox [ref=e261]:
+          - option "16:9"
+          - option "9:16 竖屏" [selected]
+          - option "3:4"
+      - generic [ref=e262]:
+        - button "✨ 生成视频" [ref=e263] [cursor=pointer]
+        - button "🗑️ 清空" [ref=e264] [cursor=pointer]
+      - generic [ref=e265]: 生成结果
+      - generic [ref=e266]:
+        - generic [ref=e267]: 镜头 1 · MG 动画渲染中… 62%
+        - generic [ref=e271]:
+          - generic [ref=e272]:
+            - generic [ref=e273]: 镜头 2 · 17s
+            - generic [ref=e274] [cursor=pointer]: ▶
+          - generic [ref=e275]:
+            - generic [ref=e276]: 分屏对比转场 · 已完成
+            - generic [ref=e277]: 可用
+        - generic [ref=e278]:
+          - generic [ref=e279]:
+            - generic [ref=e280]: 镜头 3 · 20s
+            - generic [ref=e281] [cursor=pointer]: ▶
+          - generic [ref=e282]:
+            - generic [ref=e283]: UI 演示动画 · 已完成
+            - generic [ref=e284]: 可用
+  - generic: 已填入选题

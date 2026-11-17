@@ -9,12 +9,15 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { articlePreview } from './article-stream.js'
 import { validatePlan, validateTasks } from './calendar-data.js'
+import { validateVideoResult } from './video-data.js'
+import { createHotTopics } from './hot-topics.js'
 
 export const name = 'dsh-yunying-workbench'
 export const inject = ['connection', 'tools', 'systemPrompt']
 export const Config = Schema.object({ root: Schema.string().required() })
 const APP = resolve(dirname(fileURLToPath(import.meta.url)), '../app')
 const SKILL = resolve(APP, '../skills/create-wechat-article')
+const VIDEO_SKILL = resolve(APP, '../skills/script-writing-studio')
 const runFile = promisify(execFile)
 const PREFIX = '/api/dsh-yunying-workbench'
 const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' }
@@ -38,6 +41,9 @@ export function apply(ctx, config) {
   const activeArticleFile = join(root, 'active-article.json')
   const draftFile = join(root, 'ai-drafts.json')
   const generationFile = join(root, 'article-generations.json')
+  const videoFile = join(root, 'video-task.json')
+  const hotTopicsFile = join(root, 'hot-topics.json')
+  const hotTopics = createHotTopics({ readCache: () => load(hotTopicsFile, null), writeCache: value => save(hotTopicsFile, value) })
   const liveBySession = new Map()
   const liveByArticle = new Map()
   let queue = Promise.resolve()
@@ -45,6 +51,14 @@ export function apply(ctx, config) {
   const handle = async (route, req) => exclusive(async () => {
     const data = req.method === 'POST' ? await req.json() : {}
     if (route === 'health') return { ok: true }
+    if (route === 'video-task') {
+      if (req.method === 'GET') return await load(videoFile, null)
+      const topic = typeof data.topic === 'string' ? data.topic.trim() : ''
+      if (!topic || topic.length > 1000) throw Error('请输入有效的选题')
+      const task = { id: randomUUID(), topic, status: 'pending', createdAt: new Date().toISOString() }
+      await save(videoFile, task)
+      return task
+    }
     if (route === 'generation-preview' && req.method === 'GET') {
       const id = new URL(req.url).searchParams.get('id')
       if (!validId(id)) throw Error('文章 ID 无效')
@@ -205,6 +219,32 @@ export function apply(ctx, config) {
     }
     throw Error('此功能尚未接入')
   })
+  ctx.tools.register(defineTool({
+    name: 'yunying_video_skill',
+    description: 'Read the script-writing-studio skill. Read SKILL.md and references/00-direct-video-script.md before writing a video script.',
+    parameters: { file: { type: 'string', description: 'SKILL.md or a file under references/' } },
+    output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: String(value) }] },
+    async execute(args) {
+      const file = String(args.file || 'SKILL.md')
+      if (file !== 'SKILL.md' && !/^references\/[\w.-]+\.md$/.test(file)) throw Error('文件路径无效')
+      return readFile(join(VIDEO_SKILL, file), 'utf8')
+    }
+  }))
+  ctx.tools.register(defineTool({
+    name: 'yunying_video_submit',
+    description: 'Submit a completed video script, matching per-shot video prompts, and at least 5 related hashtag topics to the workbench. Use the exact task ID supplied in the request. result is JSON with script (complete plain text, ending with 标签话题推荐：...), shots (array of {duration, prompt}), and optional tags (array of hashtag strings); tags are also extracted from the script ending when omitted.',
+    parameters: { taskId: { type: 'string', description: 'Video task ID' }, result: { type: 'string', description: 'JSON script, shots, and optional tags array' } },
+    output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: String(value) }] },
+    async execute(args) {
+      const result = validateVideoResult(JSON.parse(args.result || '{}'))
+      return exclusive(async () => {
+        const task = await load(videoFile, null)
+        if (!task || task.id !== args.taskId || task.status !== 'pending') throw Error('选题任务已变更，请重新生成')
+        await save(videoFile, { ...task, ...result, status: 'complete', completedAt: new Date().toISOString() })
+        return '脚本、分镜提示词和标签话题已写入视频创作流水线。'
+      })
+    }
+  }))
   ctx.tools.register(defineTool({
     name: 'yunying_calendar_read',
     description: 'Read actual calendar plans and meetings before changing an existing meeting or reporting pending tasks. Returns the current local date and time zone. Resolve relative dates using this context; ask when the meeting or date is ambiguous.',
@@ -439,7 +479,8 @@ export function apply(ctx, config) {
       if (!/^[a-z0-9_.-]+$/i.test(file)) continue
       add({ path: `${PREFIX}/app/${file}`, methods: ['GET'], requestBody: 'buffered', async fetch() { try { return new Response(await readFile(join(APP, file)), { headers: { 'content-type': mime[extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' } }) } catch { return new Response('Not found', { status: 404 }) } } })
     }
-    for (const route of ['health', 'plans', 'calendar-context', 'articles', 'article', 'asset', 'generate', 'candidates', 'ai-draft', 'exports', 'generation-preview']) {
+    add({ path: `${PREFIX}/hot-topics`, methods: ['GET'], requestBody: 'buffered', async fetch(req) { try { return json(await hotTopics({ refresh: new URL(req.url).searchParams.get('refresh') === '1' })) } catch (e) { return json({ error: e.message }, 500) } } })
+    for (const route of ['health', 'video-task', 'plans', 'calendar-context', 'articles', 'article', 'asset', 'generate', 'candidates', 'ai-draft', 'exports', 'generation-preview']) {
       add({ path: `${PREFIX}/${route}`, methods: ['GET', 'POST'], requestBody: 'buffered', async fetch(req) { try { const result = await handle(route, req); if (route === 'asset' && result.asset) return new Response(Buffer.from(result.asset.data, 'base64'), { headers: { 'content-type': result.asset.type, 'cache-control': 'no-store' } }); if(result.download) return new Response(Buffer.from(result.download.data, 'base64'), { headers: { 'content-type': 'application/octet-stream', 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(result.download.name)}`, 'cache-control': 'no-store' } }); return json(result) } catch (e) { return json({ error: e.message }, 400) } } })
     }
     return () => { for (const live of liveByArticle.values()) clearTimeout(live.previewTimer); disposers.forEach((dispose) => dispose()) }

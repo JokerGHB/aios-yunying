@@ -1,0 +1,138 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e2]: 演示数据：视频生成、发布及统计均为模拟
+  - generic [ref=e4]:
+    - generic [ref=e5]:
+      - generic [ref=e6]:
+        - generic [ref=e7]:
+          - generic [ref=e8]: "1"
+          - generic [ref=e9]:
+            - text: 🔥 爆款选题推荐
+            - generic [ref=e10]: 60s API
+          - button "↻ 刷新热点" [disabled] [ref=e11] [cursor=pointer]
+        - status [ref=e13]: 正在获取热点…
+      - generic [ref=e14]:
+        - generic [ref=e15]:
+          - generic [ref=e16]: "2"
+          - generic [ref=e17]:
+            - text: 🎯 定制选题
+            - generic [ref=e18]: 结合你的账号定位
+        - generic [ref=e19]:
+          - generic [ref=e20]:
+            - textbox "输入你的想法，如：面向北医三院汇报的 COPD 智能体故事线…" [ref=e21]
+            - button "✨ AI 生成选题包" [ref=e22] [cursor=pointer]
+          - generic [ref=e23]:
+            - text: 当前已选：
+            - generic [ref=e24]: 未选择（点击上方选题卡或输入定制）
+      - generic [ref=e26]:
+        - generic [ref=e27]: "3"
+        - generic [ref=e28]:
+          - text: ✍️ AI 脚本撰写
+          - generic [ref=e29]: MG 动画 + 口播通用
+        - button "✨ 重新生成脚本" [ref=e30] [cursor=pointer]
+      - generic [ref=e34]:
+        - generic [ref=e35]: "4"
+        - generic [ref=e36]:
+          - text: 🎞️ 分镜头 · AI 生成视频提示词
+          - generic [ref=e37]: 一键复制到右侧生成
+        - button "⏫ 全部发送到生成区" [ref=e38] [cursor=pointer]
+      - generic [ref=e40]:
+        - generic [ref=e41]:
+          - generic [ref=e42]: "5"
+          - generic [ref=e43]:
+            - text: 🏷️ 标签话题推荐
+            - generic [ref=e44]: 点击复制 · 按平台热度排序
+          - button "📋 复制全部" [ref=e45] [cursor=pointer]
+        - generic [ref=e47]:
+          - generic [ref=e48] [cursor=pointer]:
+            - text: "#AI工作流"
+            - generic [ref=e49]: 🔥2.3亿
+          - generic [ref=e50] [cursor=pointer]:
+            - text: "#内容运营"
+            - generic [ref=e51]: 🔥8600万
+          - generic [ref=e52] [cursor=pointer]:
+            - text: "#效率工具"
+            - generic [ref=e53]: 🔥5200万
+          - generic [ref=e54] [cursor=pointer]:
+            - text: "#智能体"
+            - generic [ref=e55]: 🔥4100万
+          - generic [ref=e56] [cursor=pointer]:
+            - text: "#AI创作"
+            - generic [ref=e57]: 🔥3800万
+          - generic [ref=e58] [cursor=pointer]:
+            - text: "#公众号运营"
+            - generic [ref=e59]: 1800万
+          - generic [ref=e60] [cursor=pointer]:
+            - text: "#EasyAIOS"
+            - generic [ref=e61]: 品牌
+          - generic [ref=e62] [cursor=pointer]:
+            - text: "#数乘科技"
+            - generic [ref=e63]: 品牌
+      - generic [ref=e64]:
+        - generic [ref=e65]:
+          - generic [ref=e66]: "6"
+          - generic [ref=e67]:
+            - text: 🚀 多平台发布助手
+            - generic [ref=e68]: 一键分发 · 自动适配规格
+        - generic [ref=e69]:
+          - generic [ref=e70]:
+            - generic [ref=e71] [cursor=pointer]:
+              - generic [ref=e72]: 💬
+              - generic [ref=e73]: 公众号
+              - generic [ref=e74]: 封面已适配
+            - generic [ref=e75] [cursor=pointer]:
+              - generic [ref=e76]: 📺
+              - generic [ref=e77]: 视频号
+              - generic [ref=e78]: 竖屏 9:16
+            - generic [ref=e79] [cursor=pointer]:
+              - generic [ref=e80]: 🎵
+              - generic [ref=e81]: 抖音
+              - generic [ref=e82]: 竖屏 9:16
+            - generic [ref=e83] [cursor=pointer]:
+              - generic [ref=e84]: 📕
+              - generic [ref=e85]: 小红书
+              - generic [ref=e86]: 3:4 图文
+            - generic [ref=e87] [cursor=pointer]:
+              - generic [ref=e88]: 📹
+              - generic [ref=e89]: B 站
+              - generic [ref=e90]: 横屏 16:9
+          - generic [ref=e91]:
+            - textbox "定时发布时间，如：2026-11-13 09:00（留空则立即发布）" [ref=e92]
+            - button "🚀 加入发布队列" [ref=e93] [cursor=pointer]
+    - generic [ref=e94]:
+      - generic [ref=e96]:
+        - text: 🎥 AI 视频生成器
+        - generic [ref=e97]: 提示词 → 成片
+      - generic [ref=e98]: 点击左侧「发送到生成区」，或在这里直接粘贴 / 编辑视频提示词…
+      - generic [ref=e99]:
+        - combobox [ref=e100]:
+          - option "文生视频" [selected]
+          - option "图生视频"
+          - option "首尾帧生成"
+        - combobox [ref=e101]:
+          - option "时长 8s"
+          - option "时长 15s" [selected]
+          - option "时长 20s"
+        - combobox [ref=e102]:
+          - option "16:9"
+          - option "9:16 竖屏" [selected]
+          - option "3:4"
+      - generic [ref=e103]:
+        - button "✨ 生成视频" [ref=e104] [cursor=pointer]
+        - button "🗑️ 清空" [ref=e105] [cursor=pointer]
+      - generic [ref=e106]: 生成结果
+      - generic [ref=e107]:
+        - generic [ref=e108]: 镜头 1 · MG 动画渲染中… 62%
+        - generic [ref=e112]:
+          - generic [ref=e113]:
+            - generic [ref=e114]: 镜头 2 · 17s
+            - generic [ref=e115] [cursor=pointer]: ▶
+          - generic [ref=e116]:
+            - generic [ref=e117]: 分屏对比转场 · 已完成
+            - generic [ref=e118]: 可用
+        - generic [ref=e119]:
+          - generic [ref=e120]:
+            - generic [ref=e121]: 镜头 3 · 20s
+            - generic [ref=e122] [cursor=pointer]: ▶
+          - generic [ref=e123]:
+            - generic [ref=e124]: UI 演示动画 · 已完成
+            - generic [ref=e125]: 可用

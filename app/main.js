@@ -8,6 +8,9 @@ let darkTheme = false
 function syncDemoTheme() {
   document.querySelector('.demo-frame')?.contentWindow?.postMessage({ channel: 'dsh-yunying-workbench', type: 'theme', dark: darkTheme }, location.origin)
 }
+function syncDemoAIState() {
+  document.querySelector('.demo-frame')?.contentWindow?.postMessage({ channel: 'dsh-yunying-workbench', type: 'ai-state', open: document.body.classList.contains('ai-open') }, location.origin)
+}
 const request = async (path, options = {}) => {
   const response = await fetch(`/api/dsh-yunying-workbench/${path}`, { credentials: 'same-origin', cache: 'no-store', ...options })
   const data = await response.json().catch(() => null)
@@ -60,8 +63,8 @@ async function showPage(page) {
   cleanup = null
   root.replaceChildren()
   document.querySelectorAll('.nav').forEach((item) => item.classList.toggle('active', item.dataset.page === page))
-  document.getElementById('ai-toggle').hidden = !['calendar', 'wechat'].includes(page)
-  sendHost(page === 'wechat' ? 'open-ai' : 'close-ai')
+  document.getElementById('ai-toggle').hidden = !['calendar', 'wechat', 'video'].includes(page)
+  sendHost('close-ai')
   try {
     if (page === 'calendar') cleanup = await mountCalendar(root, api)
     else if (page === 'wechat') cleanup = await mountWechat(root, api)
@@ -70,7 +73,7 @@ async function showPage(page) {
       frame.className = 'demo-frame'
       frame.title = '演示数据'
       frame.src = `./demo.html?page=${encodeURIComponent(page)}`
-      frame.onload = syncDemoTheme
+      frame.onload = () => { syncDemoTheme(); syncDemoAIState() }
       root.append(frame)
     }
   } catch (error) { showError(error) }
@@ -78,8 +81,13 @@ async function showPage(page) {
 document.querySelectorAll('.nav').forEach((button) => button.addEventListener('click', () => showPage(button.dataset.page)))
 document.getElementById('ai-toggle').addEventListener('click', () => sendHost('toggle-ai'))
 window.addEventListener('message', (event) => {
+  if (event.origin === location.origin && event.source === document.querySelector('.demo-frame')?.contentWindow && event.data?.channel === 'dsh-yunying-workbench' && ['open-ai', 'video-prompt'].includes(event.data.type)) { window.parent.postMessage(event.data, location.origin); return }
   if (event.origin !== location.origin || event.source !== window.parent || event.data?.channel !== 'dsh-yunying-workbench') return
-  if (event.data.type === 'ai-state') document.body.classList.toggle('ai-open', event.data.open)
+  if (event.data.type === 'ai-state') {
+    document.body.classList.toggle('ai-open', event.data.open)
+    syncDemoAIState()
+  }
+  if (event.data.type === 'video-prompt-result') document.querySelector('.demo-frame')?.contentWindow?.postMessage(event.data, location.origin)
   if (event.data.type === 'theme') {
     darkTheme = !!event.data.dark
     document.documentElement.dataset.theme = darkTheme ? 'dark' : 'light'

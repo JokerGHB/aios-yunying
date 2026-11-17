@@ -2,12 +2,14 @@ import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { extname, resolve, sep } from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { createHotTopics } from '../dsh/hot-topics.js'
 
 const root = resolve('app')
 const port = Number(process.env.PREVIEW_PORT || 8765)
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript' }
 let plans = []
 let articles = [{ id: randomUUID(), title: '未命名文章', html: '', version: 0 }]
+const hotTopics = createHotTopics()
 
 createServer(async (req, res) => {
   try {
@@ -18,7 +20,8 @@ createServer(async (req, res) => {
       for await (const chunk of req) body += chunk
       const data = body ? JSON.parse(body) : {}
       let result = { ok: true }
-      if (route === 'plans') {
+      if (route === 'hot-topics') result = await hotTopics({ refresh: url.searchParams.get('refresh') === '1' })
+      else if (route === 'plans') {
         if (data.action === 'create') plans.push({ ...data.plan, id: randomUUID(), version: 0 })
         if (data.action === 'update') plans = plans.map(p => p.id === data.id ? { ...p, ...data.plan, version: p.version + 1 } : p)
         if (data.action === 'delete') plans = plans.filter(p => p.id !== data.id)
@@ -33,6 +36,9 @@ createServer(async (req, res) => {
         if (!article) throw new Error('文章不存在')
         if (data.action === 'save') Object.assign(article, data.data, { version: article.version + 1 })
         result = article
+      } else if (route === 'video-task') {
+        if (req.method === 'POST') throw new Error('浏览器预览不支持 AI 视频脚本生成，请在 DSH 中使用')
+        result = null
       } else if (route === 'ai-draft' || route === 'exports' || route === 'candidates') result = []
       else if (route === 'generation-preview') result = null
       else if (route === 'asset') throw new Error('浏览器预览不支持图片上传')
