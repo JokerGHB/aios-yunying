@@ -71,7 +71,7 @@ async function showPage(page) {
     else {
       const frame = document.createElement('iframe')
       frame.className = 'demo-frame'
-      frame.title = '演示数据'
+      frame.title = '内容运营工作台'
       frame.src = `./demo.html?page=${encodeURIComponent(page)}`
       frame.onload = () => { syncDemoTheme(); syncDemoAIState() }
       root.append(frame)

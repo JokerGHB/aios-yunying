@@ -42,3 +42,9 @@ test('opening AI assistance hides the video generator and closing it restores th
   assert.match(demo, /body\.ai-open \.generator-panel\s*\{\s*display:\s*none/)
   assert.match(demo, /classList\.toggle\('ai-open', !!event\.data\.open\)/)
 })
+
+test('demo pages do not render the simulation notice banner', () => {
+  const source = readFileSync(new URL('../app/demo.html', import.meta.url), 'utf8')
+  assert.doesNotMatch(source, /class="demo-label"/)
+  assert.doesNotMatch(source, /演示数据：视频生成、发布及统计均为模拟/)
+})
