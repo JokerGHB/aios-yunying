@@ -6,6 +6,7 @@ html[data-theme=dark] .calendar-layout button,html[data-theme=dark] .calendar-di
 html[data-theme=dark] .calendar-layout button.primary,html[data-theme=dark] .calendar-dialog button.primary,html[data-theme=dark] .wechat-panel button.primary{background:#526fe5;color:#fff;border-color:#526fe5}
 html[data-theme=dark] .calendar-grid .calendar-day{background:#2d3037}
 html[data-theme=dark] .calendar-grid .calendar-day.selected{background:#303d61;border-color:#8097ff}
+html[data-theme=dark] .meeting-hub{background:#25282e;border-color:#3b4049}html[data-theme=dark] .meeting-hub-controls select,html[data-theme=dark] .meeting-alert-dialog input{background:#30343c;color:#edf0f5;border-color:#4a505d}html[data-theme=dark] .meeting-hub-head small,html[data-theme=dark] .meeting-hub-list h3,html[data-theme=dark] .meeting-hub-empty,html[data-theme=dark] .remote-meeting small{color:#b5bdca}html[data-theme=dark] .remote-meeting{border-color:#3b4049}html[data-theme=dark] .meeting-alert-dialog{background:#25282e;color:#edf0f5}
 html[data-theme=dark] .plan-chip{background:#34416a;color:#d5dfff}
 html[data-theme=dark] .muted,html[data-theme=dark] .calendar-header span,html[data-theme=dark] .wechat-header span,html[data-theme=dark] .summary span,html[data-theme=dark] .nav,html[data-theme=dark] .plan-row small,html[data-theme=dark] .calendar-dialog label{color:#b5bdca}
 html[data-theme=dark] .nav.active{color:#9cafed}

@@ -9,10 +9,11 @@ export async function mountWechat(root, api) {
   live.className = 'generation-preview'
   live.hidden = true
   live.setAttribute('aria-label', '文章生成预览')
-  live.innerHTML = `<div class="generation-bar"><div class="generation-heading"><span class="generation-indicator" aria-hidden="true"></span><div><strong>AI 文章预览</strong><span class="generation-status" role="status" aria-atomic="true">正在准备</span></div></div><div class="generation-progress-wrap"><progress class="generation-progress" max="100" value="0" role="progressbar" aria-label="文章生成进度" aria-valuetext="正在准备"></progress><span class="generation-progress-label">0%</span></div><button type="button" class="generation-switch">返回编辑</button></div><div class="generation-paper"><div class="generation-content"><div class="generation-placeholder">正在准备文章</div></div></div>`
+  live.innerHTML = `<div class="generation-bar"><div class="generation-heading"><span class="generation-indicator" aria-hidden="true"></span><div><strong>AI 文章预览</strong><span class="generation-status" role="status" aria-atomic="true">正在准备</span></div></div><div class="generation-progress-wrap"><progress class="generation-progress" max="100" value="0" role="progressbar" aria-label="文章生成进度" aria-valuetext="正在准备"></progress><span class="generation-progress-label">0%</span></div><div class="generation-candidate-actions" hidden><button type="button" data-candidate-apply>应用到当前文章</button><button type="button" data-candidate-replace>替换全文</button><button type="button" data-candidate-defer>稍后处理</button></div><button type="button" class="generation-switch">返回编辑</button></div><div class="generation-paper"><div class="generation-content"><div class="generation-placeholder">正在准备文章</div></div></div>`
   root.querySelector('.wechat-panel').append(live)
   const liveContent = live.querySelector('.generation-content'), liveStatus = live.querySelector('.generation-status'), generationProgress = live.querySelector('.generation-progress'), generationProgressLabel = live.querySelector('.generation-progress-label'), switchView = live.querySelector('.generation-switch')
-  let liveVisible = false, liveTask = '', liveSuppressed = '', handledLiveTask = '', pollingGeneration = false
+  let liveVisible = false, liveTask = '', liveSuppressed = '', handledLiveTask = '', activeCandidate = null, pollingGeneration = false
+  const candidateActions = live.querySelector('.generation-candidate-actions')
   function setLiveVisible(visible) {
     liveVisible = visible
     live.classList.toggle('generation-preview-collapsed', !visible)
@@ -23,6 +24,18 @@ export async function mountWechat(root, api) {
     editor.hidden = visible
   }
   switchView.onclick = () => { liveSuppressed = liveVisible ? liveTask : ''; setLiveVisible(!liveVisible) }
+  candidateActions.querySelector('[data-candidate-apply]').onclick = async () => {
+    if (!activeCandidate) return
+    try { article = await api.applyAIDraft(activeCandidate.id).then(result => result.article); handledLiveTask = activeCandidate.taskId || activeCandidate.id; activeCandidate = null; candidateActions.hidden = true; display(); live.hidden = true; setLiveVisible(false) } catch (error) { alert(error.message) }
+  }
+  candidateActions.querySelector('[data-candidate-replace]').onclick = async () => {
+    if (!activeCandidate || !confirm('确认替换当前文章？系统会保留替换前版本。')) return
+    try { await save(); article = await api.replaceWithAIDraft(activeCandidate.id, article.version || 0).then(result => result.article); handledLiveTask = activeCandidate.taskId || activeCandidate.id; activeCandidate = null; candidateActions.hidden = true; display(); live.hidden = true; setLiveVisible(false) } catch (error) { alert(error.message) }
+  }
+  candidateActions.querySelector('[data-candidate-defer]').onclick = () => {
+    if (!activeCandidate) return
+    deferredDrafts.add(activeCandidate.id); handledLiveTask = activeCandidate.taskId || activeCandidate.id; activeCandidate = null; candidateActions.hidden = true; live.hidden = true; setLiveVisible(false)
+  }
   const showList = () => { const all=[article,...items.filter(x=>x.id!==article.id)]; select.innerHTML=all.map(a=>`<option value="${esc(a.id)}">${esc(a.title||'未命名文章')}</option>`).join('');select.value=article.id }
   const theme = document.createElement('select'); theme.title='主题样式'; theme.setAttribute('aria-label','主题样式'); theme.innerHTML='<option value="#4f6ef7">经典蓝</option><option value="#10876f">清新绿</option><option value="#ba5668">珊瑚红</option><option value="#805da2">雅致紫</option>';root.querySelector('.wechat-toolbar').append(theme)
   const display = () => { title.value=article.title||'';editor.innerHTML=article.html||'';theme.value=article.theme||'#4f6ef7';editor.style.setProperty('--article-theme',theme.value);dirty=false;status.textContent='已保存';showList() }
@@ -33,8 +46,9 @@ export async function mountWechat(root, api) {
   root.querySelector('.wechat-toolbar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;editor.focus();if(b.dataset.command){let value=null;if(b.dataset.command==='createLink'){value=prompt('输入链接地址');if(!value)return;if(!/^https?:\/\//i.test(value)){alert('请输入以 http:// 或 https:// 开头的链接');return}}document.execCommand(b.dataset.command,false,value);changed()}if(b.dataset.block){document.execCommand('formatBlock',false,b.dataset.block);changed()}})
   root.querySelector('#save-article').onclick=()=>save().catch(e=>alert(e.message))
   root.querySelector('#export-current').onclick=async()=>{try{await save();const blob=new Blob([editor.innerHTML],{type:'text/html;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`${(title.value.trim()||'公众号文章').replace(/[\\/:*?"<>|]/g,'_')}_当前编辑.html`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}catch(e){alert(e.message)}}
-  root.querySelector('#new-article').onclick=async()=>{try{await save();items.unshift(article);article=await api.createArticle();display()}catch(e){alert(e.message)}}
-  select.onchange=async()=>{try{const id=select.value;await save();items.push(article);article=await api.getArticle(id);display()}catch(e){alert(e.message);select.value=article.id}}
+  const clearCandidatePreview = () => { activeCandidate=null;candidateActions.hidden=true;live.hidden=true;setLiveVisible(false) }
+  root.querySelector('#new-article').onclick=async()=>{try{await save();clearCandidatePreview();items.unshift(article);article=await api.createArticle();display()}catch(e){alert(e.message)}}
+  select.onchange=async()=>{try{const id=select.value;await save();clearCandidatePreview();items.push(article);article=await api.getArticle(id);display()}catch(e){alert(e.message);select.value=article.id}}
   root.querySelector('#open-ai').onclick=()=>api.openAI()
   const copyArticle=async body=>{
     try {
@@ -58,7 +72,7 @@ export async function mountWechat(root, api) {
   const insertImage=async file=>{if(!file)return;try{const result=await api.uploadAsset(article.id,file);editor.focus();document.execCommand('insertImage',false,result.url);changed()}catch(err){alert(err.message)}}
   root.querySelector('#image-file').onchange=async e=>{await insertImage(e.target.files[0]);e.target.value=''}
   editor.addEventListener('dragover',e=>e.preventDefault());editor.addEventListener('drop',e=>{if(e.dataTransfer.files.length){e.preventDefault();insertImage(e.dataTransfer.files[0])}})
-  root.querySelector('#add-calendar').onclick=async()=>{try{await save();const d=new Date(), date=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;await api.addToCalendar({date,title:`公众号：${article.title}`,type:'article',articleId:article.id});alert('已加入今日计划')}catch(e){alert(e.message)}}
+  root.querySelector('#add-calendar').onclick=async()=>{try{await save();const d=new Date(), date=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;await api.addToCalendar({date,title:`推文：${article.title}`,type:'article',articleId:article.id});alert('已加入今日计划')}catch(e){alert(e.message)}}
   root.querySelector('#preview').onclick=async()=>{
     try{
       await save()
@@ -78,6 +92,7 @@ export async function mountWechat(root, api) {
   }
   const deferredDrafts=new Set()
   async function pollGeneration() {
+    if (activeCandidate) return
     if (pollingGeneration) return
     pollingGeneration = true
     const articleId = article.id
@@ -113,11 +128,33 @@ export async function mountWechat(root, api) {
     if(disposed||reviewing)return
     try {
       const targetArticleId=article.id, drafts=await api.getAIDrafts(targetArticleId);if(disposed||reviewing||article.id!==targetArticleId||!drafts.length)return
-      const draft=drafts.find(item=>!deferredDrafts.has(item.id));if(!draft)return;reviewing=true
+      const draft=[...drafts].reverse().find(item=>!deferredDrafts.has(item.id));if(!draft)return;reviewing=true
       const parsed=new DOMParser().parseFromString(draft.html,'text/html')
       parsed.querySelectorAll('script,iframe,object,embed,link,meta,base').forEach(n=>n.remove())
       parsed.querySelectorAll('*').forEach(node=>[...node.attributes].forEach(attr=>{if(/^on/i.test(attr.name)||/javascript:/i.test(attr.value)||(['src','href','xlink:href'].includes(attr.name.toLowerCase())&&!/^(https?:|data:image\/|\/api\/dsh-yunying-workbench\/asset)/i.test(attr.value)))node.removeAttribute(attr.name)}))
       const html=parsed.body.innerHTML
+      if (draft.kind === 'format') {
+        activeCandidate = { ...draft, html }
+        live.hidden = false
+        live.dataset.state = 'complete'
+        liveStatus.textContent = '排版 HTML 已生成，可在此预览'
+        generationProgress.value = 100
+        generationProgressLabel.textContent = '100%'
+        generationProgress.setAttribute('aria-valuetext', liveStatus.textContent)
+        const frame = document.createElement('iframe')
+        frame.className = 'generation-frame'
+        frame.title = '公众号排版 HTML 候选预览'
+        frame.setAttribute('sandbox', 'allow-same-origin')
+        frame.srcdoc = `<!doctype html>${parsed.documentElement.outerHTML}`
+        liveContent.replaceChildren(frame)
+        candidateActions.hidden = false
+        const hasCurrentContent = dirty || !!(article.html || '')
+        candidateActions.querySelector('[data-candidate-apply]').hidden = hasCurrentContent
+        candidateActions.querySelector('[data-candidate-replace]').hidden = !hasCurrentContent
+        setLiveVisible(true)
+        reviewing = false
+        return
+      }
       if(!dirty&&article.id===draft.articleId&&!editor.innerHTML.trim()&&(article.version||0)===draft.baseVersion){try{article=await api.applyAIDraft(draft.id).then(result=>result.article);display();handledLiveTask=draft.id;setLiveVisible(false);live.hidden=true;reviewing=false;return}catch(error){console.warn('自动显示生成结果失败，将转为人工确认',error)}}
       const isEdit=draft.kind==='edit',dialog=document.createElement('dialog');dialog.className='phone-dialog';dialog.innerHTML=isEdit?'<div class="preview-head"><b>AI 修改建议</b><div><button data-defer>稍后处理</button><button data-discard>放弃</button><button data-apply-edit>确认应用</button></div></div><div class="phone-view"><article></article></div>':'<div class="preview-head"><b>AI 生成结果</b><div><button data-defer>稍后处理</button><button data-discard>放弃</button><button data-create>新建文章</button><button data-replace>替换全文</button></div></div><div class="phone-view"><article></article></div>'
       dialog.querySelector('article').innerHTML=html

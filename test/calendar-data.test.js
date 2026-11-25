@@ -27,3 +27,16 @@ test('an optional date is validated when supplied', () => {
 test('a non-empty name remains required', () => {
   assert.throws(() => validatePlan({ title: '   ' }), /名称/)
 })
+
+test('meeting URLs and codes normalize while legacy location links stay compatible', () => {
+  const plan = validatePlan({ title: '腾讯会议', type: 'meeting', location: 'https://meeting.tencent.com/dm/abc', meetingCode: '123 456' })
+  assert.equal(plan.meetingUrl, 'https://meeting.tencent.com/dm/abc')
+  assert.equal(plan.location, 'https://meeting.tencent.com/dm/abc')
+  assert.equal(plan.meetingCode, '123 456')
+  assert.equal(plan.timeZone, 'Asia/Shanghai')
+})
+
+test('rejects unsafe meeting URLs and malformed meeting codes', () => {
+  assert.throws(() => validatePlan({ title: '会议', type: 'meeting', meetingUrl: 'javascript:alert(1)' }), /HTTP 或 HTTPS/)
+  assert.throws(() => validatePlan({ title: '会议', type: 'meeting', meetingCode: '会议邀请我明天讨论' }), /会议号/)
+})

@@ -9,6 +9,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { articlePreview } from './article-stream.js'
 import { validatePlan, validateTasks } from './calendar-data.js'
+import { normalizeMeetingReminderState } from './meeting-reminder-state.js'
 import { validateVideoResult } from './video-data.js'
 import { createHotTopics } from './hot-topics.js'
 
@@ -20,6 +21,7 @@ const SKILL = resolve(APP, '../skills/create-wechat-article')
 const VIDEO_SKILL = resolve(APP, '../skills/script-writing-studio')
 const runFile = promisify(execFile)
 const PREFIX = '/api/dsh-yunying-workbench'
+const MAX_ARTICLE_HTML_LENGTH = 5_000_000
 const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' }
 const json = (value, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } })
 const validId = (id) => typeof id === 'string' && /^[a-z0-9-]{1,80}$/i.test(id)
@@ -42,6 +44,7 @@ export function apply(ctx, config) {
   const draftFile = join(root, 'ai-drafts.json')
   const generationFile = join(root, 'article-generations.json')
   const videoFile = join(root, 'video-task.json')
+  const meetingReminderStateFile = join(root, 'meeting-reminder-state.json')
   const hotTopicsFile = join(root, 'hot-topics.json')
   const hotTopics = createHotTopics({ readCache: () => load(hotTopicsFile, null), writeCache: value => save(hotTopicsFile, value) })
   const liveBySession = new Map()
@@ -69,6 +72,13 @@ export function apply(ctx, config) {
       const date = String(data.selectedDate || '')
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) !== date) throw Error('选中日期无效')
       await save(calendarContext, { selectedDate: date, updatedAt: new Date().toISOString() })
+      return { ok: true }
+    }
+    if (route === 'meeting-reminder-state') {
+      const fallback = { version: 1, days: {} }
+      if (req.method === 'GET') return normalizeMeetingReminderState(await load(meetingReminderStateFile, fallback))
+      const state = normalizeMeetingReminderState(data.state)
+      await save(meetingReminderStateFile, state)
       return { ok: true }
     }
     if (route === 'candidates') {
@@ -247,7 +257,7 @@ export function apply(ctx, config) {
   }))
   ctx.tools.register(defineTool({
     name: 'yunying_calendar_read',
-    description: 'Read actual calendar plans and meetings before changing an existing meeting or reporting pending tasks. Returns the current local date and time zone. Resolve relative dates using this context; ask when the meeting or date is ambiguous.',
+    description: 'Read actual calendar plans before changing an existing plan or reporting pending tasks. Returns the current local date and time zone. Resolve relative dates using this context; ask when the target plan or date is ambiguous.',
     parameters: {},
     output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: String(value) }] },
     async execute() {
@@ -260,7 +270,7 @@ export function apply(ctx, config) {
   }))
   ctx.tools.register(defineTool({
     name: 'yunying_calendar_write',
-    description: 'Create an explicit meeting or manage tasks on any existing calendar plan. The title is the only required field for a meeting. Use create with JSON {title,date?:YYYY-MM-DD,time?:HH:MM,tasks?:[{title}],location?,meetingUrl?,participants?,notes?} or add_tasks with {id,tasks:[{title}]}; update with {id,version,changes:{title?,date?,time?,location?,meetingUrl?,participants?,notes?}}, task with {id,version,taskId,changes:{title?,done?}}, undo with {id,version,operationId}. Read the calendar first to identify existing plans and versions. Each requestId must be a unique stable ID for this action and reused on retry. Never invent optional information; ask if the target or requested date is ambiguous. Never use for speculation or unconfirmed destructive changes.',
+    description: 'Create an explicit calendar plan or manage tasks on an existing plan. The five plan types are article (推文), video (视频), live (直播 / 活动), meeting (运营会议), and other (其他). The title is required; date and other details are optional. Use create with JSON {title,type?:article|video|live|meeting|other,date?:YYYY-MM-DD,time?:HH:MM,endTime?:HH:MM,tasks?:[{title}],location?,meetingUrl?,meetingCode?,meetingId?,joinUrl?,participants?,notes?} or add_tasks with {id,tasks:[{title}]}; update with {id,version,changes:{title?,type?,date?,time?,endTime?,location?,meetingUrl?,meetingCode?,meetingId?,joinUrl?,participants?,notes?}}, task with {id,version,taskId,changes:{title?,done?}}, undo with {id,version,operationId}. Read the calendar first to identify existing plans and versions. Each requestId must be a unique stable ID for this action and reused on retry. Never invent optional information; ask if the target or requested date is ambiguous. Never use for speculation or unconfirmed destructive changes.',
     parameters: { operation: { type: 'string', description: 'create, add_tasks, update, task, or undo' }, data: { type: 'string', description: 'JSON operation data' }, requestId: { type: 'string', description: 'Unique request ID, reused for retries' } },
     output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: String(value) }] },
     async execute(args) {
@@ -272,11 +282,11 @@ export function apply(ctx, config) {
         if (prior) return JSON.stringify({ ok: true, duplicate: true, plan: prior })
         let plan
         if (args.operation === 'create') {
-          plan = validatePlan({ ...data, type: 'meeting', tasks: data.tasks || [] })
+          plan = validatePlan({ ...data, type: data.type || 'other', tasks: data.tasks || [] })
           plan = { ...plan, id: randomUUID(), done: false, version: 1, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), operations: [{ id: requestId, kind: 'create', version: 1 }] }
           plans.push(plan)
         } else {
-          const index = plans.findIndex(p => p.id === data.id && (p.type === 'meeting' || ['add_tasks', 'task', 'undo'].includes(args.operation)))
+          const index = plans.findIndex(p => p.id === data.id)
           if (index < 0) throw Error('未找到目标计划，请先查询并确认')
           const old = plans[index]
           if (data.version !== undefined && data.version !== (old.version || 0)) throw Error('计划已发生变化，请重新查询')
@@ -286,7 +296,7 @@ export function apply(ctx, config) {
           if (args.operation === 'add_tasks') plan.tasks = validateTasks([...plan.tasks, ...validateTasks(data.tasks)])
           else if (args.operation === 'update') {
             const changes = data.changes || {}
-            plan = validatePlan({ ...plan, ...Object.fromEntries(['date', 'time', 'title', 'location', 'meetingUrl', 'participants', 'notes'].filter(key => key in changes).map(key => [key, changes[key]])) })
+            plan = validatePlan({ ...plan, ...Object.fromEntries(['date', 'time', 'title', 'type', 'location', 'endTime', 'meetingUrl', 'meetingCode', 'meetingId', 'joinUrl', 'participants', 'notes'].filter(key => key in changes).map(key => [key, changes[key]])) })
           } else if (args.operation === 'task') {
             const i = plan.tasks.findIndex(task => task.id === data.taskId)
             if (i < 0) throw Error('未找到目标待办')
@@ -310,7 +320,7 @@ export function apply(ctx, config) {
   }))
   ctx.tools.register(defineTool({
     name: 'yunying_calendar_propose',
-    description: 'Propose calendar plans for the content workbench. This never writes plans; the user confirms them in the calendar UI. Input is JSON array with required title, optional date YYYY-MM-DD, optional time HH:MM, and type article/video/live/other/meeting. Ask the user about ambiguous dates before calling.',
+    description: 'Propose calendar plans for the content workbench. This never writes plans; the user confirms them in the calendar UI. Input is JSON array with required title, optional type article/video/live/meeting/other, optional date YYYY-MM-DD, optional time HH:MM. Ask the user about ambiguous dates before calling.',
     parameters: { plans: { type: 'string', description: 'JSON array of proposed plans' } },
     output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: String(value) }] },
     async execute(args) {
@@ -357,7 +367,7 @@ export function apply(ctx, config) {
     parameters: { title: { type: 'string', description: 'Updated article title' }, html: { type: 'string', description: 'Complete edited article HTML, based on the current editable article' } },
     output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: String(value) }] },
     async execute(args) {
-      if (typeof args.html !== 'string' || !args.html.trim() || args.html.length > 500000) throw Error('修改结果为空或超过 500 KB')
+      if (typeof args.html !== 'string' || !args.html.trim() || args.html.length > MAX_ARTICLE_HTML_LENGTH) throw Error('修改结果为空或超过 5 MB')
       return exclusive(async () => {
         const active = await load(activeArticleFile, null), list = await load(articles, []), article = list.find(item => item.id === active?.id)
         if (!article) throw Error('请先在公众号页面打开一篇文章')
@@ -369,8 +379,30 @@ export function apply(ctx, config) {
     }
   }))
   ctx.tools.register(defineTool({
+    name: 'yunying_wechat_submit_html',
+    description: 'Submit the final HTML produced by any WeChat writing, formatting, Word import, Markdown import, or gzh-design skill to the article captured by yunying_wechat_start. Always call yunying_wechat_start first so the result remains bound to the original article if the user switches articles. The HTML is shown as a left-side candidate preview and never silently replaces existing content.',
+    parameters: { taskId: { type: 'string', description: 'Task id returned by yunying_wechat_start' }, title: { type: 'string', description: 'Article title' }, html: { type: 'string', description: 'Complete final article HTML' } },
+    output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: String(value) }] },
+    async execute(args) {
+      if (typeof args.html !== 'string' || !args.html.trim() || args.html.length > MAX_ARTICLE_HTML_LENGTH) throw Error('HTML 为空或超过 5 MB')
+      return exclusive(async () => {
+        if (!validId(args.taskId)) throw Error('请先调用 yunying_wechat_start 并提供返回的任务 ID')
+        const tasks = await load(generationFile, []), task = tasks.find(item => item.id === args.taskId)
+        if (!task || task.status !== 'writing') throw Error('公众号排版任务不存在或已结束，请重新开始')
+        const list = await load(articles, []), article = list.find(item => item.id === task.articleId)
+        if (!article) throw Error('原目标文章不存在')
+        const drafts = await load(draftFile, []), id = randomUUID()
+        drafts.push({ id, taskId: task.id, kind: 'format', articleId: article.id, title: String(args.title || article.title || '').slice(0, 200), html: args.html, baseVersion: task.baseVersion, baseHtml: task.baseHtml, autoApply: false, createdAt: new Date().toISOString() })
+        await save(draftFile, drafts)
+        task.status = 'complete'; task.completedAt = new Date().toISOString(); await save(generationFile, tasks)
+        const live = liveByArticle.get(article.id); if (live?.id === task.id) live.status = 'complete'
+        return `HTML 排版结果已送达左侧文章 ${article.title || '未命名文章'} 的候选预览，当前内容未更改。候选编号：${id}`
+      })
+    }
+  }))
+  ctx.tools.register(defineTool({
     name: 'yunying_wechat_start',
-    description: 'Start a WeChat article generation task before writing. This captures the article currently open in the workbench and its exact version. Use the returned task id in yunying_wechat_generate so results remain bound to the original article even if the user switches articles.',
+    description: 'Start a WeChat article generation or formatting task before writing. This captures the article currently open in the workbench and its exact version. Use the returned task id in yunying_wechat_generate so results remain bound to the original article even if the user switches articles.',
     parameters: {},
     output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: String(value) }] },
     async execute(_args, exec) {
@@ -438,7 +470,7 @@ export function apply(ctx, config) {
       return '公众号文章已生成并发送到左侧工作台。空白且未变更的文章会自动显示；已有内容或发生修改时会保留现稿并等待用户选择。'
     }
   }))
-  ctx.systemPrompt.section({ name: 'tool:yunying-workbench', order: 131, text: 'For calendar meetings, call yunying_calendar_read for the actual local date and existing meetings. The meeting or plan title is the only required field. When the user clearly describes a meeting and its date, save it immediately with yunying_calendar_write create, including explicitly requested preparation tasks; if no date is given, save it under undated plans and do not infer one. Report the exact date or that it is unset, and operation ID for undo. Add or update explicitly requested tasks on any type of existing plan by ID, after reading the calendar. Do not convert advice, speculation, discussion, completed or negated statements into tasks. Do not invent optional details or tasks; ask when the meeting, date or requested action is ambiguous. Read before modifying a meeting and pass its version. Only claim a change succeeded after the tool confirms it; offer undo. Do not delete meetings or tasks using the tools. For other calendar plans, yunying_calendar_propose creates candidates requiring confirmation. For a new WeChat article, call yunying_wechat_start immediately to bind the task, then call yunying_wechat_skill and 一次收集字数、配图和配色三项选择; present all missing choices together and ask only for missing answers. Keep the same task id throughout the conversation and pass it as the first argument field to yunying_wechat_generate with the complete article JSON after the choices and writing. When the user asks to revise an existing article, first call yunying_wechat_read_current and base the complete proposed replacement on its latest HTML, then call yunying_wechat_propose_edit; never use stale article.json as the current edit source. The UI must obtain confirmation before applying an edit. Never claim a result is visible or saved until the tool confirms success, and never silently replace existing or changed content.' })
+  ctx.systemPrompt.section({ name: 'tool:yunying-workbench', order: 131, text: 'The operations calendar has exactly five plan types: article (推文), video (视频), live (直播 / 活动), meeting (运营会议), and other (其他). For any calendar plan, call yunying_calendar_read before changing an existing plan or reporting pending tasks. The title is required; date and other details are optional. Resolve relative dates using the returned local date and time zone, and ask when the date or target is ambiguous. When the user clearly requests a plan, create it with yunying_calendar_write using the explicitly requested type; do not default every plan to meeting. If the user proposes multiple plans or a non-explicit schedule, use yunying_calendar_propose with the correct type for each candidate. Report the exact date or that it is unset, and operation ID for undo. Add or update explicitly requested tasks on any type of existing plan by ID, after reading the calendar. Do not convert advice, speculation, discussion, completed or negated statements into tasks. Do not invent optional details or tasks. Read before modifying a plan and pass its version. Only claim a change succeeded after the tool confirms it; offer undo. Do not delete meetings or tasks using the tools. When this workbench is open and the user asks for any WeChat article writing, formatting, Word/PDF/Markdown import, HTML conversion, or gzh-design/create-wechat-article work, keep the result in this workbench. Always call yunying_wechat_start first for those tasks, then submit the complete final HTML with its task id using yunying_wechat_submit_html (or use yunying_wechat_generate for a new article.json workflow). Do not only write an HTML file to the session directory or use present; those files are not the left article preview. For a new WeChat article, call yunying_wechat_skill and 一次收集字数、配图和配色三项选择; present all missing choices together and ask only for missing answers. When the user asks to revise an existing article, first call yunying_wechat_read_current and base the complete proposed replacement on its latest HTML, then call yunying_wechat_propose_edit; never use stale article.json as the current edit source. The UI must obtain confirmation before applying an edit. Never claim a result is visible or saved until the tool confirms success, and never silently replace existing or changed content.' })
   ctx.effect(() => {
     const disposers = []
     if (typeof ctx.on === 'function') {
@@ -480,7 +512,7 @@ export function apply(ctx, config) {
       add({ path: `${PREFIX}/app/${file}`, methods: ['GET'], requestBody: 'buffered', async fetch() { try { return new Response(await readFile(join(APP, file)), { headers: { 'content-type': mime[extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' } }) } catch { return new Response('Not found', { status: 404 }) } } })
     }
     add({ path: `${PREFIX}/hot-topics`, methods: ['GET'], requestBody: 'buffered', async fetch(req) { try { return json(await hotTopics({ refresh: new URL(req.url).searchParams.get('refresh') === '1' })) } catch (e) { return json({ error: e.message }, 500) } } })
-    for (const route of ['health', 'video-task', 'plans', 'calendar-context', 'articles', 'article', 'asset', 'generate', 'candidates', 'ai-draft', 'exports', 'generation-preview']) {
+    for (const route of ['health', 'video-task', 'plans', 'calendar-context', 'meeting-reminder-state', 'articles', 'article', 'asset', 'generate', 'candidates', 'ai-draft', 'exports', 'generation-preview']) {
       add({ path: `${PREFIX}/${route}`, methods: ['GET', 'POST'], requestBody: 'buffered', async fetch(req) { try { const result = await handle(route, req); if (route === 'asset' && result.asset) return new Response(Buffer.from(result.asset.data, 'base64'), { headers: { 'content-type': result.asset.type, 'cache-control': 'no-store' } }); if(result.download) return new Response(Buffer.from(result.download.data, 'base64'), { headers: { 'content-type': 'application/octet-stream', 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(result.download.name)}`, 'cache-control': 'no-store' } }); return json(result) } catch (e) { return json({ error: e.message }, 400) } } })
     }
     return () => { for (const live of liveByArticle.values()) clearTimeout(live.previewTimer); disposers.forEach((dispose) => dispose()) }

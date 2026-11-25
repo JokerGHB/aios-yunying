@@ -21,6 +21,8 @@ const post = (path, data) => request(path, { method: 'POST', headers: { 'content
 const api = {
   getPlans: () => request('plans'),
   setCalendarContext: (selectedDate) => post('calendar-context', { selectedDate }),
+  getMeetingReminderState: () => request('meeting-reminder-state'),
+  saveMeetingReminderState: (state) => post('meeting-reminder-state', { state }),
   createPlan: (plan) => post('plans', { action: 'create', plan }),
   updatePlan: (id, plan, expectedVersion) => post('plans', { action: 'update', id, plan, expectedVersion }),
   deletePlan: (id) => post('plans', { action: 'delete', id }),

@@ -15,6 +15,7 @@ description: 用户说“帮我做一个某主题的公众号文章”“给主�
 - 使用唯一生成入口 `scripts/build_article.py`；正文检查器为 `scripts/check_html.py`。
 - `build_article.py` 会先调用 `scripts/layout_analyzer.py`，按文章章节和段落语义自动选择本主题组件；每次选择与未匹配回退原因写入 `layout_analysis`，生成出的 `article.json` 可直接再次运行。已有原稿HTML可用 `scripts/import_article_html.py` 转成结构化JSON，作为可重复生成的输入。
 - 三步交互读取 `references/06-三步交互.md`；宿主可用 `scripts/interaction.py` 保存选择状态。
+- 在内容运营工作台关联会话中执行时，任何公众号写作、Word/PDF/Markdown 导入、已有稿件重排完成后，都必须先调用宿主 `yunying_wechat_start` 绑定当前文章，再把最终正文 HTML 交回工作台：新文章结构化生成使用 `yunying_wechat_generate`；已有稿件排版或其他 skill 产出的 HTML 使用 `yunying_wechat_submit_html` 并传入同一个 `taskId`。只写入会话目录或展示文件不算送达左侧预览。
 
 ## 0. 一次收集三项选择
 
