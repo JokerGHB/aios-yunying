@@ -37,11 +37,22 @@ export async function mountWechat(root, api) {
     deferredDrafts.add(activeCandidate.id); handledLiveTask = activeCandidate.taskId || activeCandidate.id; activeCandidate = null; candidateActions.hidden = true; live.hidden = true; setLiveVisible(false)
   }
   const showList = () => { const all=[article,...items.filter(x=>x.id!==article.id)]; select.innerHTML=all.map(a=>`<option value="${esc(a.id)}">${esc(a.title||'未命名文章')}</option>`).join('');select.value=article.id }
-  const theme = document.createElement('select'); theme.title='主题样式'; theme.setAttribute('aria-label','主题样式'); theme.innerHTML='<option value="#4f6ef7">经典蓝</option><option value="#10876f">清新绿</option><option value="#ba5668">珊瑚红</option><option value="#805da2">雅致紫</option>';root.querySelector('.wechat-toolbar').append(theme)
-  const display = () => { title.value=article.title||'';editor.innerHTML=article.html||'';theme.value=article.theme||'#4f6ef7';editor.style.setProperty('--article-theme',theme.value);dirty=false;status.textContent='已保存';showList() }
-  const save = async () => { clearTimeout(timer);if(!dirty)return saving;const id=article.id, html=editor.innerHTML, name=title.value.trim()||'未命名文章', chosenTheme=theme.value, expectedVersion=article.version||0;saving=saving.catch(()=>{}).then(async()=>{status.textContent='保存中';const updated=await api.saveArticle(id,{title:name,html,theme:chosenTheme,expectedVersion});if(article.id===id){article={...article,...updated};dirty=editor.innerHTML!==html||title.value.trim()!==name||theme.value!==chosenTheme;status.textContent=dirty?'未保存':'已保存';showList()}}).catch(e=>{status.textContent=`保存失败：${e.message}`;throw e});return saving }
+  let theme = article.theme || '#4f6ef7'
+  const notificationButton = document.createElement('button'); notificationButton.type='button'; notificationButton.id='generate-forward-notice'; notificationButton.textContent='一键生成转发通知'; root.querySelector('.wechat-toolbar').append(notificationButton)
+  const display = () => { title.value=article.title||'';editor.innerHTML=article.html||'';theme=article.theme||'#4f6ef7';editor.style.setProperty('--article-theme',theme);dirty=false;status.textContent='已保存';showList() }
+  const save = async () => { clearTimeout(timer);if(!dirty)return saving;const id=article.id, html=editor.innerHTML, name=title.value.trim()||'未命名文章', chosenTheme=theme, expectedVersion=article.version||0;saving=saving.catch(()=>{}).then(async()=>{status.textContent='保存中';const updated=await api.saveArticle(id,{title:name,html,theme:chosenTheme,expectedVersion});if(article.id===id){article={...article,...updated};dirty=editor.innerHTML!==html||title.value.trim()!==name;status.textContent=dirty?'未保存':'已保存';showList()}}).catch(e=>{status.textContent=`保存失败：${e.message}`;throw e});return saving }
   const changed = () => {dirty=true;status.textContent='未保存';clearTimeout(timer);timer=setTimeout(()=>save().catch(()=>{}),700)}
-  theme.onchange=()=>{editor.style.setProperty('--article-theme',theme.value);changed()}
+  notificationButton.onclick=()=>{
+    const articleTitle=title.value.trim()||'未命名文章'
+    const plainText=new DOMParser().parseFromString(editor.innerHTML,'text/html').body.textContent.replace(/\s+/g,' ').trim()
+    const excerpt=plainText ? `\n${plainText.slice(0,100)}${plainText.length>100?'…':''}` : ''
+    const dialog=document.createElement('dialog');dialog.className='calendar-dialog'
+    dialog.innerHTML='<h2>转发通知</h2><textarea aria-label="转发通知内容" rows="5"></textarea><div class="dialog-actions"><button type="button" data-close>关闭</button><button type="button" class="primary" data-copy>复制通知</button></div>'
+    dialog.querySelector('textarea').value=`推荐阅读：《${articleTitle}》${excerpt}\n欢迎转发分享。`
+    dialog.querySelector('[data-close]').onclick=()=>dialog.close()
+    dialog.querySelector('[data-copy]').onclick=async()=>{const field=dialog.querySelector('textarea');try{await navigator.clipboard.writeText(field.value)}catch{field.focus();field.select();document.execCommand('copy')}status.textContent='转发通知已复制';dialog.close()}
+    dialog.addEventListener('close',()=>dialog.remove(),{once:true});root.append(dialog);dialog.showModal()
+  }
   title.addEventListener('input',changed);editor.addEventListener('input',changed)
   root.querySelector('.wechat-toolbar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;editor.focus();if(b.dataset.command){let value=null;if(b.dataset.command==='createLink'){value=prompt('输入链接地址');if(!value)return;if(!/^https?:\/\//i.test(value)){alert('请输入以 http:// 或 https:// 开头的链接');return}}document.execCommand(b.dataset.command,false,value);changed()}if(b.dataset.block){document.execCommand('formatBlock',false,b.dataset.block);changed()}})
   root.querySelector('#save-article').onclick=()=>save().catch(e=>alert(e.message))
@@ -81,7 +92,7 @@ export async function mountWechat(root, api) {
       dialog.innerHTML=`<div class="phone-preview-stage"><div class="phone-preview-tools"><fieldset class="preview-mode"><legend class="sr-only">预览主题</legend><label><input type="radio" name="preview-mode" value="light" checked><span>浅色</span></label><label><input type="radio" name="preview-mode" value="dark"><span>深色</span></label></fieldset><button class="copy-article" data-copy>复制全文</button></div><div class="phone-shell"><div class="phone-screen" data-mode="light"><div class="phone-nav"><button type="button" data-close aria-label="返回文章编辑">‹</button></div><div class="phone-scroll"><article class="phone-article"></article></div></div></div></div>`
       const screen=dialog.querySelector('.phone-screen'), body=dialog.querySelector('.phone-article')
       body.innerHTML=editor.innerHTML
-      screen.style.setProperty('--article-theme',theme.value||'#4f6ef7')
+      screen.style.setProperty('--article-theme',theme||'#4f6ef7')
       dialog.querySelectorAll('input[name="preview-mode"]').forEach(input=>input.addEventListener('change',()=>{if(input.checked)screen.dataset.mode=input.value}))
       dialog.querySelector('[data-close]').onclick=()=>dialog.close()
       dialog.querySelector('[data-copy]').onclick=()=>copyArticle(body)

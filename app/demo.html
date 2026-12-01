@@ -842,7 +842,600 @@
 
   ::-webkit-scrollbar { width: 6px; height: 6px; }
   ::-webkit-scrollbar-thumb { background: #d3dae8; border-radius: 4px; }
-</style><style>body{background:#f5f7fb}.page{display:none}.page.active{display:block}</style></head><body><div class="page" id="page-video">
+
+/* =================================================================
+     视觉增强层 V2 · 仅作用于「视频发布管理」「数据看板」
+     —— 保留全部 DOM / 交互 / 数据 / 平台换肤，只重做色彩与质感
+     ================================================================= */
+  :root{
+    --ac-blue:#4f6ef7;  --ac-blue2:#7c93ff;
+    --ac-purple:#8b5cf6;--ac-purple2:#b39afb;
+    --ac-cyan:#06b6d4;  --ac-cyan2:#5de0ee;
+    --ac-amber:#f59e0b; --ac-amber2:#fbbf24;
+    --ac-pink:#ec4899;  --ac-pink2:#fb85b8;
+    --ac-green:#10b981; --ac-green2:#5eead4;
+  }
+
+  /* 两个页面内容区：极淡的三色氛围光，避免灰白扁平 */
+  #page-publish.active,#page-dash.active{
+    background:
+      radial-gradient(920px 340px at 10% -8%, rgba(109,139,255,.11), transparent 70%),
+      radial-gradient(780px 320px at 90% -12%, rgba(236,132,185,.09), transparent 70%),
+      radial-gradient(680px 300px at 55% 108%, rgba(34,211,238,.06), transparent 70%),
+      var(--bg);
+  }
+
+  /* ================================================================
+     一、视频发布管理
+     ================================================================ */
+  #publishRoot .vp-title{
+    font-size:30px;letter-spacing:-1px;
+    background:linear-gradient(120deg,#20263a 8%,var(--ac-blue) 92%);
+    -webkit-background-clip:text;background-clip:text;
+    -webkit-text-fill-color:transparent;color:transparent;
+  }
+  #publishRoot .vp-sub{font-size:13.5px}
+  #publishRoot .vp-badge{
+    background:linear-gradient(120deg,var(--plat-soft),#fff);
+    border:1px solid color-mix(in srgb,var(--plat) 20%,white);
+    box-shadow:0 2px 9px rgba(40,52,90,.06);
+  }
+  #publishRoot .vp-badge>b{
+    background:linear-gradient(135deg,var(--plat),color-mix(in srgb,var(--plat) 55%,var(--ac-blue2)));
+    box-shadow:0 3px 9px color-mix(in srgb,var(--plat) 32%,transparent);
+  }
+  #publishRoot .vp-account-btn{
+    background:linear-gradient(120deg,var(--plat),color-mix(in srgb,var(--plat) 60%,var(--ac-blue)));
+    box-shadow:0 6px 16px color-mix(in srgb,var(--plat) 30%,transparent);
+  }
+  #publishRoot .vp-icon-btn:hover{background:var(--plat-soft)}
+
+  /* 平台切换卡 */
+  #publishRoot .vp-plat{
+    border-radius:16px;padding:16px;
+    box-shadow:0 3px 12px rgba(40,52,90,.045);
+  }
+  #publishRoot .vp-plat:hover{
+    transform:translateY(-3px);
+    box-shadow:0 12px 26px rgba(40,52,90,.11);
+  }
+  #publishRoot .vp-plat.active{
+    border-color:var(--pc);
+    background:linear-gradient(125deg,var(--pcs) 0%,#fff 82%);
+    box-shadow:0 10px 26px color-mix(in srgb,var(--pc) 18%,transparent);
+  }
+  #publishRoot .vp-plat-ico{
+    border-radius:13px;
+    background:linear-gradient(135deg,var(--pcs),color-mix(in srgb,var(--pcs) 40%,white));
+  }
+  #publishRoot .vp-plat.active .vp-plat-ico{
+    background:linear-gradient(135deg,var(--pc),color-mix(in srgb,var(--pc) 62%,var(--ac-blue)));
+    color:#fff;
+    box-shadow:0 6px 14px color-mix(in srgb,var(--pc) 35%,transparent);
+  }
+  #publishRoot .vp-plat-check{
+    background:linear-gradient(135deg,var(--pc),color-mix(in srgb,var(--pc) 62%,var(--ac-blue)));
+    box-shadow:0 3px 9px color-mix(in srgb,var(--pc) 40%,transparent);
+  }
+  #publishRoot .vp-plat-sub{color:var(--text-sub)}
+
+  /* 发布 / 队列 切换 */
+  #publishRoot .vp-switch{
+    background:#eaeef7;border-radius:13px;padding:5px;
+    box-shadow:inset 0 1px 3px rgba(40,52,90,.06);
+  }
+  #publishRoot .vp-switch button{border-radius:10px;padding:10px 28px}
+  #publishRoot .vp-switch button.active{
+    background:linear-gradient(180deg,#fff,#f6f8ff);
+    font-weight:700;
+    box-shadow:0 3px 10px rgba(40,52,90,.12);
+  }
+
+  /* 统计卡：五张卡各有强调色 + 顶部渐变彩条 */
+  #publishRoot .vp-stat{
+    --ac:var(--plat);
+    border-radius:16px;padding:16px 18px 15px;
+    box-shadow:0 3px 14px rgba(40,52,90,.05);
+  }
+  #publishRoot .vp-stat:nth-child(2){--ac:var(--ac-amber)}
+  #publishRoot .vp-stat:nth-child(3){--ac:#2563eb}
+  #publishRoot .vp-stat:nth-child(4){--ac:var(--ac-purple)}
+  #publishRoot .vp-stat:nth-child(5){--ac:var(--red)}
+  #publishRoot .vp-stat::before{
+    content:'';position:absolute;left:0;right:0;top:0;height:3px;
+    background:linear-gradient(90deg,var(--ac),color-mix(in srgb,var(--ac) 32%,white));
+  }
+  #publishRoot .vp-stat.active::before{height:4px}
+  #publishRoot .vp-stat.active{
+    border-color:color-mix(in srgb,var(--ac) 52%,white);
+    box-shadow:0 10px 26px color-mix(in srgb,var(--ac) 16%,transparent);
+  }
+  #publishRoot .vp-stat-num{font-size:28px}
+  #publishRoot .vp-stat-dot{box-shadow:0 0 0 3px rgba(40,52,90,.04)}
+  #publishRoot .vp-stat-bar{height:5px;background:#f0f2f8}
+  #publishRoot .vp-stat-bar>i{
+    border-radius:5px;
+    background-image:linear-gradient(90deg,transparent,rgba(255,255,255,.5));
+  }
+
+  /* 卡片 / 表单头 */
+  #publishRoot .vp-card{
+    border-radius:20px;
+    box-shadow:0 8px 30px rgba(40,52,90,.065);
+  }
+  #publishRoot .vp-card-head{
+    position:relative;padding:18px 24px;
+    background:linear-gradient(180deg,#fcfdff,#fff);
+  }
+  #publishRoot .vp-card-head::before{
+    content:'';position:absolute;left:0;top:14px;bottom:14px;width:4px;
+    border-radius:0 4px 4px 0;
+    background:linear-gradient(180deg,var(--plat),color-mix(in srgb,var(--plat) 45%,var(--ac-blue2)));
+  }
+  #publishRoot .vp-head-ico{
+    border-radius:11px;
+    background:linear-gradient(135deg,var(--plat),color-mix(in srgb,var(--plat) 55%,var(--ac-blue)));
+    box-shadow:0 4px 11px color-mix(in srgb,var(--plat) 30%,transparent);
+  }
+  #publishRoot .vp-head-ico.soft{
+    background:linear-gradient(135deg,var(--plat-soft),#fff);
+    color:var(--plat);
+    box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--plat) 15%,transparent);
+  }
+  #publishRoot .vp-input:focus,#publishRoot .vp-select:focus{
+    border-color:var(--plat);
+    box-shadow:0 0 0 4px color-mix(in srgb,var(--plat) 13%,transparent);
+  }
+  #publishRoot .vp-upload{
+    border-radius:14px;border-width:2px;
+    background:linear-gradient(135deg,#fafbff,#f6f8ff);
+  }
+  #publishRoot .vp-upload:hover,#publishRoot .vp-upload.has{
+    background:linear-gradient(135deg,var(--plat-soft),#fff);
+    border-color:var(--plat);
+    box-shadow:0 6px 18px color-mix(in srgb,var(--plat) 10%,transparent);
+  }
+  #publishRoot .vp-chip{
+    background:linear-gradient(135deg,var(--plat-soft),#fff);
+    border:1px solid color-mix(in srgb,var(--plat) 18%,white);
+    border-radius:20px;padding:5px 11px;
+  }
+  #publishRoot .vp-primary{
+    background:linear-gradient(120deg,var(--plat),color-mix(in srgb,var(--plat) 58%,var(--ac-blue)));
+    border-radius:12px;padding:12px 26px;font-weight:700;
+    box-shadow:0 8px 20px color-mix(in srgb,var(--plat) 30%,transparent);
+  }
+  #publishRoot .vp-local{
+    background:linear-gradient(#f8faff,#f2f5fc);
+  }
+
+  /* 手机实时预览 */
+  #publishRoot .vp-phone{
+    border-color:#252b3d;border-radius:32px;
+    box-shadow:0 20px 46px rgba(31,40,70,.24), 0 0 0 6px color-mix(in srgb,var(--plat) 8%,transparent);
+  }
+  #publishRoot .vp-phone-plat{
+    background:linear-gradient(90deg,var(--plat),color-mix(in srgb,var(--plat) 55%,var(--ac-blue)));
+  }
+  #publishRoot .vp-phone-play{
+    background:linear-gradient(135deg,#fff,#eef1fe);color:var(--plat);
+  }
+
+  /* 提示条 + AI 悬浮 */
+  #publishRoot .vp-notice{
+    background:linear-gradient(120deg,#f2f6ff,#fbfcff);
+    border-color:#dfe8ff;border-left:4px solid var(--ac-blue);
+    border-radius:14px;
+  }
+  #publishRoot .vp-notice-ico{color:var(--ac-blue)}
+  #publishRoot .vp-ai{
+    background:linear-gradient(120deg,var(--ac-purple),var(--ac-pink));
+    border-radius:26px;padding:12px 22px;
+    box-shadow:0 10px 26px rgba(139,92,246,.38);
+  }
+
+  /* 任务表格 */
+  #publishRoot .vp-table th{
+    background:linear-gradient(180deg,#f7f9fe,#f1f4fc);
+    color:#59637a;font-weight:700;padding:13px 14px;
+  }
+  #publishRoot .vp-table tbody tr:hover td{background:#f7f9ff}
+  #publishRoot .vp-q-tag{
+    background:linear-gradient(135deg,var(--plat-soft),#fff);
+    border:1px solid color-mix(in srgb,var(--plat) 18%,white);
+    border-radius:8px;padding:4px 10px;
+  }
+  #publishRoot .vp-status{border-radius:20px;padding:5px 12px;font-weight:700}
+  #publishRoot .vp-task-title{font-size:13.5px}
+  #publishRoot .vp-act.solid{
+    background:linear-gradient(120deg,var(--plat-soft),#fff);
+    border-color:color-mix(in srgb,var(--plat) 22%,white);
+  }
+
+  /* ================================================================
+     二、数据看板
+     ================================================================ */
+  #dashRoot .dash-v2-title{
+    font-size:28px;letter-spacing:-.8px;
+    background:linear-gradient(120deg,#20263a 8%,var(--ac-blue) 92%);
+    -webkit-background-clip:text;background-clip:text;
+    -webkit-text-fill-color:transparent;color:transparent;
+  }
+  #dashRoot .dash-account-btn{
+    background:linear-gradient(180deg,#fff,#f7f9ff);
+    box-shadow:0 2px 8px rgba(40,52,90,.05);
+  }
+
+  /* 平台卡 */
+  #dashRoot .dash-platform{
+    border-radius:16px;padding:14px 15px;
+    box-shadow:0 3px 12px rgba(40,52,90,.045);
+  }
+  #dashRoot .dash-platform:hover{
+    transform:translateY(-3px);
+    box-shadow:0 12px 26px rgba(40,52,90,.11);
+  }
+  #dashRoot .dash-platform.active{
+    border-color:var(--pc);
+    background:linear-gradient(125deg,var(--pcs),#fff 82%);
+    box-shadow:0 10px 24px color-mix(in srgb,var(--pc) 16%,transparent);
+  }
+  #dashRoot .dash-platform-ico{
+    border-radius:12px;
+    background:linear-gradient(135deg,var(--pcs),color-mix(in srgb,var(--pcs) 35%,white));
+  }
+  #dashRoot .dash-platform.active .dash-platform-ico{
+    background:linear-gradient(135deg,var(--pc),color-mix(in srgb,var(--pc) 60%,var(--ac-blue)));
+    color:#fff;
+    box-shadow:0 5px 12px color-mix(in srgb,var(--pc) 35%,transparent);
+  }
+  #dashRoot .dash-platform.active:before{width:5px;border-radius:16px 0 0 16px}
+  /* 修复平台卡「名称 / 账号」挤在一行（原为 inline span，margin 不生效） */
+  #dashRoot .dash-platform-name,
+  #dashRoot .dash-platform-account{display:block;line-height:1.35}
+  #dashRoot .dash-platform-account{margin-top:3px}
+
+  /* Tab / 面板 */
+  #dashRoot .dash-tab{padding:12px 24px;font-size:14px}
+  #dashRoot .dash-tab.active{
+    background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--dash-plat) 8%,transparent));
+  }
+  #dashRoot .dash-panel{
+    border-radius:20px;
+    box-shadow:0 8px 28px rgba(40,52,90,.065);
+    overflow:hidden;
+  }
+  #dashRoot .dash-panel-head{
+    padding:18px 22px;
+    background:linear-gradient(180deg,#fcfdff,#fff);
+  }
+  #dashRoot .dash-panel-title{font-size:15px}
+  #dashRoot .tool-btn.primary{
+    background:linear-gradient(120deg,var(--dash-plat),color-mix(in srgb,var(--dash-plat) 58%,var(--ac-blue)));
+    border-color:transparent;
+  }
+
+  /* 近 7 天采集柱状图：网格线 + 渐变柱体 */
+  #dashRoot .dash-bars{
+    height:160px;
+    background:
+      linear-gradient(180deg,transparent 24%,rgba(120,140,200,.06) 24%,transparent 25%),
+      linear-gradient(180deg,transparent 49%,rgba(120,140,200,.06) 49%,transparent 50%),
+      linear-gradient(180deg,transparent 74%,rgba(120,140,200,.06) 74%,transparent 75%);
+    border-bottom:1px solid #e9edf5;
+  }
+  #dashRoot .dash-bar{
+    width:14px;border-radius:5px 5px 0 0;
+    background:var(--dash-plat);
+    background:linear-gradient(180deg,color-mix(in srgb,var(--dash-plat) 60%,white),var(--dash-plat));
+    box-shadow:0 -2px 8px color-mix(in srgb,var(--dash-plat) 16%,transparent);
+  }
+  #dashRoot .dash-bar.comment{
+    background:#0f766e;
+    background:linear-gradient(180deg,var(--ac-green2),#0f766e);
+    opacity:1;
+  }
+  #dashRoot .dash-bar-col:hover .dash-bar{filter:brightness(1.08);transform:scaleX(1.12)}
+  #dashRoot .dash-legend .comment:before{background:#0f766e}
+
+  /* 数据明细 KPI：三色渐变彩条 + 柔光 + 彩色数字 */
+  #dashRoot .dash-kpi{
+    --ac:var(--ac-blue);
+    position:relative;overflow:hidden;
+    border-radius:15px;padding:15px 16px;
+    background:linear-gradient(135deg,#fff,#fafbff);
+    box-shadow:0 3px 12px rgba(40,52,90,.045);
+  }
+  #dashRoot .dash-kpi:nth-child(1){--ac:var(--ac-blue)}
+  #dashRoot .dash-kpi:nth-child(2){--ac:var(--ac-purple)}
+  #dashRoot .dash-kpi:nth-child(3){--ac:var(--ac-cyan)}
+  #dashRoot .dash-kpi::before{
+    content:'';position:absolute;left:0;top:0;bottom:0;width:4px;
+    background:linear-gradient(180deg,var(--ac),color-mix(in srgb,var(--ac) 42%,white));
+  }
+  #dashRoot .dash-kpi::after{
+    content:'';position:absolute;right:-26px;top:-28px;width:90px;height:90px;border-radius:50%;
+    background:radial-gradient(circle,color-mix(in srgb,var(--ac) 17%,transparent),transparent 70%);
+  }
+  #dashRoot .dash-kpi-value{
+    font-size:26px;letter-spacing:-.5px;color:var(--ac);position:relative;z-index:1;
+  }
+
+  /* 粉丝趋势：常规灰柱 + 末根高亮渐变 */
+  #dashRoot .dash-trend{
+    height:110px;
+    background:linear-gradient(180deg,transparent 48%,rgba(120,140,200,.06) 48%,transparent 49%);
+  }
+  #dashRoot .dash-trend i{
+    background:var(--dash-plat);
+    background:linear-gradient(180deg,color-mix(in srgb,var(--dash-plat) 28%,white),var(--dash-plat));
+    opacity:.22;border-radius:4px 4px 0 0;
+  }
+  #dashRoot .dash-trend i:last-child{
+    opacity:1;
+    background:linear-gradient(180deg,var(--ac-cyan2),var(--ac-blue));
+    box-shadow:0 -3px 10px rgba(79,110,247,.32);
+  }
+  #dashRoot .dash-table th{
+    background:linear-gradient(180deg,#f7f9fe,#f1f4fc);
+    color:#59637a;font-weight:700;padding:13px 14px;
+  }
+  #dashRoot .dash-table tbody tr:hover td{background:#f8faff}
+
+  /* 快捷操作：彩色图标底座 */
+  #dashRoot .dash-quick{
+    border-radius:13px;padding:13px 14px;
+    background:linear-gradient(120deg,#fcfdff,#f7f9ff);
+    transition:transform .18s,box-shadow .18s,border-color .18s;
+  }
+  #dashRoot .dash-quick:nth-child(1) .dash-quick-ico{--qi:var(--ac-blue)}
+  #dashRoot .dash-quick:nth-child(2) .dash-quick-ico{--qi:var(--ac-purple)}
+  #dashRoot .dash-quick:nth-child(3) .dash-quick-ico{--qi:var(--ac-cyan)}
+  #dashRoot .dash-quick-ico{
+    border-radius:10px;
+    background:linear-gradient(135deg,color-mix(in srgb,var(--qi) 16%,white),color-mix(in srgb,var(--qi) 7%,white));
+    color:var(--qi);
+  }
+  #dashRoot .dash-quick:hover{
+    border-color:color-mix(in srgb,var(--dash-plat) 32%,white);
+    background:linear-gradient(120deg,var(--dash-soft),#fff);
+    transform:translateX(3px);
+    box-shadow:0 4px 12px rgba(40,52,90,.06);
+  }
+
+  /* 监控 / 账号 */
+  #dashRoot .dash-monitor-tab.active{
+    background:linear-gradient(120deg,var(--dash-soft),#fff);
+    border-color:var(--dash-plat);font-weight:700;
+  }
+  #dashRoot .dash-monitor-view-tab.active,#dashRoot .dash-account-tab.active{font-weight:700}
+  #dashRoot .dash-status{
+    background:linear-gradient(120deg,#e9faf1,#f3fdf9);
+    color:#059669;border-radius:20px;padding:5px 11px;font-weight:700;
+  }
+  #dashRoot .dash-row-actions button{border-radius:8px}
+  #dashRoot .dash-profile{
+    background:linear-gradient(120deg,var(--dash-soft),#fff);
+    border:1px solid color-mix(in srgb,var(--dash-plat) 12%,white);
+    border-radius:16px;
+  }
+  #dashRoot .dash-avatar{
+    border-radius:16px;
+    background:linear-gradient(135deg,var(--dash-plat),color-mix(in srgb,var(--dash-plat) 52%,var(--ac-blue)));
+    box-shadow:0 6px 16px color-mix(in srgb,var(--dash-plat) 28%,transparent);
+  }
+  #dashRoot .dash-account-tab.active{
+    background:linear-gradient(180deg,#fff,#f6f8ff);
+    box-shadow:0 2px 8px rgba(40,52,90,.1);
+  }
+  /* 作品封面：四色渐变，让账号页更鲜活 */
+  #dashRoot .dash-work-card{border-radius:14px;box-shadow:0 3px 12px rgba(40,52,90,.05)}
+  #dashRoot .dash-work-cover{background:linear-gradient(135deg,var(--ac-blue),var(--ac-purple))}
+  #dashRoot .dash-work-card:nth-child(2) .dash-work-cover{background:linear-gradient(135deg,var(--ac-cyan),#3b82f6)}
+  #dashRoot .dash-work-card:nth-child(3) .dash-work-cover{background:linear-gradient(135deg,var(--ac-amber),var(--ac-pink))}
+  #dashRoot .dash-work-card:nth-child(4) .dash-work-cover{background:linear-gradient(135deg,var(--ac-green),var(--ac-cyan))}
+  #dashRoot .dash-work-card:hover{transform:translateY(-2px);transition:transform .18s}
+
+
+  /* =================================================================
+     视觉增强层 V3 · 平台标识 / 平台主题色统一 / 粉丝折线 / 作品卡
+     ================================================================= */
+
+  /* ---------- 1. 平台标识 emoji（发布管理 + 看板，主题色不变） ---------- */
+  #publishRoot .vp-plat-ico,
+  #dashRoot .dash-platform-ico,
+  #dashRoot .dash-avatar{
+    font-size:19px;font-weight:400;line-height:1;
+    letter-spacing:0;
+  }
+  #publishRoot .vp-badge>b{font-size:13px;font-weight:400}
+  #dashRoot .dash-v2-title .dash-title-ico{font-size:26px}
+  /* 平台卡名称换行优化：账号下拉独立成行 */
+  #dashRoot .dash-platform-body{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+  #dashRoot .dash-plat-acc{position:relative;display:inline-flex;align-items:center;gap:3px;font-size:10px;color:var(--text-sub);cursor:pointer;align-self:flex-start;padding:1px 5px;margin-left:-5px;border-radius:6px;transition:background .15s,color .15s}
+  #dashRoot .dash-plat-acc:hover{background:var(--pcs);color:var(--pc)}
+  #dashRoot .dash-plat-acc>b{font-size:9px;font-weight:400;opacity:.7;transition:transform .15s}
+  #dashRoot .dash-plat-acc.open>b{transform:rotate(180deg)}
+  #dashRoot .dash-plat-acc-menu{
+    display:none;position:absolute;top:calc(100% + 6px);left:-6px;min-width:196px;z-index:120;
+    background:#fff;border:1px solid var(--border);border-radius:12px;padding:6px;
+    box-shadow:0 14px 34px rgba(31,40,70,.2);cursor:default;
+  }
+  #dashRoot .dash-plat-acc.open .dash-plat-acc-menu{display:block}
+  #dashRoot .dash-plat-acc-menu:before{
+    content:'切换账号';display:block;font-size:10px;color:var(--text-sub);
+    padding:5px 9px 7px;border-bottom:1px solid var(--border);margin-bottom:4px;
+  }
+  #dashRoot .dash-plat-acc-menu button{
+    display:flex;align-items:center;gap:7px;width:100%;border:0;background:transparent;
+    font:inherit;font-size:11px;color:var(--text);text-align:left;cursor:pointer;
+    padding:9px;border-radius:8px;white-space:nowrap;
+  }
+  #dashRoot .dash-plat-acc-menu button:before{content:'○';color:var(--text-sub);font-size:10px}
+  #dashRoot .dash-plat-acc-menu button:hover{background:var(--pcs);color:var(--pc)}
+  #dashRoot .dash-plat-acc-menu button.cur{background:var(--pcs);color:var(--pc);font-weight:700}
+  #dashRoot .dash-plat-acc-menu button.cur:before{content:'●';color:var(--pc)}
+
+  /* ---------- 2. 数据看板各处颜色一律跟随当前平台主题色 ---------- */
+  /* KPI 三张卡：同平台色的三种明度，不再固定蓝紫青 */
+  #dashRoot .dash-kpi:nth-child(1){--ac:color-mix(in srgb,var(--dash-plat) 88%,#101828)}
+  #dashRoot .dash-kpi:nth-child(2){--ac:var(--dash-plat)}
+  #dashRoot .dash-kpi:nth-child(3){--ac:color-mix(in srgb,var(--dash-plat) 62%,var(--dash-soft))}
+  /* 评论柱：平台色浅色版，不再固定青绿 */
+  #dashRoot .dash-bar.comment{
+    background:color-mix(in srgb,var(--dash-plat) 42%,white);
+    background:linear-gradient(180deg,color-mix(in srgb,var(--dash-plat) 28%,white),color-mix(in srgb,var(--dash-plat) 52%,white));
+    opacity:1;
+  }
+  #dashRoot .dash-legend .comment:before{background:color-mix(in srgb,var(--dash-plat) 45%,white)}
+  /* 粉丝趋势折线图 */
+  #dashRoot .dash-trend{display:block;height:auto;padding:6px 2px 0;border-top:0}
+  #dashRoot .dash-trend-wrap{position:relative;height:112px;margin-top:6px;border-bottom:1px solid #edf0f5}
+  #dashRoot .dash-line-svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}
+  #dashRoot .dt-point{
+    position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;
+    background:#fff;border:2px solid var(--dash-plat);cursor:pointer;z-index:2;
+    box-shadow:0 2px 6px rgba(31,40,70,.16);transition:transform .14s,background .14s;
+  }
+  #dashRoot .dt-point:hover{transform:scale(1.5);background:var(--dash-plat)}
+  #dashRoot .dt-point.last{background:var(--dash-plat);box-shadow:0 0 0 4px color-mix(in srgb,var(--dash-plat) 18%,transparent)}
+  #dashRoot .dash-tip{
+    position:absolute;display:none;z-index:6;transform:translate(-50%,-100%);
+    background:rgba(31,37,51,.94);color:#fff;font-size:11px;font-weight:600;
+    padding:6px 10px;border-radius:8px;white-space:nowrap;pointer-events:none;
+    box-shadow:0 6px 18px rgba(31,40,70,.24);
+  }
+  #dashRoot .dash-tip:after{
+    content:'';position:absolute;left:50%;bottom:-4px;width:8px;height:8px;
+    background:inherit;transform:translateX(-50%) rotate(45deg);border-radius:1px;
+  }
+
+  /* ---------- 3. 账号页作品卡：丰富化 + 平台主题色 ---------- */
+  #dashRoot .dash-work-card{border-radius:15px;box-shadow:0 3px 13px rgba(40,52,90,.06);cursor:pointer;transition:transform .18s,box-shadow .18s}
+  #dashRoot .dash-work-card:hover{transform:translateY(-4px);box-shadow:0 12px 26px rgba(40,52,90,.14)}
+  #dashRoot .dash-work-cover{
+    position:relative;height:132px;overflow:hidden;color:#fff;
+    display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(135deg,var(--dash-plat),color-mix(in srgb,var(--dash-plat) 55%,#8892a6));
+  }
+  #dashRoot .dwc-grad{position:absolute;inset:0;opacity:.95}
+  #dashRoot .dwc-g0{background:linear-gradient(135deg,var(--dash-plat),color-mix(in srgb,var(--dash-plat) 35%,#4f6ef7))}
+  #dashRoot .dwc-g1{background:linear-gradient(135deg,color-mix(in srgb,var(--dash-plat) 78%,#0f766e),color-mix(in srgb,var(--dash-plat) 45%,#06b6d4))}
+  #dashRoot .dwc-g2{background:linear-gradient(135deg,color-mix(in srgb,var(--dash-plat) 80%,#7c3aed),color-mix(in srgb,var(--dash-plat) 45%,#ec4899))}
+  #dashRoot .dwc-g3{background:linear-gradient(135deg,color-mix(in srgb,var(--dash-plat) 80%,#b45309),color-mix(in srgb,var(--dash-plat) 45%,#f59e0b))}
+  #dashRoot .dash-work-cover:after{
+    content:'';position:absolute;inset:0;
+    background:radial-gradient(120px 80px at 78% 18%,rgba(255,255,255,.22),transparent 65%),
+               radial-gradient(140px 90px at 12% 92%,rgba(0,0,0,.16),transparent 60%);
+  }
+  #dashRoot .dwc-emoji{position:relative;z-index:2;font-size:38px;filter:drop-shadow(0 4px 10px rgba(0,0,0,.25));transition:transform .18s}
+  #dashRoot .dash-work-card:hover .dwc-emoji{transform:scale(1.14)}
+  #dashRoot .dwc-play{
+    position:absolute;z-index:2;left:50%;top:50%;transform:translate(-50%,-50%);
+    width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.9);
+    color:var(--dash-plat);display:flex;align-items:center;justify-content:center;
+    font-size:13px;opacity:0;transition:opacity .18s;box-shadow:0 4px 12px rgba(0,0,0,.2);
+  }
+  #dashRoot .dash-work-card:hover .dwc-play{opacity:1}
+  #dashRoot .dwc-dur{
+    position:absolute;z-index:2;right:8px;bottom:8px;background:rgba(0,0,0,.5);
+    color:#fff;font-size:10px;padding:2px 6px;border-radius:5px;letter-spacing:.3px;
+  }
+  #dashRoot .dash-work-meta{padding:11px 12px 12px}
+  #dashRoot .dwc-title{font-size:12px;font-weight:700;line-height:1.45;height:35px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  #dashRoot .dwc-stats{display:flex;gap:11px;margin-top:8px;font-size:10px;color:var(--text-sub)}
+  #dashRoot .dwc-stats span{display:inline-flex;align-items:center;gap:2px}
+  #dashRoot .dwc-date{margin-top:6px;font-size:10px;color:#a3abbb}
+  /* 快捷操作图标：跟随平台色深浅 */
+  #dashRoot .dash-quick:nth-child(1) .dash-quick-ico{--qi:color-mix(in srgb,var(--dash-plat) 90%,#101828)}
+  #dashRoot .dash-quick:nth-child(2) .dash-quick-ico{--qi:var(--dash-plat)}
+  #dashRoot .dash-quick:nth-child(3) .dash-quick-ico{--qi:color-mix(in srgb,var(--dash-plat) 62%,var(--dash-soft))}
+  /* 趋势标题去掉旧的 float span 间距 */
+  #dashRoot .dash-section .dash-panel-body{padding-top:15px}
+
+
+  /* =================================================================
+     视觉增强层 V3-fix · 平台主题色继承修复
+     ================================================================= */
+  /* 原 .dash-v2 在自身写死了 --dash-plat:#20242c / --dash-soft:#eef0f3，
+     会覆盖 JS 注入到 #dashRoot 上的平台色。改为继承，让平台色真正生效。 */
+  #dashRoot .dash-v2{--dash-plat:inherit;--dash-soft:inherit}
+
+  /* SVG 的 presentation attribute 不支持 CSS 变量，折线与面积渐变改由 CSS 着色 */
+  #dashRoot .dash-line-svg polyline{stroke:var(--dash-plat)}
+  #dashRoot .dash-line-svg #dashAreaGrad stop:first-child{stop-color:var(--dash-plat)}
+
+  /* 基础布局：发布管理与数据看板的结构样式。增强主题样式依赖这些布局规则。 */
+  #publishRoot .vp-wrap,#dashRoot .dash-v2{max-width:1440px;margin:0 auto;color:var(--text)}
+  #publishRoot .vp-head,#dashRoot .dash-v2-head{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin:4px 0 20px}
+  #publishRoot .vp-head-top{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  #publishRoot .vp-badge{display:inline-flex;align-items:center;gap:7px;padding:5px 10px;border-radius:10px;font-size:12px;font-weight:700}
+  #publishRoot .vp-badge>b{display:grid;place-items:center;width:24px;height:24px;border-radius:7px;color:#fff;font-size:14px}
+  #publishRoot .vp-breadcrumb,#publishRoot .vp-sub,#dashRoot .dash-v2-sub{color:var(--text-sub);font-size:12px}
+  #publishRoot .vp-title{font-size:28px;font-weight:800;line-height:1.2;margin-bottom:6px}
+  #publishRoot .vp-head-right,#publishRoot .vp-switch-row{display:flex;align-items:center;gap:10px}
+  #publishRoot .vp-icon-btn{width:36px;height:36px;border:1px solid var(--border);border-radius:10px;background:#fff;color:var(--text-sub);cursor:pointer}
+  #publishRoot .vp-account-wrap{position:relative}
+  #publishRoot .vp-account-btn{border:0;color:#fff;padding:10px 15px;border-radius:10px;cursor:pointer;font-weight:700}
+  #publishRoot .vp-account-menu{display:none;position:absolute;right:0;top:calc(100% + 8px);width:210px;padding:8px;background:#fff;border:1px solid var(--border);border-radius:12px;box-shadow:0 12px 28px rgba(31,40,70,.15);z-index:20}
+  #publishRoot .vp-account-wrap.open .vp-account-menu{display:block}
+  #publishRoot .vp-account-menu-title{padding:7px 10px;font-size:11px;color:var(--text-sub)}
+  #publishRoot .vp-account-option{display:flex;align-items:center;gap:8px;width:100%;padding:9px 10px;border:0;background:transparent;border-radius:8px;text-align:left;cursor:pointer;color:var(--text)}
+  #publishRoot .vp-account-option:hover{background:var(--primary-soft)}
+  #publishRoot .vp-plats,#dashRoot .dash-platforms{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:18px}
+  #publishRoot .vp-plat,#dashRoot .dash-platform{position:relative;display:flex;align-items:center;gap:10px;min-width:0;border:1px solid var(--border);background:#fff;cursor:pointer;transition:.18s}
+  #publishRoot .vp-plat-ico,#dashRoot .dash-platform-ico{display:grid;place-items:center;width:38px;height:38px;flex:0 0 38px;font-size:18px}
+  #publishRoot .vp-plat-name,#dashRoot .dash-platform-name{font-weight:700;font-size:13px}
+  #publishRoot .vp-plat-sub{font-size:11px;margin-top:4px}
+  #publishRoot .vp-plat-check{margin-left:auto;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;color:#fff;font-size:12px}
+  #publishRoot .vp-switch-row{justify-content:space-between;margin:4px 0 18px}
+  #publishRoot .vp-switch{display:flex;gap:3px}
+  #publishRoot .vp-switch button{border:0;background:transparent;color:var(--text-sub);cursor:pointer;font-size:13px}
+  #publishRoot .vp-switch button.active{color:var(--text)}
+  #publishRoot .vp-switch-hint{font-size:12px;color:var(--text-sub)}
+  #publishRoot .vp-form-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(300px,.65fr);gap:16px}
+  #publishRoot .vp-card,#publishRoot .vp-notice{background:#fff;border:1px solid var(--border);overflow:hidden}
+  #publishRoot .vp-card-head{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--border)}
+  #publishRoot .vp-head-ico{display:grid;place-items:center;width:36px;height:36px;flex:0 0 36px;color:#fff;font-size:18px}
+  #publishRoot .vp-card-title{font-weight:800;font-size:15px}
+  #publishRoot .vp-card-sub{font-size:11px;color:var(--text-sub);margin-top:3px}
+  #publishRoot .vp-local{margin-left:auto;padding:4px 8px;border-radius:8px;font-size:10px;color:var(--text-sub);white-space:nowrap}
+  #publishRoot .vp-card-body{padding:22px 24px}
+  #publishRoot .vp-two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  #publishRoot .vp-field{margin-bottom:15px;min-width:0}
+  #publishRoot .vp-field label{display:flex;justify-content:space-between;margin-bottom:6px;font-size:12px;font-weight:700}
+  #publishRoot .vp-input{width:100%;min-height:38px;border:1px solid var(--border);border-radius:9px;background:#fff;color:var(--text);padding:9px 11px;font:inherit;outline:none}
+  #publishRoot .vp-textarea{resize:vertical;line-height:1.55}
+  #publishRoot .vp-upload{display:flex;align-items:center;gap:12px;padding:16px;border:2px dashed #d8deeb;cursor:pointer}.vp-upload.dragging{border-color:var(--plat);background:var(--plat-soft);transform:scale(1.01)}
+  #publishRoot .vp-upload-ico{font-size:24px;color:var(--primary)}
+  #publishRoot .vp-upload-main{font-size:13px;font-weight:600}.vp-upload-sub,#publishRoot .vp-help{font-size:11px;color:var(--text-sub);margin-top:4px}
+  #publishRoot .vp-upload-main + .vp-upload-sub{margin-left:0}
+  #publishRoot .vp-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}.vp-chip{font-size:11px}
+  #publishRoot .vp-perm{padding:14px;background:#fafbfe;border:1px solid var(--border);border-radius:10px;margin-top:2px}.vp-perm-title{font-size:12px;font-weight:700;margin-bottom:12px}
+  #publishRoot .vp-submit-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:6px}.vp-queued{font-size:11px;color:var(--green)}
+  #publishRoot .vp-primary{border:0;color:#fff;cursor:pointer}
+  #publishRoot .vp-preview-card{display:flex;flex-direction:column}.vp-preview-body{display:flex;flex-direction:column;align-items:center;padding:20px 18px}.vp-phone{width:240px;max-width:100%;overflow:hidden;border:8px solid #252b3d;background:#fff;color:#1f2533}.vp-phone-top,.vp-phone-foot{display:flex;justify-content:space-between;padding:8px 12px;font-size:10px}.vp-phone-plat{padding:10px 12px;color:#fff;font-weight:700}.vp-phone-media{height:170px;background:linear-gradient(135deg,#dfe7ff,#f8e9f2)}.vp-phone-content{padding:12px}.vp-phone-title{font-weight:700;font-size:13px}.vp-phone-body{font-size:11px;line-height:1.5;margin-top:7px;color:#5f687a}.vp-phone-topics{margin-top:8px;color:#4f6ef7;font-size:10px}.vp-preview-note{max-width:280px;margin-top:14px;font-size:11px;line-height:1.5;color:var(--text-sub);text-align:center}
+  #publishRoot .vp-notice{display:flex;gap:10px;padding:13px 16px;margin-top:16px;font-size:12px;line-height:1.6}.vp-notice-ico{font-size:17px}
+  #publishRoot .vp-table{width:100%;border-collapse:collapse;font-size:12px}.vp-table th,.vp-table td{padding:11px 14px;border-bottom:1px solid var(--border);text-align:left}.vp-table th{font-size:11px}.vp-table-wrap{overflow:auto}.vp-queue-card{margin-top:16px}
+  #publishRoot .vp-ai{position:fixed;right:24px;bottom:24px;border:0;color:#fff;cursor:pointer;z-index:8}
+  #dashRoot .dash-v2-head{align-items:center}.dash-v2-title{font-weight:800;line-height:1.2}.dash-v2-actions{display:flex;gap:8px}.dash-platform-body{min-width:0}.dash-platform-account{font-size:11px;color:var(--text-sub)}
+  #dashRoot .dash-tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:16px}.dash-tab{border:0;border-bottom:2px solid transparent;background:transparent;color:var(--text-sub);cursor:pointer}.dash-tab.active{color:var(--dash-plat);border-color:var(--dash-plat);font-weight:700}
+  #dashRoot .dash-data-top{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(260px,.8fr);gap:16px;margin-bottom:16px}.dash-panel{background:#fff;border:1px solid var(--border)}.dash-panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--border)}.dash-panel-sub{font-size:11px;color:var(--text-sub);margin-top:4px}.dash-panel-body{padding:18px 22px}.dash-bars{display:flex;align-items:flex-end;justify-content:space-around;gap:8px;padding:10px 4px 0}.dash-bar-col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:160px;flex:1;cursor:pointer}.dash-bars-stack{display:flex;align-items:flex-end;gap:3px;height:135px}.dash-bar{display:block}.dash-bar-label{font-size:10px;color:var(--text-sub);margin-top:8px}.dash-chart-foot{display:flex;justify-content:space-between;margin-top:12px;font-size:10px;color:var(--text-sub)}.dash-legend{display:flex;gap:12px;font-size:10px;color:var(--text-sub)}.dash-legend span:before{content:'';display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:4px;background:var(--dash-plat)}.dash-legend .comment:before{background:#0f766e}
+  #dashRoot .dash-quick-list{display:grid;gap:8px}.dash-quick{display:flex;align-items:center;gap:10px;width:100%;padding:11px;border:1px solid var(--border);background:#fff;text-align:left;cursor:pointer;border-radius:9px}.dash-quick>span:nth-child(2){flex:1}.dash-quick b{display:block;font-size:12px}.dash-quick small{display:block;color:var(--text-sub);font-size:10px;margin-top:3px}.dash-quick-ico{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:color-mix(in srgb,var(--qi) 12%,white);color:var(--qi)}
+  #dashRoot .dash-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}.dash-kpi{position:relative;padding:14px 16px;border:1px solid var(--border);border-radius:12px;background:#fff;overflow:hidden}.dash-kpi-label{font-size:11px;color:var(--text-sub)}.dash-kpi-value{font-size:25px;font-weight:800;margin-top:7px}.dash-kpi::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--ac)}.dash-detail{overflow:auto}.dash-table{width:100%;border-collapse:collapse;font-size:12px}.dash-table th,.dash-table td{padding:11px 14px;border-bottom:1px solid var(--border);text-align:left}.dash-table th{font-size:11px}.dash-trend-wrap{min-width:200px}
+  @media(max-width:900px){#publishRoot .vp-plats,#dashRoot .dash-platforms{grid-template-columns:repeat(3,1fr)}#publishRoot .vp-form-grid,#dashRoot .dash-data-top{grid-template-columns:1fr}#publishRoot .vp-head{flex-direction:column}#publishRoot .vp-head-right{align-self:flex-end}}
+  @media(max-width:600px){#publishRoot .vp-plats,#dashRoot .dash-platforms{grid-template-columns:repeat(2,1fr)}#publishRoot .vp-two,#dashRoot .dash-kpis{grid-template-columns:1fr}#publishRoot .vp-switch-row{align-items:flex-start;flex-direction:column}.dash-panel-body,#publishRoot .vp-card-body{padding:14px}.dash-panel-head,#publishRoot .vp-card-head{padding:14px 16px}}
+  #publishRoot .vp-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:0 0 16px}
+  #publishRoot .vp-stat{position:relative;background:#fff;border:1px solid var(--border);overflow:hidden;cursor:pointer}
+  #publishRoot .vp-stat-top{display:flex;align-items:center;gap:8px}.vp-stat-label{font-size:11px;color:var(--text-sub);flex:1}.vp-stat-dot{width:8px;height:8px;border-radius:50%}.vp-stat-bar{margin-top:12px;overflow:hidden}.vp-stat-bar>i{display:block;height:100%}
+  #publishRoot .vp-queue-body{padding:18px 22px}.vp-filters{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:16px}.vp-filter-field{min-width:150px}.vp-filter-field label{display:block;font-size:11px;color:var(--text-sub);margin-bottom:5px}.vp-select,.vp-search input{height:36px;border:1px solid var(--border);border-radius:8px;background:#fff;padding:0 10px;color:var(--text);font:inherit}.vp-search{display:flex;align-items:center;border:1px solid var(--border);border-radius:8px;background:#fff}.vp-search i{padding-left:10px;color:var(--text-sub)}.vp-search input{border:0;outline:0;flex:1;min-width:0}.vp-filter-actions{display:flex;gap:7px}.vp-btn-soft,.vp-ghost{border:1px solid var(--border);background:#fff;color:var(--text-sub);padding:8px 11px;border-radius:8px;cursor:pointer;font-size:12px}.vp-btn-soft.danger{color:var(--red)}.vp-table-scroll{overflow:auto}.vp-table{min-width:950px}.vp-table td{vertical-align:top}.vp-q-plat,.vp-account-id,.vp-time-sub,.vp-task-desc{font-size:10px;color:var(--text-sub);margin-top:4px}.vp-task-desc{max-width:240px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vp-block{max-width:200px;font-size:11px;line-height:1.45}.vp-block.none{color:#a3abbb}.vp-row-actions{display:flex;justify-content:flex-end;gap:5px;white-space:nowrap}.vp-act{border:1px solid var(--border);background:#fff;border-radius:7px;padding:5px 8px;font-size:11px;cursor:pointer}.vp-act.solid{color:var(--primary)}.vp-act.danger{color:var(--red)}.vp-empty{text-align:center;color:var(--text-sub);padding:36px}.vp-pager{display:flex;align-items:center;gap:12px;padding-top:14px;font-size:11px;color:var(--text-sub)}.vp-pager-info{flex:1}.vp-pager-btns{display:flex;gap:4px}.vp-page-btn{width:27px;height:27px;border:1px solid var(--border);background:#fff;border-radius:6px;color:var(--text-sub)}.vp-page-size select{border:1px solid var(--border);border-radius:6px;padding:4px;background:#fff}
+  #publishRoot .modal-mask,#dashRoot .dash-modal-mask{display:none;position:fixed;inset:0;z-index:50;background:rgba(20,28,50,.4);align-items:center;justify-content:center;padding:20px}.modal-mask.show,#dashRoot .dash-modal-mask.show{display:flex}.vp-modal,.dash-modal{width:min(720px,100%);max-height:90vh;overflow:auto;background:#fff;border-radius:16px;box-shadow:0 20px 60px rgba(20,28,50,.22)}.vp-modal-head,.dash-modal-head{display:flex;align-items:center;justify-content:space-between;padding:18px 22px;border-bottom:1px solid var(--border)}.vp-modal-title{font-weight:800}.vp-modal-sub{font-size:11px;color:var(--text-sub);margin-top:4px}.vp-modal-x{border:0;background:transparent;font-size:18px;color:var(--text-sub);cursor:pointer}.vp-modal-body,.dash-modal-body{padding:20px 22px}.vp-modal-foot,.dash-modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:14px 22px;border-top:1px solid var(--border)}
+  #dashRoot .dash-monitor-toolbar{display:flex;gap:8px;align-items:center;margin-bottom:14px}.dash-monitor-toolbar input,.dash-monitor-toolbar select{height:34px;border:1px solid var(--border);border-radius:8px;padding:0 10px;background:#fff;color:var(--text)}.dash-monitor-toolbar input{flex:1}.dash-monitor-row,.dash-record-row{display:grid;grid-template-columns:1.5fr 1fr .7fr .8fr 1fr 1.8fr;gap:12px;align-items:center;padding:13px 10px;border-bottom:1px solid var(--border);font-size:12px;min-width:760px}.dash-monitor-row small,.dash-record-row small{display:block;color:var(--text-sub);font-size:10px;margin-top:4px}.dash-monitor-tabs,.dash-monitor-view-tabs,.dash-account-tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:14px}.dash-monitor-tab,.dash-monitor-view-tab,.dash-account-tab{border:0;background:transparent;padding:9px 12px;color:var(--text-sub);cursor:pointer;border-bottom:2px solid transparent}.dash-monitor-tab.active,.dash-monitor-view-tab.active,.dash-account-tab.active{color:var(--dash-plat);border-color:var(--dash-plat)}.dash-status{font-style:normal;color:var(--green);font-size:11px}.dash-row-actions{display:flex;gap:4px;margin-top:7px}.dash-row-actions button{border:1px solid var(--border);background:#fff;padding:4px 6px;font-size:10px;cursor:pointer}.dash-monitor-empty{text-align:center;padding:42px;color:var(--text-sub);line-height:1.8}.dash-record-summary,.dash-record-filters{display:flex;justify-content:space-between;gap:12px;padding:12px;background:#f8f9fc;border-radius:9px;margin-bottom:12px}.dash-record-filters{justify-content:flex-start}.dash-record-filters label{display:block;font-size:10px;color:var(--text-sub);margin-bottom:4px}.dash-record-filters input,.dash-record-filters select{height:32px;border:1px solid var(--border);border-radius:7px;background:#fff;padding:0 8px}.dash-profile{display:flex;align-items:center;gap:10px;padding-bottom:14px;border-bottom:1px solid var(--border)}.dash-profile small{display:block;color:var(--text-sub);font-size:11px;margin-top:4px}.dash-account-top{display:flex;align-items:center;justify-content:space-between;margin-top:14px}.dash-work-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.dash-work-card{overflow:hidden;border:1px solid var(--border);background:#fff}.dash-work-cover{height:120px;position:relative;display:grid;place-items:center;overflow:hidden}.dash-work-cover:after{content:'';position:absolute;inset:0;background:linear-gradient(transparent,rgba(0,0,0,.3))}.dwc-grad{position:absolute;inset:0}.dwc-emoji{position:relative;z-index:2}.dwc-play{position:absolute;z-index:3;right:8px;bottom:7px;color:#fff}.dwc-dur{position:absolute;z-index:3;left:8px;bottom:7px;color:#fff;font-size:10px}.dash-work-meta{padding:10px}.dash-modal-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.dash-modal-field label{display:block;font-size:11px;font-weight:700;margin-bottom:5px}.dash-modal-field input,.dash-modal-field select{width:100%;height:36px;border:1px solid var(--border);border-radius:8px;padding:0 10px;background:#fff}.dash-modal-field small{display:block;margin-top:5px}.dash-modal-field.full{grid-column:1/-1}
+  @media(max-width:900px){#publishRoot .vp-stats{grid-template-columns:repeat(3,1fr)}.dash-work-grid{grid-template-columns:repeat(2,1fr)}}
+  @media(max-width:600px){#publishRoot .vp-stats{grid-template-columns:repeat(2,1fr)}.vp-filters{display:grid;grid-template-columns:1fr}.dash-modal-grid{grid-template-columns:1fr}.dash-modal-field.full{grid-column:auto}.dash-record-summary{flex-direction:column}}
+
+
+</style><style>body{background:#f5f7fb}.page{display:none}.page.active{display:block}#page-video .pipeline > .step-card:nth-child(6){display:none}</style></head><body><div class="page" id="page-video">
   <div class="video-layout">
 
     <!-- 左侧：创作流水线 -->
@@ -983,7 +1576,7 @@
       </div>
 
       <!-- ⑥ 多平台发布助手 -->
-      <div class="panel step-card">
+      <div class="panel step-card" hidden>
         <div class="step-head">
           <div class="step-num">6</div>
           <div class="panel-title">🚀 多平台发布助手 <span class="tag tag-green">一键分发 · 自动适配规格</span></div>
@@ -1052,276 +1645,13 @@
 
 <!-- ============ 发布管理页 ============ -->
 <div class="page" id="page-publish">
-
-  <!-- 顶部指标 -->
-  <div class="pub-grid">
-    <div class="panel stat-card" onclick="switchPubTab('queue')"><div class="corner" style="background:var(--primary)"></div><div class="stat-label">待发布</div><div class="stat-value">12</div><div class="stat-delta">含定时 8 条</div></div>
-    <div class="panel stat-card" onclick="switchPubTab('history')"><div class="corner" style="background:var(--green)"></div><div class="stat-label">已发布（本月）</div><div class="stat-value">146</div><div class="stat-delta">▲ 18% 环比</div></div>
-    <div class="panel stat-card" onclick="switchPubTab('queue')"><div class="corner" style="background:var(--orange)"></div><div class="stat-label">今日计划</div><div class="stat-value">5</div><div class="stat-delta">已完成 2 · 进行中 3</div></div>
-    <div class="panel stat-card" onclick="switchPubTab('error')"><div class="corner" style="background:var(--red)"></div><div class="stat-label">异常处理</div><div class="stat-value">2</div><div class="stat-delta">需要人工介入</div></div>
-    <div class="panel stat-card" onclick="switchPage('dash')"><div class="corner" style="background:var(--purple)"></div><div class="stat-label">本周曝光</div><div class="stat-value">128.4w</div><div class="stat-delta up" style="color:var(--green)">▲ 23.4% 环比</div></div>
-  </div>
-
-  <!-- 子页签 -->
-  <div class="pub-tabs">
-    <div class="pub-tab active" data-ptab="queue" onclick="switchPubTab('queue')">📋 发布队列 <span class="pub-count">8</span></div>
-    <div class="pub-tab" data-ptab="history" onclick="switchPubTab('history')">🗂️ 发布记录 <span class="pub-count">146</span></div>
-    <div class="pub-tab" data-ptab="pending" onclick="switchPubTab('pending')">⏳ 待发布 <span class="pub-count">12</span></div>
-    <div class="pub-tab" data-ptab="error" onclick="switchPubTab('error')">⚠️ 异常任务 <span class="pub-count" style="background:#fdf0f0;color:var(--red)">2</span></div>
-  </div>
-
-  <!-- 发布队列 -->
-  <div class="panel pub-panel" id="ptab-queue">
-    <div class="panel-header">
-      <div class="panel-title">📋 发布队列 <span class="tag tag-blue">按计划时间自动执行</span></div>
-      <button class="tool-btn primary" onclick="toast('已从各工作台同步最新内容（演示）')">↻ 同步待发布内容</button>
-    </div>
-    <div class="pub-list">
-      <div class="pub-row">
-        <div class="pub-plat" style="background:var(--primary-soft)">💬</div>
-        <div class="pub-info">
-          <div class="pub-title">《AI 智能体正在重塑内容运营的边界》</div>
-          <div class="pub-sub"><span>🕐 今天 18:00</span><span>公众号 · 已排版</span><span>封面图 1 张</span></div>
-        </div>
-        <span class="status-pill" style="background:var(--primary-soft);color:var(--primary)">即将发布</span>
-        <div class="pub-actions"><button onclick="toast('已调至最前（演示）')">置顶</button><button class="danger" onclick="removeRow(this)">移除</button></div>
-      </div>
-      <div class="pub-row">
-        <div class="pub-plat" style="background:#f3eefe">📺</div>
-        <div class="pub-info">
-          <div class="pub-title">《一条对话流，搞定公众号从选题到发布》60s 竖屏</div>
-          <div class="pub-sub"><span>🕐 今天 19:30</span><span>视频号 + 抖音 同步</span><span>已配标签 6 个</span></div>
-        </div>
-        <span class="status-pill" style="background:var(--primary-soft);color:var(--primary)">即将发布</span>
-        <div class="pub-actions"><button onclick="toast('已调至最前（演示）')">置顶</button><button class="danger" onclick="removeRow(this)">移除</button></div>
-      </div>
-      <div class="pub-row">
-        <div class="pub-plat" style="background:#e7f8f1">🎵</div>
-        <div class="pub-info">
-          <div class="pub-title">Easy系列口播稿 Vol.13：智能体工作流编排</div>
-          <div class="pub-sub"><span>🕐 明天 09:00</span><span>抖音 · 定时</span><span>话题 #AI工作流</span></div>
-        </div>
-        <span class="status-pill" style="background:#fef3e2;color:var(--orange)">排队中</span>
-        <div class="pub-actions"><button onclick="toast('已调至最前（演示）')">置顶</button><button class="danger" onclick="removeRow(this)">移除</button></div>
-      </div>
-      <div class="pub-row">
-        <div class="pub-plat" style="background:#fef3e2">💬</div>
-        <div class="pub-info">
-          <div class="pub-title">COPD 智能体临床试点进展（北医三院沟通版）</div>
-          <div class="pub-sub"><span>🕐 明天 10:00</span><span>公众号 · 定时 · 草稿待终审</span></div>
-        </div>
-        <span class="status-pill" style="background:#fef3e2;color:var(--orange)">排队中</span>
-        <div class="pub-actions"><button onclick="toast('已调至最前（演示）')">置顶</button><button class="danger" onclick="removeRow(this)">移除</button></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- 发布记录 -->
-  <div class="panel pub-panel" id="ptab-history" style="display:none">
-    <div class="panel-header">
-      <div class="panel-title">🗂️ 发布记录 <span class="tag tag-gray">本月 146 条</span></div>
-      <div style="display:flex;gap:8px">
-        <select style="padding:5px 10px;border:1px solid var(--border);border-radius:8px;font-size:12px"><option>全部平台</option><option>公众号</option><option>视频号</option><option>抖音</option><option>小红书</option></select>
-        <button class="tool-btn">📥 导出记录</button>
-      </div>
-    </div>
-    <div class="pub-list">
-      <div class="pub-row">
-        <div class="pub-plat" style="background:var(--primary-soft)">💬</div>
-        <div class="pub-info">
-          <div class="pub-title">《Easy系列口播稿 Vol.12：工作流编排》</div>
-          <div class="pub-sub"><span>📅 11-11 09:00</span><span>公众号</span><span>阅读 6.4k · 分享 356</span></div>
-        </div>
-        <span class="status-pill" style="background:#e7f8f1;color:var(--green)">已发布</span>
-        <div class="pub-actions"><button onclick="toast('跳转数据详情（演示）')">数据</button></div>
-      </div>
-      <div class="pub-row">
-        <div class="pub-plat" style="background:#f3eefe">📺</div>
-        <div class="pub-info">
-          <div class="pub-title">COPD 演示视频 · 竖屏精华版</div>
-          <div class="pub-sub"><span>📅 11-10 19:30</span><span>视频号</span><span>播放 2.1w · 完播 48%</span></div>
-        </div>
-        <span class="status-pill" style="background:#e7f8f1;color:var(--green)">已发布</span>
-        <div class="pub-actions"><button onclick="toast('跳转数据详情（演示）')">数据</button></div>
-      </div>
-      <div class="pub-row">
-        <div class="pub-plat" style="background:#fdf2f2">📕</div>
-        <div class="pub-info">
-          <div class="pub-title">《2026 智能体运营指南》图文版</div>
-          <div class="pub-sub"><span>📅 11-10 12:00</span><span>小红书</span><span>曝光 1.8w · 收藏 412</span></div>
-        </div>
-        <span class="status-pill" style="background:#e7f8f1;color:var(--green)">已发布</span>
-        <div class="pub-actions"><button onclick="toast('跳转数据详情（演示）')">数据</button></div>
-      </div>
-      <div class="pub-row">
-        <div class="pub-plat" style="background:#fdf2f2">🎵</div>
-        <div class="pub-info">
-          <div class="pub-title">「切换成本」痛点短片</div>
-          <div class="pub-sub"><span>📅 11-09 20:00</span><span>抖音</span><span>播放 5.6w · 点赞 1.2k</span></div>
-        </div>
-        <span class="status-pill" style="background:#e7f8f1;color:var(--green)">已发布</span>
-        <div class="pub-actions"><button onclick="toast('跳转数据详情（演示）')">数据</button></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- 待发布 -->
-  <div class="panel pub-panel" id="ptab-pending" style="display:none">
-    <div class="panel-header">
-      <div class="panel-title">⏳ 待发布 <span class="tag tag-orange">内容已就绪 · 待排期</span></div>
-      <button class="tool-btn primary" onclick="toast('已批量排期（演示）')">📅 批量排期</button>
-    </div>
-    <div class="pub-list">
-      <div class="pub-row">
-        <div class="pub-plat" style="background:var(--primary-soft)">💬</div>
-        <div class="pub-info">
-          <div class="pub-title">《AI 智能体正在重塑内容运营的边界》（当前编辑中）</div>
-          <div class="pub-sub"><span>来源：公众号工作台</span><span>排版完成 · 配图 2 张</span></div>
-        </div>
-        <span class="status-pill" style="background:#eef1f6;color:var(--text-sub)">待排期</span>
-        <div class="pub-actions"><button onclick="toast('已排期明天 18:00（演示）')">排期</button><button onclick="toast('跳转公众号工作台编辑（演示）')">编辑</button></div>
-      </div>
-      <div class="pub-row">
-        <div class="pub-plat" style="background:#f3eefe">🎬</div>
-        <div class="pub-info">
-          <div class="pub-title">60s 竖屏短片 · 4 个镜头已完成 3 个</div>
-          <div class="pub-sub"><span>来源：视频创作流水线</span><span>镜头 1 渲染中</span></div>
-        </div>
-        <span class="status-pill" style="background:#fef3e2;color:var(--orange)">素材生成中</span>
-        <div class="pub-actions"><button onclick="toast('跳转视频工作台（演示）')">查看</button></div>
-      </div>
-      <div class="pub-row">
-        <div class="pub-plat" style="background:#e7f8f1">📕</div>
-        <div class="pub-info">
-          <div class="pub-title">EasyAIOS 功能更新图文 · 小红书 3:4 版</div>
-          <div class="pub-sub"><span>来源：多平台发布助手</span><span>已适配 3:4 规格</span></div>
-        </div>
-        <span class="status-pill" style="background:#eef1f6;color:var(--text-sub)">待排期</span>
-        <div class="pub-actions"><button onclick="toast('已排期周五 12:00（演示）')">排期</button><button class="danger" onclick="removeRow(this)">删除</button></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- 异常任务 -->
-  <div class="panel pub-panel" id="ptab-error" style="display:none">
-    <div class="panel-header">
-      <div class="panel-title">⚠️ 异常任务 <span class="tag tag-red">需人工处理</span></div>
-      <button class="tool-btn" onclick="toast('已重试全部异常任务（演示）')">↻ 全部重试</button>
-    </div>
-    <div class="pub-list">
-      <div class="pub-row">
-        <div class="pub-plat" style="background:#fdf0f0">📺</div>
-        <div class="pub-info">
-          <div class="pub-title">COPD 演示视频 · 横屏完整版</div>
-          <div class="err-box">视频号发布失败：视频时长 02:58 超出单条上限，建议拆分为上下两集或压缩至 60 分钟内 · 失败时间 11-12 10:24</div>
-        </div>
-        <span class="status-pill" style="background:#fdf0f0;color:var(--red)">发布失败</span>
-        <div class="pub-actions"><button onclick="toast('已重试（演示）')">重试</button><button onclick="toast('已标记忽略（演示）')">忽略</button></div>
-      </div>
-      <div class="pub-row">
-        <div class="pub-plat" style="background:#fdf0f0">💬</div>
-        <div class="pub-info">
-          <div class="pub-title">《智能体安全白皮书解读》</div>
-          <div class="err-box">公众号接口异常：封面图过审被驳回（含"最"字绝对化用语），建议修改封面文案后重新提交 · 失败时间 11-11 16:40</div>
-        </div>
-        <span class="status-pill" style="background:#fdf0f0;color:var(--red)">封面驳回</span>
-        <div class="pub-actions"><button onclick="toast('已跳转修改封面（演示）')">去修改</button><button onclick="toast('已标记忽略（演示）')">忽略</button></div>
-      </div>
-    </div>
-  </div>
+  <div id="publishRoot"></div>
 </div>
 
 <!-- ============ 数据看板页 ============ -->
-<div class="page" id="page-dash">
-  <div style="max-width:1440px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-    <div class="panel-title" style="font-size:17px">📊 运营数据看板 <span style="font-size:12px;color:var(--text-sub);font-weight:400;margin-left:8px">公众号 + 视频号 + 多平台 · 近 30 天</span></div>
-    <div style="display:flex;gap:8px">
-      <button class="tool-btn">近 7 天</button>
-      <button class="tool-btn primary">近 30 天</button>
-      <button class="tool-btn">📥 导出报表</button>
-    </div>
-  </div>
+<div class="page" id="page-dash"><div id="dashRoot"></div></div>
 
-  <!-- 双平台核心指标 -->
-  <div class="dash-grid">
-    <div class="panel stat-card"><div class="stat-label">公众号总阅读</div><div class="stat-value">128,647</div><div class="stat-delta up" style="color:var(--green)">▲ 23.4% 环比</div></div>
-    <div class="panel stat-card"><div class="stat-label">公众号净增关注</div><div class="stat-value">2,318</div><div class="stat-delta up" style="color:var(--green)">▲ 11.2% 环比</div></div>
-    <div class="panel stat-card"><div class="stat-label">视频号播放量</div><div class="stat-value">86,302</div><div class="stat-delta up" style="color:var(--green)">▲ 45.8% 环比</div></div>
-    <div class="panel stat-card"><div class="stat-label">视频号完播率</div><div class="stat-value">42.6%</div><div class="stat-delta down" style="color:var(--red)">▼ 2.1% 环比</div></div>
-    <div class="panel stat-card"><div class="stat-label">全平台曝光</div><div class="stat-value">512.8w</div><div class="stat-delta up" style="color:var(--green)">▲ 31.5% 环比</div></div>
-    <div class="panel stat-card"><div class="stat-label">互动总量（赞评转藏）</div><div class="stat-value">36,452</div><div class="stat-delta up" style="color:var(--green)">▲ 19.7% 环比</div></div>
-  </div>
-
-  <!-- 公众号趋势 + 流量来源 -->
-  <div class="dash-row">
-    <div class="panel chart-wrap">
-      <div class="chart-title">📈 公众号阅读量趋势（近 30 天）</div>
-      <div class="chart-sub">推文日阅读 · 蓝线：阅读量 / 绿区：分享带来的阅读</div>
-      <svg viewBox="0 0 620 240" width="100%">
-        <g stroke="#edf0f7" stroke-width="1">
-          <line x1="40" y1="30" x2="600" y2="30"/><line x1="40" y1="80" x2="600" y2="80"/><line x1="40" y1="130" x2="600" y2="130"/><line x1="40" y1="180" x2="600" y2="180"/><line x1="40" y1="210" x2="600" y2="210"/>
-        </g>
-        <g fill="#9aa3b5" font-size="10" text-anchor="end">
-          <text x="34" y="34">8k</text><text x="34" y="84">6k</text><text x="34" y="134">4k</text><text x="34" y="184">2k</text><text x="34" y="214">0</text>
-        </g>
-        <path d="M40,200 L80,190 L120,185 L160,175 L200,178 L240,165 L280,158 L320,150 L360,142 L400,138 L440,125 L480,118 L520,108 L560,100 L600,92 L600,210 L40,210 Z" fill="rgba(16,185,129,0.14)"/>
-        <path d="M40,195 L80,178 L120,182 L160,158 L200,150 L240,132 L280,120 L320,126 L360,105 L400,92 L440,98 L480,72 L520,60 L560,48 L600,38" fill="none" stroke="#4f6ef7" stroke-width="2.5" stroke-linejoin="round"/>
-        <g fill="#4f6ef7">
-          <circle cx="40" cy="195" r="3"/><circle cx="160" cy="158" r="3"/><circle cx="280" cy="120" r="3"/><circle cx="400" cy="92" r="3"/><circle cx="520" cy="60" r="3"/><circle cx="600" cy="38" r="4" stroke="#fff" stroke-width="2"/>
-        </g>
-        <g fill="#9aa3b5" font-size="10" text-anchor="middle">
-          <text x="40" y="228">10/14</text><text x="160" y="228">10/24</text><text x="280" y="228">11/03</text><text x="400" y="228">11/13</text><text x="520" y="228">11/23</text>
-        </g>
-        <g><rect x="520" y="16" width="70" height="20" rx="6" fill="#4f6ef7"/><text x="555" y="30" fill="#fff" font-size="10" text-anchor="middle">峰值 8.2k</text></g>
-      </svg>
-    </div>
-    <div class="panel chart-wrap">
-      <div class="chart-title">📊 公众号流量来源</div>
-      <div class="chart-sub">近 30 天 · 占比</div>
-      <div class="bar-row"><span class="bar-name">会话打开</span><div class="bar-track"><div class="bar-fill" style="width:82%;background:linear-gradient(90deg,#4f6ef7,#9b6ef7)"></div></div><span style="font-size:11px;color:var(--text-sub)">38%</span></div>
-      <div class="bar-row"><span class="bar-name">朋友圈</span><div class="bar-track"><div class="bar-fill" style="width:60%;background:linear-gradient(90deg,#10b981,#34d399)"></div></div><span style="font-size:11px;color:var(--text-sub)">27%</span></div>
-      <div class="bar-row"><span class="bar-name">搜一搜</span><div class="bar-track"><div class="bar-fill" style="width:45%;background:linear-gradient(90deg,#f59e0b,#fbbf24)"></div></div><span style="font-size:11px;color:var(--text-sub)">19%</span></div>
-      <div class="bar-row"><span class="bar-name">视频号引流</span><div class="bar-track"><div class="bar-fill" style="width:30%;background:linear-gradient(90deg,#8b5cf6,#a78bfa)"></div></div><span style="font-size:11px;color:var(--text-sub)">11%</span></div>
-      <div class="bar-row"><span class="bar-name">其他</span><div class="bar-track"><div class="bar-fill" style="width:12%;background:#c3cad9"></div></div><span style="font-size:11px;color:var(--text-sub)">5%</span></div>
-    </div>
-  </div>
-
-  <!-- 双平台对比 -->
-  <div class="platform-compare">
-    <div class="panel chart-wrap">
-      <div class="chart-title">📺 视频号播放趋势（近 30 天）</div>
-      <div class="chart-sub">日播放量 · 橙线为抖音同步发布数据</div>
-      <svg viewBox="0 0 620 220" width="100%">
-        <g stroke="#edf0f7" stroke-width="1">
-          <line x1="40" y1="30" x2="600" y2="30"/><line x1="40" y1="80" x2="600" y2="80"/><line x1="40" y1="130" x2="600" y2="130"/><line x1="40" y1="180" x2="600" y2="180"/>
-        </g>
-        <g fill="#9aa3b5" font-size="10" text-anchor="end">
-          <text x="34" y="34">6k</text><text x="34" y="84">4k</text><text x="34" y="134">2k</text><text x="34" y="184">0</text>
-        </g>
-        <path d="M40,165 L80,158 L120,150 L160,155 L200,138 L240,130 L280,142 L320,118 L360,105 L400,112 L440,88 L480,70 L520,76 L560,52 L600,44" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linejoin="round"/>
-        <path d="M40,178 L80,172 L120,166 L160,170 L200,152 L240,146 L280,158 L320,136 L360,122 L400,128 L440,104 L480,88 L520,94 L560,68 L600,58" fill="none" stroke="#8b5cf6" stroke-width="2" stroke-dasharray="5 4"/>
-        <g fill="#f59e0b">
-          <circle cx="40" cy="165" r="3"/><circle cx="200" cy="138" r="3"/><circle cx="320" cy="118" r="3"/><circle cx="440" cy="88" r="3"/><circle cx="600" cy="44" r="4" stroke="#fff" stroke-width="2"/>
-        </g>
-        <g fill="#9aa3b5" font-size="10">
-          <text x="46" y="163">视频号</text><text x="46" y="186" fill="#8b5cf6">抖音(同步)</text>
-          <text x="40" y="205" text-anchor="middle">10/14</text><text x="200" y="205" text-anchor="middle">10/24</text><text x="320" y="205" text-anchor="middle">11/03</text><text x="440" y="205" text-anchor="middle">11/13</text><text x="560" y="205" text-anchor="middle">11/23</text>
-        </g>
-      </svg>
-    </div>
-    <div class="panel chart-wrap">
-      <div class="chart-title">🏆 各平台内容表现 TOP3</div>
-      <div class="chart-sub">公众号 / 视频号 / 抖音 · 近 30 天</div>
-      <div class="rank-item"><div class="rank-no" style="background:var(--orange)">1</div><div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">「切换成本」痛点短片 · 抖音</div><div style="font-size:11px;color:var(--text-sub)">播放 5.6w · 点赞 1.2k</div></div></div>
-      <div class="rank-item"><div class="rank-no" style="background:var(--primary)">2</div><div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">AI 智能体正在重塑内容运营的边界 · 公众号</div><div style="font-size:11px;color:var(--text-sub)">阅读 8.2k · 分享 412</div></div></div>
-      <div class="rank-item"><div class="rank-no" style="background:var(--purple)">3</div><div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">COPD 演示视频 · 竖屏精华版 · 视频号</div><div style="font-size:11px;color:var(--text-sub)">播放 2.1w · 完播 48%</div></div></div>
-      <div style="margin-top:12px;padding-top:12px;border-top:1px dashed var(--border);font-size:12px;color:var(--text-sub);line-height:1.8">
-        💡 AI 洞察：视频号完播率小幅下滑，建议将开头钩子前移 3 秒；小红书收藏率高于均值 40%，适合加推图文干货。
-      </div>
-    </div>
-  </div>
-</div>
-
+<!-- 日历插入计划弹窗 -->
 <div id="toast"></div><script>  // ===== 视频流水线 =====
   function pickTopic(el) {
     const title = el.querySelector('.topic-title').textContent.trim();
@@ -1508,23 +1838,963 @@
     }, 800);
   }
 
-  // ===== 发布管理 =====
-  function switchPubTab(name) {
-    document.querySelectorAll('.pub-tab').forEach(t => t.classList.toggle('active', t.dataset.ptab === name));
-    ['queue', 'history', 'pending', 'error'].forEach(k => {
-      document.getElementById('ptab-' + k).style.display = k === name ? '' : 'none';
+  // ===== 页面切换 =====
+  function switchPage(name) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.getElementById('page-' + name).classList.add('active');
+    document.querySelectorAll('.nav-tab').forEach(t => t.classList.toggle('active', t.dataset.page === name));
+    if (name === 'dash') dashRender();
+    window.scrollTo({ top: 0 });
+  }
+
+  // ===== 数据看板（五平台数据 / 监控 / 账号） =====
+  let dashPlat = 'douyin', dashView = 'data', dashMonitorTab = 'work', dashMonitorView='targets', dashAccountTab = 'works', dashAccountOpen = false;
+  const DASH_DATA = {
+    douyin: { fans:'7', works:'24', snap:'4', account:'数乘科技', days:['11-17','11-18','11-19','11-20','11-21','11-22','11-23'], bars:[0,0,7,7,0,0,0], rows:[['EasyAIOS - Token用量管理 月底会议上，一句“因区这笔AI费用，明明呢？”','3','0','0'],['数乘·诊台省——您的专属临床AI漫展的医生办公室🫠，还有','17','0','0'],['催方案？48小时要结果？明早9点要交报告😏，23条','12','2','1'],['公共算力平台培训UI08-插件市场与连接器市场 智能体和技能解决','10','1','0'],['智慧园区一体化智能运营体系 城市空间规划如何连接园区运营，再','39','3','0'],['智能体与技能：让专业经验变成可复用的智能能力 智能体和技能怎','31','1','0'],['私域部署：AI才真正属于你 参会9月9日，Palantir','20','2','1'],['公共算力平台培训第六期-数据集：从业务数据可复用资产 数据','13','2','0']] },
+    shipinhao: { fans:'128', works:'18', snap:'6', account:'数乘科技 · 视频号', days:['11-17','11-18','11-19','11-20','11-21','11-22','11-23'], bars:[1,2,5,3,4,2,6], rows:[['COPD 演示视频 · 竖屏精华版','356','21','8'],['EasyWork 2.0 培训导览','284','17','5'],['一站式智能体工作流实践','198','12','4'],['数据接入与临床决策','162','9','2']] },
+    xiaohongshu: { fans:'2,431', works:'32', snap:'9', account:'数乘科技 · 小红书', days:['11-17','11-18','11-19','11-20','11-21','11-22','11-23'], bars:[3,4,2,8,6,5,4], rows:[['2026 智能体运营指南 · 图文版','2,104','86','31'],['AI 工作流实操 · 9 图速览','1,842','72','28'],['EasyAIOS 功能更新图文','1,236','54','19']] },
+    bilibili: { fans:'3,208', works:'16', snap:'5', account:'数乘科技官方', days:['11-17','11-18','11-19','11-20','11-21','11-22','11-23'], bars:[1,2,3,4,3,5,4], rows:[['COPD 智能体：从数据到临床决策','3,820','142','38'],['EasyWork 2.0 功能全解析','2,460','91','27'],['智能体工作流编排 · 技术长文','1,180','56','14']] },
+    kuaishou: { fans:'864', works:'21', snap:'7', account:'数乘科技 · 快手', days:['11-17','11-18','11-19','11-20','11-21','11-22','11-23'], bars:[2,3,4,3,6,5,8], rows:[['切换成本痛点短片 · 快手版','683','34','12'],['Easy系列口播稿 Vol.14','512','27','9'],['产品体验直播回放剪辑','438','22','7']] }
+  };
+  const DASH_MONITORS = { douyin:[['数乘科技','账号·数乘科技','24','6 小时','全部下载','2026/11/23 08:37:38','监控中']], shipinhao:[['数乘科技','视频号账号','18','12 小时','深度下载','2026/11/23 09:12:10','监控中']], xiaohongshu:[['数乘科技','品牌笔记','32','1 天','全部下载','2026/11/22 18:20:00','监控中']], bilibili:[['数乘科技','官方账号','16','12 小时','上限下载','2026/11/23 07:45:00','监控中']], kuaishou:[['数乘科技','快手账号','21','6 小时','全部下载','2026/11/23 09:10:00','监控中']] };
+  const DASH_COMMENT_MONITORS = { douyin:[], shipinhao:[], xiaohongshu:[], bilibili:[], kuaishou:[] };
+  const DASH_WORKS = [['规则写在谁手里？如果规则只听得见强者的声音，它会把谁写成标准。','视频','2026/11/20','失败'],['EasyAIOS - Token用量管理 月底会议上，一句因区这笔AI费用','视频','2026/11/19','已下载']];
+  function dashPlatData(){ return DASH_DATA[dashPlat]; }
+  // 各平台近 30 天粉丝趋势（模拟，末值与当前粉丝一致）
+  const DASH_FANS_TREND = {
+    douyin:[4.2,4.5,4.4,4.9,5.2,5.0,5.7,5.5,6.1,5.9,6.4,6.3,6.7,6.8,7.0],
+    shipinhao:[92,95,94,101,105,103,110,108,114,116,120,119,124,126,128],
+    xiaohongshu:[1820,1875,1860,1930,1990,1975,2050,2080,2140,2180,2230,2280,2340,2385,2431],
+    bilibili:[2450,2510,2490,2580,2660,2630,2720,2780,2850,2910,2970,3040,3110,3160,3208],
+    kuaishou:[610,628,620,650,672,665,695,712,738,752,780,796,820,842,864]
+  };
+  function dashFmtFans(k,v){ return k==='douyin' ? Number(v).toFixed(1)+' 万' : Number(v).toLocaleString(); }
+  function dashTrendHtml(k){
+    const arr=DASH_FANS_TREND[k]||DASH_FANS_TREND.douyin, n=arr.length;
+    const mn=Math.min.apply(null,arr), mx=Math.max.apply(null,arr), rg=(mx-mn)||1;
+    const W=300,H=100,pad=9;
+    const pts=arr.map((v,i)=>[ pad+i*(W-2*pad)/(n-1), H-pad-((v-mn)/rg)*(H-2*pad) ]);
+    const line=pts.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' ');
+    const area=pad+','+(H-pad)+' '+line+' '+(W-pad)+','+(H-pad);
+    const dots=pts.map((q,i)=>'<span class="dt-point'+(i===n-1?' last':'')+'" style="left:'+(q[0]/W*100).toFixed(2)+'%;top:'+(q[1]/H*100).toFixed(2)+'%" onmouseenter="dashTrendTip(event,\''+k+'\','+arr[i]+')" onmouseleave="dashTrendHide()"></span>').join('');
+    return '<div class="dash-trend-wrap" id="dashTrendWrap"><div class="dash-tip" id="dashTrendTip"></div>'+
+      '<svg class="dash-line-svg" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none">'+
+      '<defs><linearGradient id="dashAreaGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--dash-plat)" stop-opacity=".28"/><stop offset="100%" stop-color="var(--dash-plat)" stop-opacity="0"/></linearGradient></defs>'+
+      '<polygon points="'+area+'" fill="url(#dashAreaGrad)"/>'+
+      '<polyline points="'+line+'" fill="none" stroke="var(--dash-plat)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>'+
+      '</svg>'+dots+'</div>';
+  }
+  function dashTrendTip(e,k,v){
+    const tip=document.getElementById('dashTrendTip'), wrap=document.getElementById('dashTrendWrap'); if(!tip||!wrap)return;
+    tip.textContent='粉丝 '+dashFmtFans(k,v);
+    tip.style.display='block';
+    const wr=wrap.getBoundingClientRect(), er=e.currentTarget.getBoundingClientRect();
+    let x=er.left-wr.left+er.width/2; x=Math.max(42,Math.min(wr.width-42,x));
+    tip.style.left=x+'px'; tip.style.top=(er.top-wr.top-4)+'px';
+  }
+  function dashTrendHide(){ const t=document.getElementById('dashTrendTip'); if(t)t.style.display='none'; }
+  function dashTogglePlatAcc(e,k){
+    const btn=e.currentTarget, menu=btn.querySelector('.dash-plat-acc-menu'); if(!btn||!menu)return;
+    const willOpen=!btn.classList.contains('open');
+    document.querySelectorAll('#dashRoot .dash-plat-acc.open').forEach(b=>b.classList.remove('open'));
+    if(willOpen)btn.classList.add('open');
+  }
+  function dashChoosePlatAcc(k,name){
+    DASH_DATA[k].account=name; dashRender(); toast(VP_PLATS[k].name+' 已切换到 '+name+'（演示）');
+  }
+  function dashToggleAccount(){ const e=document.getElementById('dashAccountWrap'); if(!e)return; e.classList.toggle('open'); }
+  function dashChooseAccount(name){ DASH_DATA[dashPlat].account=name; dashRender(); toast('已切换到 '+name+'（演示）'); }
+  function dashSetView(v){ dashView=v; dashRender(); }
+  function dashSetMonitorTab(v){ dashMonitorTab=v; dashMonitorView='targets'; dashRender(); }
+  function dashSetMonitorView(v){ dashMonitorView=v; dashRender(); }
+  function dashSetAccountTab(v){ dashAccountTab=v; dashRender(); }
+  function dashOpenMonitor(){ dashView='monitor'; dashMonitorTab='work'; dashRender(); setTimeout(()=>document.getElementById('dashMonitorMask')?.classList.add('show'),0); }
+  function dashCloseMonitor(){ document.getElementById('dashMonitorMask')?.classList.remove('show'); }
+  function dashSaveMonitor(){ dashCloseMonitor(); toast('监控任务已创建（演示）'); }
+  function dashRender(){
+    const root=document.getElementById('dashRoot'); if(!root || typeof VP_PLATS==='undefined') return;
+    const P=VP_PLATS[dashPlat], d=dashPlatData(); root.style.setProperty('--dash-plat',P.color); root.style.setProperty('--dash-soft',P.soft);
+    const dashTitle = dashView==='data' ? P.name+'数据中心' : dashView==='monitor' ? P.name+'监控中心' : P.name+'账号中心';
+    const dashSub   = dashView==='data' ? '多平台工作台 · 数据采集、作品监控与账号管理' : dashView==='monitor' ? '追踪关注的创作者，检查采集进度与新作品' : '本账号的作品、关系与授权管理';
+    const platformHtml=VP_KEYS.map(k=>{const p=VP_PLATS[k],x=DASH_DATA[k];return `<div class="dash-platform ${k===dashPlat?'active':''}" style="--pc:${p.color};--pcs:${p.soft}" onclick="dashPlat='${k}';dashAccountTab='works';dashMonitorView='targets';dashRender()"><span class="dash-platform-ico">${p.ico}</span><span class="dash-platform-body"><span class="dash-platform-name">${p.name}</span><span class="dash-plat-acc" onclick="event.stopPropagation();dashTogglePlatAcc(event,'${k}')">${x.account}<b>⌄</b><span class="dash-plat-acc-menu" onclick="event.stopPropagation()">${p.accounts.map(a=>`<button class="${a===x.account?'cur':''}" onclick="dashChoosePlatAcc('${k}','${a}')">${a}</button>`).join('')}</span></span></span></div>`}).join('');
+    root.innerHTML=`<div class="dash-v2">
+      <div class="dash-v2-head"><div><div class="dash-v2-title">${P.ico} ${dashTitle}</div><div class="dash-v2-sub">${dashSub}</div></div><div class="dash-v2-actions"><button class="tool-btn" onclick="toast('数据看板已刷新（演示）')">↻</button></div></div>
+      <div class="dash-platforms">${platformHtml}</div>
+      <div class="dash-tabs"><button class="dash-tab ${dashView==='data'?'active':''}" aria-selected="${dashView==='data'}" onclick="dashSetView('data')">数据</button><button class="dash-tab ${dashView==='monitor'?'active':''}" aria-selected="${dashView==='monitor'}" onclick="dashSetView('monitor')">监控</button><button class="dash-tab ${dashView==='account'?'active':''}" aria-selected="${dashView==='account'}" onclick="dashSetView('account')">账号</button></div>
+      ${dashView==='data'?dashDataHtml(P,d):dashView==='monitor'?dashMonitorHtml(P):dashAccountHtml(P,d)}
+    </div>${dashView==='monitor'?dashMonitorModal(P):''}`;
+  }
+  function dashDataHtml(P,d){ return `<div class="dash-data-top"><div class="dash-panel"><div class="dash-panel-head"><div><div class="dash-panel-title">⚡ 近 7 天采集</div><div class="dash-panel-sub">每日新增作品与评论数据</div></div><div class="dash-legend"><span>作品</span><span class="comment">评论</span></div></div><div class="dash-panel-body"><div class="dash-bars">${d.days.map((day,i)=>`<div class="dash-bar-col" onclick="toast('${day} 数据：作品 ${d.bars[i]} 条（演示）')"><div class="dash-bars-stack"><i class="dash-bar" style="height:${Math.max(4,d.bars[i]*13)}px"></i><i class="dash-bar comment" style="height:${Math.max(4,Math.round(d.bars[i]*7))}px"></i></div><span class="dash-bar-label">${day}</span></div>`).join('')}</div><div class="dash-chart-foot"><span>▸ 查看每日数据</span><span>更新于今天 09:30</span></div></div></div><div class="dash-panel"><div class="dash-panel-head"><div><div class="dash-panel-title">快捷操作</div><div class="dash-panel-sub">常用入口</div></div></div><div class="dash-panel-body"><div class="dash-quick-list"><button class="dash-quick" onclick="dashSetView('account')"><span class="dash-quick-ico">♙</span><span><b>管理平台账号</b><small>登录、检查状态与配置代理</small></span><span>›</span></button><button class="dash-quick" onclick="dashOpenMonitor()"><span class="dash-quick-ico">◎</span><span><b>添加作品监控</b><small>设置目标与自动下载策略</small></span><span>›</span></button><button class="dash-quick" onclick="toast('监控报告已导出到本地（演示）')"><span class="dash-quick-ico">⇩</span><span><b>导出监控报告</b><small>导出当前平台作品、评论与趋势</small></span><span>›</span></button></div></div></div></div><div class="dash-section dash-panel"><div class="dash-panel-head"><div><div class="dash-panel-title">数据明细</div><div class="dash-panel-sub">${P.name} · 近 30 天表现</div></div><button class="tool-btn" onclick="toast('已刷新明细（演示）')">↻ 刷新</button></div><div class="dash-panel-body"><div class="dash-kpis"><div class="dash-kpi"><div class="dash-kpi-label">粉丝</div><div class="dash-kpi-value">${d.fans}</div></div><div class="dash-kpi"><div class="dash-kpi-label">作品数</div><div class="dash-kpi-value">${d.works}</div></div><div class="dash-kpi"><div class="dash-kpi-label">近30天快照</div><div class="dash-kpi-value">${d.snap}</div></div></div><div class="dash-kpi-label">粉丝趋势　<span style="float:right">近 30 天 · 悬停查看</span></div>${dashTrendHtml(dashPlat)}</div><div class="dash-detail"><table class="dash-table"><thead><tr><th>作品</th><th>播放</th><th>点赞</th><th>评论</th><th>状态</th></tr></thead><tbody>${d.rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>—</td></tr>`).join('')}</tbody></table></div></div>`; }
+  function dashMonitorHtml(P){
+    const isWork=dashMonitorTab==='work', rows=(isWork?DASH_MONITORS:DASH_COMMENT_MONITORS)[dashPlat]||[];
+    const recordTitle=isWork?'作品记录':'评论记录';
+    const records=isWork?DASH_WORKS:[];
+    const targetHtml=`<div class="dash-monitor-toolbar"><input placeholder="⌕ 搜索用户或成员名"><select><option>全部状态</option><option>监控中</option><option>已暂停</option></select><button class="tool-btn" onclick="toast('筛选已应用（演示）')">筛选与导出⌄</button></div><div style="overflow:auto"><div class="dash-monitor-row" style="background:#f8f9fc;color:var(--text-sub);font-size:11px"><span>${isWork?'用户':'监控作品'}</span><span>分组 / 标签</span><span>${isWork?'作品数':'已采评论'}</span><span>间隔</span><span>上次扫描</span><span>状态 / 操作</span></div>${rows.map(r=>`<div class="dash-monitor-row"><span><b>${r[0]}</b><small>${r[1]}</small></span><span>未分组</span><span>${r[2]}</span><span>${r[3]}</span><span>${r[5]}</span><span><em class="dash-status">● ${r[6]}</em><div class="dash-row-actions"><button onclick="toast('正在抓取（演示）')">立即抓取</button><button onclick="toast('已打开编辑（演示）')">编辑</button><button onclick="toast('已暂停任务（演示）')">暂停</button><button onclick="toast('已删除任务（演示）')">删除</button></div></span></div>`).join('')}</div>`;
+    const recordHtml=`<div class="dash-record-summary"><div><div style="font-weight:700">当前查看范围</div><div style="font-size:11px;color:var(--text-sub);margin-top:4px">全部监控任务 · 点击来源任务可单独查看${isWork?'作品':'评论'}记录</div></div><div style="display:flex;gap:7px"><button class="tool-btn" onclick="toast('返回任务列表（演示）')">返回任务列表</button><button class="tool-btn" onclick="toast('已清除筛选（演示）')">清除筛选</button></div></div><div class="dash-record-filters"><div><label>来源监控任务</label><select><option>全部监控任务</option><option>${rows[0]?.[0]||'暂无任务'}</option></select></div><div><label>抓取开始日期</label><input type="date"></div><div><label>抓取结束日期</label><input type="date"></div></div><div class="dash-monitor-toolbar"><input placeholder="⌕ 搜索${isWork?'作品描述 / ID':'评论内容 / 用户'}"><button class="tool-btn" onclick="toast('筛选与导出（演示）')">筛选与导出⌄</button></div><div style="overflow:auto"><div class="dash-record-row" style="background:#f8f9fc;color:var(--text-sub);font-weight:600"><span>□</span><span>${recordTitle}</span><span>类型</span><span>抓取 / 发布时间</span><span>数据</span><span>状态 / 操作</span></div>${records.map(r=>`<div class="dash-record-row"><span>□</span><span><b>${r[0]}</b><small>${r[1]}</small></span><span>视频</span><span>抓取入库<br>${r[2]}</span><span>♡ 0　◌ 0</span><span><em class="dash-status">● 已下载</em></span></div>`).join('')}${records.length?'':'<div class="dash-monitor-empty">暂无评论记录</div>'}</div>`;
+    return `<div class="dash-panel"><div class="dash-panel-head"><div><div class="dash-panel-title">${P.ico} ${isWork?'作品监控':'评论监控'}</div><div class="dash-panel-sub">${isWork?'追踪关注的创作者，检查采集进度与新作品':'持续采集目标作品的公开评论与互动变化'}</div></div><div style="display:flex;gap:8px"><button class="tool-btn" onclick="toast('已刷新监控列表（演示）')">↻</button><button class="tool-btn primary" onclick="document.getElementById('dashMonitorMask').classList.add('show')">＋ 新建监控</button></div></div><div class="dash-panel-body"><div class="dash-monitor-tabs"><button class="dash-monitor-tab ${isWork?'active':''}" onclick="dashSetMonitorTab('work')">作品监控</button><button class="dash-monitor-tab ${!isWork?'active':''}" onclick="dashSetMonitorTab('comment')">评论监控</button></div><div class="dash-monitor-view-tabs"><button class="dash-monitor-view-tab ${dashMonitorView==='targets'?'active':''}" onclick="dashSetMonitorView('targets')">监控目标</button><button class="dash-monitor-view-tab ${dashMonitorView==='records'?'active':''}" onclick="dashSetMonitorView('records')">${recordTitle}</button></div>${!isWork&&dashMonitorView==='targets'&&rows.length===0?'<div class="dash-monitor-empty"><b>暂无匹配的评论监控</b>添加作品或账号，开始收集新评论。<br><button class="tool-btn primary" style="margin-top:14px" onclick="document.getElementById(\'dashMonitorMask\').classList.add(\'show\')">＋ 新建</button></div>':dashMonitorView==='targets'?targetHtml:recordHtml}</div></div>`;
+  }
+  function dashAccountHtml(P,d){ const isVideo=P.name==='视频号'; const tabs=isVideo?[['works','▣ 我的作品',d.works]]:[['works','▣ 我的作品',d.works],['follow','♙ 关注','0'],['fans','♧ 粉丝',d.fans],['message','➤ 私信','0']]; const works=[['每一枚 Token，都有去处','✦','11-20','1.2万','386','52','02:18'],['私域部署：AI真正属于你','▣','11-18','8,640','291','37','01:36'],['公共算力平台使用教程','◈','11-15','6,312','204','18','03:42'],['EasyWork 财经科技报告','▤','11-12','4,980','156','22','02:05']]; const labels={follow:'关注列表',fans:'粉丝列表',message:'私信消息'}; const content=dashAccountTab==='works'?`<div class="dash-work-grid">${works.map((x,i)=>`<div class="dash-work-card" onclick="toast('打开作品：${x[0]}（演示）')"><div class="dash-work-cover"><span class="dwc-grad dwc-g${i%4}"></span><span class="dwc-emoji">${x[1]}</span><span class="dwc-play">▶</span><span class="dwc-dur">${x[6]}</span></div><div class="dash-work-meta"><div class="dwc-title">${x[0]}</div><div class="dwc-stats"><span>▷ ${x[3]}</span><span>♡ ${x[4]}</span><span>◌ ${x[5]}</span></div><div class="dwc-date">${x[2]} 发布</div></div></div>`).join('')}</div>`:`<div style="padding:48px 16px;text-align:center;color:var(--text-sub)">${labels[dashAccountTab]}暂无内容（演示）</div>`; return `<div class="dash-panel"><div class="dash-panel-head"><div><div class="dash-panel-title">♙ 本账号管理</div><div class="dash-panel-sub">本账号的作品与已支持的关系功能</div></div><select class="dash-account-btn" onchange="dashChooseAccount(this.value)">${P.accounts.map(a=>`<option ${a===d.account?'selected':''}>${a}</option>`).join('')}</select></div><div class="dash-panel-body"><div class="dash-profile"><div class="dash-avatar">${P.ico}</div><div><b>${d.account}</b><small>${P.name} · 已连接 · 最近同步于今天 09:30</small></div></div><div class="dash-account-top"><div class="dash-account-tabs">${tabs.map(t=>`<button class="dash-account-tab ${dashAccountTab===t[0]?'active':''}" onclick="dashSetAccountTab('${t[0]}')">${t[1]} <b>${t[2]}</b></button>`).join('')}</div>${dashAccountTab==='works'?'<button class="tool-btn" onclick="toast(\'已同步作品（演示）\')">⇩ 同步作品</button>':''}</div>${content}</div></div>`; }
+  function dashMonitorModal(P){ return `<div class="dash-modal-mask" id="dashMonitorMask" onclick="if(event.target===this)dashCloseMonitor()"><div class="dash-modal"><div class="dash-modal-head"><div><div class="dash-v2-title" style="font-size:20px">新建${dashMonitorTab==='comment'?'评论':'作品'}监控</div><div class="dash-v2-sub">选择作品或账号，持续收集数据。</div></div><button class="vp-modal-x" onclick="dashCloseMonitor()">✕</button></div><div class="dash-modal-body"><div class="dash-modal-grid"><div class="dash-modal-field full"><label>视频 / 账号主页 / 完整分享文案 / ID</label><input placeholder="直接粘贴抖音分享文案，将自动提取视频或主页链接"><small style="color:var(--text-sub)">支持完整分享文案、作品链接、创作者主页、平台短链或 ID</small></div><div class="dash-modal-field"><label>监控对象类型</label><select><option>类型·自动识别</option><option>作品</option><option>账号主页</option></select></div><div class="dash-modal-field"><label>评论来源</label><select><option>公开评论区</option><option>精选评论</option></select></div><div class="dash-modal-field"><label>使用账号</label><select><option>不指定账号</option>${P.accounts.map(a=>`<option>${a}</option>`).join('')}</select></div><div class="dash-modal-field"><label>检查频率</label><select><option>每 10 分钟</option><option>每小时</option><option>每天</option></select></div><div class="dash-modal-field"><label>近期作品数</label><select><option>跟随全局设置</option><option>最近 10 条</option><option>最近 50 条</option></select></div><div class="dash-modal-field"><label>作品时间范围</label><select><option>跟随全局设置</option><option>近 7 天</option><option>近 30 天</option></select></div><div class="dash-modal-field"><label>评论抓取深度</label><select><option>跟随全局设置</option><option>前 100 条</option><option>全部评论</option></select></div><div class="dash-modal-field full"><label>备注、分组与标签（可选）</label><input placeholder="例如：竞品账号 / 重点观察"></div></div></div><div class="dash-modal-foot"><button class="tool-btn" onclick="dashCloseMonitor()">返回列表</button><button class="tool-btn primary" onclick="dashSaveMonitor()">◯ 开始监控${dashMonitorTab==='comment'?'评论':''}</button></div></div></div>`; }
+
+  // ===== 数据看板下钻 =====
+  const DATES = (() => { const a = []; for (let d = 21; d <= 31; d++) a.push('10/' + d); for (let d = 1; d <= 19; d++) a.push('11/' + d); return a; })(); // 近30天：10/21 ~ 11/19
+
+  const DRILL = {
+    gzhRead: {
+      label: '公众号阅读量', color: '#4f6ef7', unit: '阅读',
+      alert: '检测到 <b>1 个显著异常日：11月5日 阅读 8,240</b>，高出前 7 日均值 214%，主要由「看一看」推荐流量驱动 —— 点击橙色柱子逐层下钻',
+      values: [2610,2430,2790,2280,3120,2840,2600,2960,2540,3210,2880,2750,3040,2690,3180,8240,4120,3660,3420,3890,3540,3210,3680,3350,3020,3460,3180,3540,3820,4160],
+      anomaly: 15,
+      kpis: [['近 30 天总量','128,647'],['日均值','4,288'],['单日峰值','8,240（11/05）'],['环比上月','▲ 23.4%']],
+      days: {
+        15: {
+          date: '2026年11月5日',
+          dod: '+287%（较前一日）', vsAvg: '高出前 7 日均值 214%',
+          kpis: [['当日阅读','8,240'],['环比前一日','▲ 287%'],['当日净增关注','+386'],['当日分享','489']],
+          sources: [['推荐（看一看）',41],['会话打开',24],['朋友圈',22],['搜一搜',9],['其他',4]],
+          note: '当日阅读异常飙升主要由 <b>推荐流量（看一看）</b> 驱动：占比从日常约 6% 跃升至 41%，判断为 11/4 头条推文进入「看一看」内容池后的二次分发。',
+          items: [
+            { id: 'gzhViral', title: 'AI 智能体正在重塑内容运营的边界', tag: '头条 · 11/4 18:30 发布', num: '阅读 7,832', extra: '分享 412 · 在看 156 · 贡献当日 95% 阅读', hot: true },
+            { id: null, title: 'Easy 系列口播稿 Vol.12（次条）', tag: '次条 · 11/4 18:30 发布', num: '阅读 408', extra: '分享 12 · 在看 5' }
+          ]
+        }
+      }
+    },
+    videoPlay: {
+      label: '视频号播放量', color: '#f59e0b', unit: '播放',
+      alert: '检测到 <b>1 个显著异常日：11月12日 播放 12,640</b>，高出前 7 日均值 258%，主要由推荐信息流驱动 —— 点击橙色柱子逐层下钻',
+      values: [2140,2380,1960,2510,2230,2680,2420,2050,2760,2340,2890,2510,3120,2680,3240,2860,3420,3080,2650,3510,3260,3740,12640,5620,4830,5260,4470,5120,4680,5340],
+      anomaly: 22,
+      kpis: [['近 30 天总量','86,302'],['日均值','2,877'],['单日峰值','12,640（11/12）'],['环比上月','▲ 45.8%']],
+      days: {
+        22: {
+          date: '2026年11月12日',
+          dod: '+262%（较前一日）', vsAvg: '高出前 7 日均值 258%',
+          kpis: [['当日播放','12,640'],['环比前一日','▲ 262%'],['当日点赞','1,462'],['当日关注转化','+268']],
+          sources: [['推荐信息流',48],['关注页',22],['分享/朋友圈',17],['搜索',8],['其他',5]],
+          note: '当日播放异常飙升主要由 <b>推荐信息流</b> 驱动：占比从日常约 15% 跃升至 48%，判断为 11/11 发布的「切换成本」短片命中推荐算法（强钩子 + 热点 BGM + 高互动率）。',
+          items: [
+            { id: 'vidViral', title: '「切换成本」痛点短片', tag: '视频号 · 11/11 19:00 发布', num: '播放 9,860', extra: '完播 51% · 点赞 1,204 · 转发 356 · 贡献当日 78% 播放', hot: true },
+            { id: null, title: 'COPD 演示视频 · 竖屏精华版', tag: '视频号 · 11/11 12:00 发布', num: '播放 2,780', extra: '完播 44% · 点赞 96' }
+          ]
+        }
+      }
+    }
+  };
+
+  const VIRAL_DETAIL = {
+    gzhViral: {
+      title: 'AI 智能体正在重塑内容运营的边界',
+      kpis: [['总阅读','7,832'],['分享','412'],['在看','156'],['完读率','68%'],['分享率','5.3%（账号均值 1.8%）'],['带来净增关注','+386']],
+      sources: [['推荐（看一看）',46],['朋友圈',24],['会话打开',19],['搜一搜',8],['其他',3]],
+      attrib: [
+        ['🔥 标题踩中热点词', '「AI 智能体」为近 7 天搜一搜热搜词 TOP3，搜索引流高于均值 260%'],
+        ['📈 进入推荐流量池', '发布后 2 小时互动率达标，被系统分发进「看一看」，带来 3,600+ 推荐阅读'],
+        ['🔁 朋友圈裂变', '分享率 5.3% 为账号均值 3 倍，朋友圈带来 1,880 阅读，二次传播持续 36 小时'],
+        ['💡 可复刻结构', '观点反转开头 + 案例数据支撑 + 结尾金句；建议同结构选题：〈AI 正在改写选题会〉']
+      ]
+    },
+    vidViral: {
+      title: '「切换成本」痛点短片',
+      kpis: [['总播放','9,860'],['完播率','51%'],['点赞','1,204'],['转发','356'],['关注转化','+214'],['平均播放时长','19.4s']],
+      sources: [['推荐信息流',48],['关注页',22],['分享/朋友圈',17],['搜索',8],['其他',5]],
+      attrib: [
+        ['🪝 前 3 秒强钩子', '「你每天要切换 11 个 App」开场直击痛点，3 秒跳出率仅 12%（均值 31%）'],
+        ['🎵 热点 BGM 加持', '使用当周热榜 BGM，进入热门音频流量池'],
+        ['💬 评论区运营', '置顶提问引发 340+ 评论，互动率推高推荐权重'],
+        ['💡 可复刻结构', '痛点数字开场 + 反常识结论 + 产品一句带过；建议做成「切换成本」系列']
+      ]
+    }
+  };
+
+  // 非异常日：生成通用当日详情
+  function getDay(m, i) {
+    if (m.days[i]) return m.days[i];
+    const isGzh = m === DRILL.gzhRead;
+    return {
+      date: '2026年' + DATES[i].replace('/', '月') + '日',
+      dod: i > 0 ? (((m.values[i] - m.values[i-1]) / m.values[i-1] * 100).toFixed(1)) + '%（较前一日）' : '—',
+      vsAvg: '处于近 30 日正常波动区间',
+      kpis: [['当日' + m.unit, m.values[i].toLocaleString()], ['环比前一日', (m.values[i] >= (m.values[i-1]||0) ? '▲ ' : '▼ ') + Math.abs(((m.values[i]-(m.values[i-1]||m.values[i]))/m.values[i]*100)).toFixed(1) + '%'], ['当日净增关注', isGzh ? '+62' : '+18'], ['当日' + (isGzh ? '分享' : '点赞'), isGzh ? '85' : '112']],
+      sources: isGzh ? [['会话打开',38],['朋友圈',27],['搜一搜',19],['推荐（看一看）',6],['其他',10]] : [['推荐信息流',15],['关注页',41],['分享/朋友圈',22],['搜索',12],['其他',10]],
+      note: '该日各项指标平稳，流量结构与近 30 日均值一致，无异常波动。',
+      items: [{ id: null, title: isGzh ? '当日推文（常规内容）' : '当日视频（常规内容）', tag: '发布于 ' + DATES[i], num: m.unit + ' ' + Math.round(m.values[i]*0.85).toLocaleString(), extra: '各项指标均在均值范围内' }]
+    };
+  }
+
+  let drill = null; // { level:'metric'|'day'|'item', metric, day, itemIdx }
+
+  function drillMetric(key) { drill = { level: 'metric', metric: key }; renderDrill(); }
+  function drillDay(i) { drill = { level: 'day', metric: drill.metric, day: i, itemIdx: null }; renderDrill(); }
+  function drillItem(idx) { drill = { level: 'item', metric: drill.metric, day: drill.day, itemIdx: idx }; renderDrill(); }
+  function drillTo(level) {
+    if (level === 'overview') return exitDrill();
+    drill.level = level;
+    if (level === 'metric') { drill.day = null; drill.itemIdx = null; }
+    if (level === 'day') drill.itemIdx = null;
+    renderDrill();
+  }
+  function exitDrill() {
+    drill = null;
+    document.getElementById('drillView').style.display = 'none';
+    document.getElementById('dashOverview').style.display = '';
+    window.scrollTo({ top: 0 });
+  }
+
+  function crumbHtml(m) {
+    const day = drill.day != null ? getDay(m, drill.day) : null;
+    const item = drill.itemIdx != null ? day.items[drill.itemIdx] : null;
+    let h = `<div class="drill-crumb">`;
+    h += `<span class="crumb-item ${drill.level==='metric'?'cur':''}" onclick="drillTo('overview')">📊 总览</span><span class="crumb-sep">›</span>`;
+    h += `<span class="crumb-item ${drill.level==='metric'?'cur':''}" onclick="drillTo('metric')">${m.label} · 近 30 天</span>`;
+    if (day) {
+      h += `<span class="crumb-sep">›</span><span class="crumb-item ${drill.level==='day'?'cur':''}" onclick="drillTo('day')">${day.date}</span>`;
+      if (item) h += `<span class="crumb-sep">›</span><span class="crumb-item cur" title="${item.title}">📄 ${item.title.length>18 ? item.title.slice(0,18)+'…' : item.title}</span>`;
+    }
+    h += `<button class="tool-btn" style="margin-left:auto" onclick="exitDrill()">↩ 返回总览</button></div>`;
+    return h;
+  }
+
+  function miniKpis(kpis) {
+    return `<div class="dash-grid" style="grid-template-columns:repeat(${kpis.length},1fr);margin:0">` +
+      kpis.map(k => `<div class="mini-kpi"><div class="k">${k[0]}</div><div class="v">${k[1]}</div></div>`).join('') + `</div>`;
+  }
+
+  function sourceBars(sources) {
+    const colors = ['linear-gradient(90deg,#4f6ef7,#9b6ef7)','linear-gradient(90deg,#10b981,#34d399)','linear-gradient(90deg,#f59e0b,#fbbf24)','linear-gradient(90deg,#8b5cf6,#a78bfa)','linear-gradient(90deg,#64748b,#94a3b8)'];
+    return sources.map((s, i) =>
+      `<div class="bar-row"><span class="bar-name">${s[0]}</span><div class="bar-track"><div class="bar-fill" style="width:${s[1]*1.8}%;background:${colors[i%5]}"></div></div><span style="font-size:11px;color:var(--text-sub)">${s[1]}%</span></div>`
+    ).join('');
+  }
+
+  function metricChart(m) {
+    const W = 900, H = 280, x0 = 56, x1 = 880, y0 = 40, y1 = 232;
+    const max = Math.max(...m.values) * 1.08, n = m.values.length, slot = (x1 - x0) / n, bw = slot * 0.62;
+    let s = '';
+    [0.25, 0.5, 0.75, 1].forEach(f => {
+      const y = y1 - f * (y1 - y0);
+      s += `<line x1="${x0}" y1="${y}" x2="${x1}" y2="${y}" stroke="#edf0f7"/><text x="${x0-6}" y="${y+3}" font-size="10" fill="#9aa3b5" text-anchor="end">${Math.round(max*f/1000)}k</text>`;
     });
+    m.values.forEach((v, i) => {
+      const h = (v / max) * (y1 - y0), x = x0 + slot * i + (slot - bw) / 2, y = y1 - h, isA = i === m.anomaly;
+      s += `<rect class="day-bar" x="${x}" y="${y}" width="${bw}" height="${h}" rx="3" fill="${isA ? '#f97316' : m.color}" opacity="${isA ? 1 : .82}" onclick="drillDay(${i})"><title>${DATES[i]} · ${v.toLocaleString()} ${m.unit} · 点击查看当日详情</title></rect>`;
+      if (i % 5 === 0 || isA) s += `<text x="${x+bw/2}" y="${H-12}" font-size="10" text-anchor="middle" ${isA ? 'fill="#ea580c" font-weight="bold"' : 'fill="#9aa3b5"'}>${DATES[i]}</text>`;
+    });
+    const avg = m.values.reduce((a,b)=>a+b,0) / n, avgY = y1 - (avg/max)*(y1-y0);
+    s += `<line x1="${x0}" y1="${avgY}" x2="${x1}" y2="${avgY}" stroke="#94a3b8" stroke-dasharray="5 4" stroke-width="1.2"/><text x="${x1-4}" y="${avgY-5}" font-size="10" fill="#64748b" text-anchor="end">日均值 ${Math.round(avg).toLocaleString()}</text>`;
+    const ax = x0 + slot * m.anomaly + slot/2, ay = y1 - (m.values[m.anomaly]/max)*(y1-y0);
+    s += `<g><rect x="${ax-46}" y="${ay-26}" width="92" height="19" rx="6" fill="#f97316"/><text x="${ax}" y="${ay-13}" fill="#fff" font-size="10" text-anchor="middle" font-weight="bold">异常峰值 ↑点击</text></g>`;
+    return `<svg viewBox="0 0 ${W} ${H}" width="100%">${s}</svg>`;
   }
-  function removeRow(btn) { btn.closest('.pub-row').remove(); toast('已从队列移除（演示）'); }
 
-  // ===== Toast =====
-  let toastTimer;
-  function toast(text) {
-    const t = document.getElementById('toast');
-    t.textContent = text;
-    t.classList.add('show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+  function renderDrill() {
+    const view = document.getElementById('drillView');
+    document.getElementById('dashOverview').style.display = 'none';
+    view.style.display = '';
+    const m = DRILL[drill.metric];
+    let body = '';
+    if (drill.level === 'metric') {
+      body = `
+        <div class="drill-alert">🤖 <b>AI 异常检测</b>：${m.alert}</div>
+        <div style="margin-top:14px">${miniKpis(m.kpis)}</div>
+        <div class="panel chart-wrap" style="margin-top:14px">
+          <div class="chart-title">📉 ${m.label} · 近 30 天逐日明细</div>
+          <div class="chart-sub">每根柱子可点击 → 进入当日详情（Level 2）；橙色柱为 AI 检出的异常日</div>
+          ${metricChart(m)}
+        </div>`;
+    } else if (drill.level === 'day') {
+      const d = getDay(m, drill.day);
+      body = `
+        ${miniKpis(d.kpis)}
+        <div class="drill-row" style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px">
+          <div class="panel chart-wrap">
+            <div class="chart-title">🧭 当日流量来源构成</div>
+            <div class="chart-sub">${d.vsAvg}</div>
+            ${sourceBars(d.sources)}
+          </div>
+          <div class="panel chart-wrap">
+            <div class="chart-title">🤖 AI 归因分析</div>
+            <div class="chart-sub">为什么这一天的数据是这样的？</div>
+            <div style="font-size:13px;line-height:1.9;color:var(--text)">${d.note}</div>
+            <div style="margin-top:12px;padding-top:12px;border-top:1px dashed var(--border);font-size:12px;color:var(--text-sub)">💡 下钻提示：点击下方任意内容，可继续下钻到单篇详情（Level 3）</div>
+          </div>
+        </div>
+        <div class="panel chart-wrap" style="margin-top:14px">
+          <div class="chart-title">📄 当日发布 / 贡献内容（点击查看单篇详情）</div>
+          <div class="chart-sub" style="margin-bottom:10px">${d.items.length} 条内容 · 按贡献排序</div>
+          <div style="display:flex;flex-direction:column;gap:10px">
+            ${d.items.map((it, idx) => `
+              <div class="item-row" onclick="drillItem(${idx})">
+                <div style="font-size:20px">${it.hot ? '🔥' : '📄'}</div>
+                <div style="flex:1;min-width:0">
+                  <div style="font-size:14px;font-weight:600">${it.title}${it.hot ? ' <span class="tag tag-blue" style="font-size:10px">爆款</span>' : ''}</div>
+                  <div style="font-size:12px;color:var(--text-sub);margin-top:3px">${it.tag} · ${it.num} · ${it.extra}</div>
+                </div>
+                <div style="color:var(--primary);font-size:13px;font-weight:600;white-space:nowrap">下钻 ›</div>
+              </div>`).join('')}
+          </div>
+        </div>`;
+    } else {
+      const d = getDay(m, drill.day);
+      const it = d.items[drill.itemIdx];
+      const vd = it.hot ? VIRAL_DETAIL[it.id] : {
+        title: it.title,
+        kpis: [[m.unit, it.num.replace(/[^\d,]/g,'')], ['分享/点赞', '低于均值'], ['互动率', '1.2%'], ['转化关注', '+12'], ['表现评级', 'B · 平稳'], ['发布时间', it.tag]],
+        sources: (m === DRILL.gzhRead ? [['会话打开',38],['朋友圈',27],['搜一搜',19],['推荐（看一看）',6],['其他',10]] : [['推荐信息流',15],['关注页',41],['分享/朋友圈',22],['搜索',12],['其他',10]]),
+        attrib: [
+          ['📉 表现平稳', '各项指标均在账号近 30 日均值范围内，无异常波动'],
+          ['🧩 结构对比', '与爆款内容相比：开头钩子强度不足、金句密度偏低'],
+          ['💡 优化建议', '参考爆款结构改写标题与开头；发布时间可移至 18:00–19:00 流量高峰']
+        ]
+      };
+      body = `
+        ${miniKpis(vd.kpis)}
+        <div class="drill-row" style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px">
+          <div class="panel chart-wrap">
+            <div class="chart-title">🧭 单篇流量来源构成</div>
+            <div class="chart-sub">${it.hot ? '推荐流量显著高于日常，为爆发主因' : '来源结构与日常内容一致'}</div>
+            ${sourceBars(vd.sources)}
+          </div>
+          <div class="panel chart-wrap">
+            <div class="chart-title">🤖 ${it.hot ? 'AI 爆款归因分析' : 'AI 单篇诊断'}</div>
+            <div class="chart-sub">为什么${it.hot ? '爆了' : '表现平稳'}？拆给你看</div>
+            ${vd.attrib.map(a => `<div style="margin-bottom:12px"><div style="font-size:13px;font-weight:600">${a[0]}</div><div style="font-size:12px;color:var(--text-sub);line-height:1.8;margin-top:3px">${a[1]}</div></div>`).join('')}
+            <div style="display:flex;gap:8px;margin-top:6px">
+              <button class="tool-btn primary">🔁 生成同款选题</button>
+              <button class="tool-btn">📥 导出归因报告</button>
+            </div>
+          </div>
+        </div>`;
+    }
+    view.innerHTML = crumbHtml(m) + body;
+    window.scrollTo({ top: 0 });
   }
 
-;window.addEventListener('message', (event) => { if (event.origin !== location.origin || event.source !== window.parent || event.data?.channel !== 'dsh-yunying-workbench') return; if (event.data.type === 'theme') document.documentElement.dataset.theme = event.data.dark ? 'dark' : 'light'; if (event.data.type === 'ai-state') document.body.classList.toggle('ai-open', !!event.data.open); if (event.data.type === 'video-prompt-result' && event.data.requestId === pendingVideoRequest) { submittingVideo = false; pendingVideoRequest = ''; toast(event.data.error || '创作请求已提交，AI 正在处理'); } });const name=new URLSearchParams(location.search).get('page')||'video';document.getElementById('page-'+name)?.classList.add('active');if(name==='video'){document.querySelector('.script-editor').textContent='';document.querySelector('.shot-grid').replaceChildren();loadHotTopics();pollVideoTask();setInterval(pollVideoTask,2000)}</script></body></html>
+  // ===== 配图点击替换 =====
+  const imgStyles = [
+    { bg: 'linear-gradient(135deg,#4f6ef7,#9b6ef7)', icon: '🤖' },
+    { bg: 'linear-gradient(135deg,#10b981,#0ea5e9)', icon: '📈' },
+    { bg: 'linear-gradient(135deg,#f59e0b,#ef4444)', icon: '🔥' },
+    { bg: 'linear-gradient(135deg,#1e3a8a,#4f6ef7)', icon: '🌌' },
+    { bg: 'linear-gradient(135deg,#ec4899,#8b5cf6)', icon: '🎨' },
+    { bg: 'linear-gradient(135deg,#0ea5e9,#155e75)', icon: '💡' },
+  ];
+  let imgIndex = 0;
+  function replaceImage(slot) {
+    imgIndex = (imgIndex + 1) % imgStyles.length;
+    const s = imgStyles[imgIndex];
+    const canvas = slot.querySelector('.img-canvas');
+    canvas.style.background = s.bg;
+    canvas.textContent = s.icon;
+    canvas.animate([{ opacity: .2, transform: 'scale(.96)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
+    toast('配图已替换（演示）');
+  }
+
+  // ===== 对话框 =====
+  function addMsg(role, html, isImage) {
+    const box = document.getElementById('chatMessages');
+    const wrap = document.createElement('div');
+    wrap.className = 'msg ' + role;
+    if (isImage) {
+      wrap.innerHTML = `<div class="msg-avatar">${role === 'ai' ? 'AI' : 'H'}</div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <div class="gen-img-card">
+            <div class="img-canvas" style="${html}">🖼️</div>
+            <div class="gen-img-actions">
+              <button onclick="toast('已插入左侧文章（演示）')">⬆ 插入文章</button>
+              <button onclick="toast('已重新生成（演示）')">↻ 重生成</button>
+            </div>
+          </div>
+        </div>`;
+    } else {
+      wrap.innerHTML = `<div class="msg-avatar">${role === 'ai' ? 'AI' : 'H'}</div><div class="msg-bubble">${html}</div>`;
+    }
+    box.appendChild(wrap);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function aiReply(text, withImage) {
+    const box = document.getElementById('chatMessages');
+    const typing = document.createElement('div');
+    typing.className = 'msg ai';
+    typing.innerHTML = `<div class="msg-avatar">AI</div><div class="msg-bubble"><span class="typing-dots"><span></span><span></span><span></span></span></div>`;
+    box.appendChild(typing);
+    box.scrollTop = box.scrollHeight;
+    setTimeout(() => {
+      typing.remove();
+      if (withImage) {
+        addMsg('ai', 'linear-gradient(135deg,#0ea5e9,#6366f1,#a855f7)', true);
+        addMsg('ai', '配图已生成，点击「插入文章」即可放进左侧编辑区。');
+      } else {
+        addMsg('ai', text);
+      }
+    }, 900);
+  }
+
+  function sendMessage() {
+    const input = document.getElementById('chatInput');
+    const text = input.textContent.trim();
+    if (!text) { toast('请输入内容'); return; }
+    addMsg('user', text);
+    input.textContent = '';
+    if (/图|画|photo|image/i.test(text)) aiReply('', true);
+    else aiReply('收到～这是演示原型，接入真实模型后我会直接在这里完成创作，并同步更新左侧文章与配图。✅');
+  }
+
+  function quickGenerateImage() {
+    addMsg('user', '🖼️ [快捷] 生成一张配图');
+    aiReply('', true);
+  }
+
+  
+// ===== 视频发布管理 =====
+  const VP_PLATS = {
+    douyin: {
+      name: '抖音', ico: '♪', color: '#20242c', soft: '#eef0f3',
+      upload: '上传图集 / 视频到抖音创作平台（实验性）',
+      accounts: ['数乘科技 · 创作号', '数乘科技 · 品牌号', 'EasyAIOS 官方'],
+      types: ['视频', '图集', '图文'],
+      tip: '发布通过自动化抖音创作平台完成。首次登录或触发验证时，请在弹出窗口中完成短信验证或扫码；视频上传后还需等待转码。注意：定时发布可能因本人验证而暂停，建议发布时在场。'
+    },
+    shipinhao: {
+      name: '视频号', ico: '▣', color: '#07c160', soft: '#e9faf1',
+      upload: '上传短视频到微信视频号（支持 1–30 分钟）',
+      accounts: ['数乘科技 · 视频号', 'EasyWork 官方号'],
+      types: ['短视频', '长视频', '直播回放'],
+      tip: '视频号发布需在移动端完成扫码授权；短视频建议 9:16 竖屏、时长 60 秒内。定时发布依赖授权会话有效，请保持登录状态。'
+    },
+    xiaohongshu: {
+      name: '小红书', ico: '🍠', color: '#ff2442', soft: '#fff0f2',
+      upload: '上传图文 / 视频笔记素材（建议 3:4 或 9:16）',
+      accounts: ['数乘科技 · 小红书', 'EasyAIOS 笔记号'],
+      types: ['视频笔记', '图文笔记', '长图'],
+      tip: '小红书对封面首图与标题字数敏感，建议标题 20 字内、配 3–9 张图。自动化发布可能触发风控，建议预览确认后人工点发布。'
+    },
+    bilibili: {
+      name: 'B 站', ico: '📺', color: '#00aeec', soft: '#e8f8ff',
+      upload: '上传视频稿件（支持分 P 与 4K）',
+      accounts: ['数乘科技官方', 'EasyAIOS 技术号'],
+      types: ['视频稿件', '专栏', '动态'],
+      tip: 'B 站稿件需填写分区、标签与封面，投稿后进入审核队列；定时发布以平台审核通过时间为准。'
+    },
+    kuaishou: {
+      name: '快手', ico: '⚡', color: '#ff6a00', soft: '#fff3e9',
+      upload: '上传视频 / 图集到快手创作者平台',
+      accounts: ['数乘科技 · 快手', 'EasyWork 快手号'],
+      types: ['视频', '图集', '直播回放'],
+      tip: '快手发布支持 57 秒竖屏与长视频两种规格；首次发布需完成实名与设备验证。'
+    }
+  };
+  const VP_KEYS = Object.keys(VP_PLATS);
+  const VP_STATUS = {
+    queue:     { label: '等待执行', bg: '#fff4e5', color: '#d97706' },
+    published: { label: '已发布',   bg: '#e9faf1', color: '#059669' },
+    failed:    { label: '发布失败', bg: '#fdf0f0', color: '#ef4444' }
+  };
+  const VP_STAT_CARDS = [
+    { key: 'all',    label: '处理中 / 等待中', color: 'var(--plat)' },
+    { key: 'queue',  label: '等待执行',       color: '#d97706' },
+    { key: 'run',    label: '正在执行',       color: '#2563eb' },
+    { key: 'delay',  label: '风控延后',       color: '#7c3aed' },
+    { key: 'failed', label: '失败 / 待处理',  color: '#ef4444' }
+  ];
+  const VP_FILES = ['COPD_演示视频_竖屏版.mp4', 'EasyWork_产品短片_60s.mp4', '选题会_口播_竖屏.mp4', 'AI智能体_封面图集.zip'];
+  const VP_BODY = '一家数据接入门槛，一次关于「系统能不能运行」的争吵，背后是更天时的问题：谁有权参与规则认证？谁能提出异议？谁的意见会被留下？\n规则的书写在纸上的那一刻才开始。它从谁能进入会议室、谁能提出问题开始。\n（本片为虚构创作。片中人物、会议、文件及条款均为虚构，不代表任何现实会议讨论或政策内容。）';
+
+  function vpmk(o) {
+    return Object.assign({
+      type: '视频', media: 1, source: '手动', time: '2026/11/20 18:30:00', status: 'queue',
+      account: '数乘科技 · 创作号', body: '（暂无正文）', created: '2026/11/20 16:48',
+      topics: 'AI工作流，内容运营，智能体', schedule: '', visible: '公开', save: '不允许'
+    }, o);
+  }
+
+  let vpRecords = {
+    douyin: [
+      vpmk({ title: '规则写在谁手里？', body: VP_BODY, topics: '江苏数乘科技，三国元首会晤，APAC亚太合作，规则制定，国际协作', schedule: '2026-11-20 18:30' }),
+      vpmk({ title: '「切换成本」痛点短片', time: '2026/11/09 20:00:00', status: 'published', source: 'AI 生成', schedule: '2026-11-09 20:00' }),
+      vpmk({ title: 'Easy系列口播稿 Vol.13：智能体工作流编排', type: '图集', media: 4, time: '2026/11/21 09:00:00', status: 'queue', schedule: '2026-11-21 09:00' })
+    ],
+    shipinhao: [
+      vpmk({ title: 'COPD 演示视频 · 竖屏精华版', time: '2026/11/10 19:30:00', status: 'published', account: '数乘科技 · 视频号' }),
+      vpmk({ title: 'EasyWork 2.0 培训导览', time: '2026/11/21 10:00:00', status: 'queue', account: 'EasyWork 官方号' }),
+      vpmk({ title: 'COPD 演示视频 · 横屏完整版', time: '2026/11/12 10:24:00', status: 'failed', body: '视频时长 02:58 超出单条上限，建议拆分为上下两集。' })
+    ],
+    xiaohongshu: [
+      vpmk({ title: '《2026 智能体运营指南》图文版', type: '图文笔记', media: 9, time: '2026/11/10 12:00:00', status: 'published', account: '数乘科技 · 小红书' }),
+      vpmk({ title: 'AI 工作流实操 · 9 图速览', type: '图文笔记', media: 9, time: '2026/11/22 12:00:00', status: 'queue', account: 'EasyAIOS 笔记号' }),
+      vpmk({ title: 'EasyAIOS 功能更新图文 · 3:4 版', type: '图文笔记', media: 6, time: '2026/11/08 18:00:00', status: 'failed', body: '封面图含绝对化用语，过审被驳回。' })
+    ],
+    bilibili: [
+      vpmk({ title: 'COPD 智能体：从数据到临床决策', type: '视频稿件', time: '2026/11/06 20:00:00', status: 'published', account: '数乘科技官方' }),
+      vpmk({ title: 'EasyWork 2.0 功能全解析', type: '视频稿件', time: '2026/11/23 19:00:00', status: 'queue', account: 'EasyAIOS 技术号' }),
+      vpmk({ title: '智能体工作流编排 · 技术长文', type: '专栏', media: 0, time: '2026/11/05 10:00:00', status: 'published' })
+    ],
+    kuaishou: [
+      vpmk({ title: '「切换成本」痛点短片 · 快手版', time: '2026/11/09 20:30:00', status: 'published', account: '数乘科技 · 快手' }),
+      vpmk({ title: 'Easy系列口播稿 Vol.14', time: '2026/11/24 08:30:00', status: 'queue', account: 'EasyWork 快手号' }),
+      vpmk({ title: '产品体验直播回放剪辑', type: '直播回放', time: '2026/11/18 21:00:00', status: 'published' })
+    ]
+  };
+
+  let vpPlat = 'douyin';        // 首次进入默认抖音
+  let vpView = 'publish';      // 'publish' | 'queue'
+  let vpSearch = '';
+  let vpStat = 'all';          // 统计卡筛选
+  let vpStatusFilter = '';     // 任务状态下拉筛选
+  let vpEditIdx = null;
+  let vpDraft = {};            // 每个平台独立保存表单草稿
+
+  function vpGetDraft(k) {
+    if (!vpDraft[k]) vpDraft[k] = { account: '', type: '', title: '', body: '', time: '', visible: '公开', save: '不允许', topics: [], upload: -1, fileName: '', fileSize: 0, fileType: '', fileUrl: '' };
+    return vpDraft[k];
+  }
+  function vpFmtTime(s) { return s ? s.replace(/-/g, '/') + (s.length <= 16 ? ':00' : '') : '尽快发布'; }
+  function vpvEsc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c])); }
+  function vpShortTime(s) {
+    const m = /^(\d{4})\/(\d{2})\/(\d{2})\s+(\d{2}:\d{2})/.exec(s || '');
+    return m ? `${m[2]}/${m[3]} ${m[4]}` : s;
+  }
+
+  function vpSwitchPlat(k) { vpCollect(); vpPlat = k; vpSearch = ''; vpStat = 'all'; vpStatusFilter = ''; vpRender(); }
+  function vpSwitchView(v) { vpCollect(); vpView = v; if (v === 'queue') { vpSearch = ''; vpStat = 'all'; vpStatusFilter = ''; } vpRender(); }
+  function vpToggleAccountMenu() {
+    const wrap = document.getElementById('vpAccountWrap');
+    const open = wrap.classList.toggle('open');
+    wrap.querySelector('.vp-account-btn').setAttribute('aria-expanded', String(open));
+  }
+  function vpChooseAccountMethod(method) {
+    document.getElementById('vpAccountWrap').classList.remove('open');
+    toast(`${VP_PLATS[vpPlat].name} · ${method}（演示）`);
+  }
+
+  function vpRender() {
+    const P = VP_PLATS[vpPlat], root = document.getElementById('publishRoot');
+    root.style.setProperty('--plat', P.color);
+    root.style.setProperty('--plat-soft', P.soft);
+    root.innerHTML = `
+      <div class="vp-wrap">
+        <div class="vp-head">
+          <div>
+            <div class="vp-head-top"><span class="vp-badge"><b>${P.ico}</b> ${P.name}</span><span class="vp-breadcrumb">多平台工作台</span></div>
+            <div class="vp-title">${vpView === 'queue' ? '任务队列' : '内容发布'}</div>
+            <div class="vp-sub">${vpView === 'queue' ? '统一查看发布任务的排队、执行与阻塞状态。' : '准备素材与文案，创建立即或定时发布任务。'}</div>
+          </div>
+          <div class="vp-head-right">
+            <button class="vp-icon-btn" onclick="vpRender(); toast('已刷新（演示）')" title="刷新">↻</button>
+            <div class="vp-account-wrap" id="vpAccountWrap">
+              <button class="vp-account-btn" onclick="vpToggleAccountMenu()" aria-haspopup="true" aria-expanded="false"><span class="vp-account-plus">＋</span> 添加账号 <span class="vp-account-chevron">⌄</span></button>
+              <div class="vp-account-menu" role="menu">
+                <div class="vp-account-menu-title">选择登录方式</div>
+                <button class="vp-account-option" role="menuitem" onclick="vpChooseAccountMethod('扫码登录')"><i>▦</i><span>扫码登录</span></button>
+                ${!['shipinhao', 'bilibili'].includes(vpPlat) ? `<button class="vp-account-option" role="menuitem" onclick="vpChooseAccountMethod('创作者平台登录')"><i>⇥</i><span>创作者平台登录</span></button>` : ''}
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="vp-plats">
+          ${VP_KEYS.map(k => {
+            const p = VP_PLATS[k], on = k === vpPlat;
+            return `<div class="vp-plat ${on ? 'active' : ''}" style="--pc:${p.color};--pcs:${p.soft}" onclick="vpSwitchPlat('${k}')">
+              <div class="vp-plat-ico">${p.ico}</div>
+              <div><div class="vp-plat-name">${p.name}</div><div class="vp-plat-sub">${vpRecords[k].length} 个任务</div></div>
+              ${on ? '<span class="vp-plat-check">✓</span>' : ''}
+            </div>`;
+          }).join('')}
+        </div>
+        <div class="vp-switch-row">
+          <div class="vp-switch">
+            <button class="${vpView === 'publish' ? 'active' : ''}" onclick="vpSwitchView('publish')">✎ 发布</button>
+            <button class="${vpView === 'queue' ? 'active' : ''}" onclick="vpSwitchView('queue')">☰ 任务队列 · ${vpRecords[vpPlat].length}</button>
+          </div>
+          <span class="vp-switch-hint">当前平台：<b style="color:var(--plat)">${P.name}</b> · 内容发布与队列管理</span>
+        </div>
+        ${vpView === 'publish' ? vpPublishHtml(P) : vpQueueHtml(P)}
+      </div>
+      ${vpEditModalHtml()}
+      <button class="vp-ai" onclick="toast('AI 助手：可帮你生成标题 / 话题（演示）')">✦ AI 助手</button>`;
+    if (vpView === 'publish') { vpFillForm(); vpSync(); }
+  }
+
+  function vpPublishHtml(P) {
+    return `
+      <div class="vp-form-grid">
+        <div class="vp-card">
+          <div class="vp-card-head">
+            <div class="vp-head-ico">↗</div>
+            <div><div class="vp-card-title">发布作品</div><div class="vp-card-sub">${P.upload}</div></div>
+            <span class="vp-local">本地草稿</span>
+          </div>
+          <div class="vp-card-body">
+            <div class="vp-two">
+              <div class="vp-field"><label>发布账号</label><select id="pfAccount" class="vp-input" onchange="vpSync()">${P.accounts.map(a => `<option>${a}</option>`).join('')}</select></div>
+              <div class="vp-field"><label>作品类型</label><select id="pfType" class="vp-input" onchange="vpSync()">${P.types.map(t => `<option>${t}</option>`).join('')}</select></div>
+            </div>
+            <div class="vp-field">
+              <label>选择视频文件（单个）</label>
+              <div class="vp-upload" id="pfUpload" role="button" tabindex="0" onclick="vpOpenFilePicker()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();vpOpenFilePicker()}" ondragover="vpDragOver(event)" ondragleave="vpDragLeave(event)" ondrop="vpDropFile(event)">
+                <input id="pfFile" type="file" accept="video/mp4,video/quicktime,image/*,.zip" hidden onchange="vpHandleFile(this.files[0])">
+                <div class="vp-upload-ico" id="pfUploadIco">⇩</div>
+                <div class="vp-upload-main" id="pfUploadText">点击选择 或拖拽文件到此</div>
+                <div class="vp-upload-sub" id="pfUploadSub">支持 MP4 / MOV · 单个文件 · 点击或拖拽到此</div>
+              </div>
+            </div>
+            <div class="vp-field"><label>标题（≤ 30 字）<span class="vp-count" id="pfTitleCount">0 / 30</span></label>
+              <input id="pfTitle" class="vp-input" maxlength="30" placeholder="给作品起个标题" oninput="vpSync()"></div>
+            <div class="vp-field"><label>正文 <span class="vp-count" id="pfBodyCount">0 字</span></label>
+              <textarea id="pfBody" class="vp-input vp-textarea" rows="4" placeholder="正文内容..." oninput="vpSync()"></textarea></div>
+            <div class="vp-two">
+              <div class="vp-field"><label>话题</label>
+                <input id="pfTopic" class="vp-input" placeholder="逗号分隔，回车添加，如：露营,户外" onkeydown="if(event.key==='Enter'){event.preventDefault();vpAddTopic();}">
+                <div class="vp-chips" id="pfChips"></div></div>
+              <div class="vp-field"><label>发布时间</label>
+                <input id="pfTime" type="datetime-local" class="vp-input" onchange="vpSync()">
+                <div class="vp-help">留空表示尽快发布</div></div>
+            </div>
+            <div class="vp-perm">
+              <div class="vp-perm-title">互动与权限</div>
+              <div class="vp-two">
+                <div class="vp-field"><label>谁可以看</label><select id="pfVisible" class="vp-input" onchange="vpSync()"><option>公开</option><option>仅自己</option><option>好友可见</option><option>私密</option></select></div>
+                <div class="vp-field"><label>保存权限</label><select id="pfSave" class="vp-input" onchange="vpSync()"><option>不允许</option><option>允许</option></select></div>
+              </div>
+            </div>
+            <div class="vp-submit-row">
+              <span class="vp-queued" id="pfQueued">✓ 草稿自动保存</span>
+              <button class="vp-primary" onclick="vpSubmit()">🚀 加入发布队列</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="vp-card vp-preview-card">
+          <div class="vp-card-head">
+            <div><div class="vp-card-title">内容预览</div><div class="vp-card-sub">随左侧输入实时同步</div></div>
+            <span class="vp-local">仅本地预览 · 未发布</span>
+          </div>
+          <div class="vp-preview-body">
+            <div class="vp-phone">
+              <div class="vp-phone-top"><span>9:41</span><span>●●●</span></div>
+              <div class="vp-phone-plat"><span>${P.ico}</span> ${P.name}</div>
+              <div class="vp-phone-media" id="pvMedia"></div>
+              <div class="vp-phone-content">
+                <div class="vp-phone-title" id="pvTitle">作品标题</div>
+                <div class="vp-phone-body" id="pvBody">正文会随输入同步显示。</div>
+                <div class="vp-phone-topics" id="pvTopics"></div>
+              </div>
+              <div class="vp-phone-foot">
+                <div id="pvAccount"></div>
+                <div id="pvTime"></div>
+              </div>
+            </div>
+            <div class="vp-preview-note">素材和文案为本地模拟预览；实际排版及发布状态以 ${P.name} 平台为准。</div>
+          </div>
+        </div>
+      </div>
+      <div class="vp-notice"><span class="vp-notice-ico">ⓘ</span><div>${P.tip}</div></div>`;
+  }
+
+  function vpCollect() {
+    if (vpView !== 'publish') return;
+    const g = id => document.getElementById(id);
+    if (!g('pfTitle')) return;
+    const d = vpGetDraft(vpPlat);
+    d.account = g('pfAccount').value; d.type = g('pfType').value;
+    d.title = g('pfTitle').value; d.body = g('pfBody').value;
+    d.time = g('pfTime').value; d.visible = g('pfVisible').value; d.save = g('pfSave').value;
+  }
+  function vpFillForm() {
+    const d = vpGetDraft(vpPlat), P = VP_PLATS[vpPlat], g = id => document.getElementById(id);
+    if (!g('pfTitle')) return;
+    g('pfAccount').value = d.account || P.accounts[0];
+    g('pfType').value = d.type || P.types[0];
+    g('pfTitle').value = d.title; g('pfBody').value = d.body;
+    g('pfTime').value = d.time; g('pfVisible').value = d.visible; g('pfSave').value = d.save;
+  }
+  function vpSync() {
+    const g = id => document.getElementById(id);
+    if (!g('pfTitle')) return;
+    const t = g('pfTitle').value, b = g('pfBody').value, P = VP_PLATS[vpPlat];
+    g('pfTitleCount').textContent = t.length + ' / 30';
+    g('pfBodyCount').textContent = b.length + ' 字';
+    g('pvTitle').textContent = t || '作品标题';
+    g('pvBody').textContent = b || '正文会随输入同步显示。';
+    g('pvAccount').innerHTML = '<b>' + g('pfAccount').value + '</b>';
+    g('pvTime').textContent = g('pfTime').value ? '定时 ' + g('pfTime').value.replace('T', ' ') : '提交后尽快发布';
+    vpRenderChips(); vpRenderUpload();
+  }
+
+  function vpAddTopic() {
+    const el = document.getElementById('pfTopic'), d = vpGetDraft(vpPlat);
+    const raw = el.value.trim();
+    if (!raw) return;
+    raw.split(/[,，]/).map(s => s.trim()).filter(Boolean).forEach(s => { if (!d.topics.includes(s)) d.topics.push(s); });
+    el.value = ''; vpRenderChips();
+  }
+  function vpRemoveTopic(i) { vpGetDraft(vpPlat).topics.splice(i, 1); vpRenderChips(); }
+  function vpRenderChips() {
+    const box = document.getElementById('pfChips'); if (!box) return;
+    const topics = vpGetDraft(vpPlat).topics;
+    box.innerHTML = topics.map((t, i) => `<span class="vp-chip"># ${t}<b onclick="vpRemoveTopic(${i})">×</b></span>`).join('');
+    const pv = document.getElementById('pvTopics');
+    if (pv) pv.innerHTML = topics.map(t => `<span>#${t}</span>`).join('');
+  }
+  function vpOpenFilePicker() { document.getElementById('pfFile')?.click(); }
+  function vpDragOver(e) { e.preventDefault(); e.currentTarget.classList.add('dragging'); }
+  function vpDragLeave(e) { e.currentTarget.classList.remove('dragging'); }
+  function vpDropFile(e) {
+    e.preventDefault(); e.currentTarget.classList.remove('dragging');
+    vpHandleFile(e.dataTransfer?.files?.[0]);
+  }
+  function vpHandleFile(file) {
+    if (!file) return;
+    const allowed = /^(video\/(mp4|quicktime)|image\/|application\/zip$)/i.test(file.type) || /\.(mp4|mov|m4v|jpg|jpeg|png|webp|gif|zip)$/i.test(file.name);
+    if (!allowed) { toast('请选择 MP4、MOV、图片或 ZIP 文件'); return; }
+    const d = vpGetDraft(vpPlat);
+    d.upload = -2;
+    d.fileName = file.name;
+    d.fileSize = file.size;
+    d.fileType = file.type || '';
+    d.fileUrl = file.type.startsWith('video/') || file.type.startsWith('image/') ? URL.createObjectURL(file) : '';
+    vpRenderUpload();
+    vpSync();
+  }
+  function vpRenderUpload() {
+    const box = document.getElementById('pfUpload'); if (!box) return;
+    const d = vpGetDraft(vpPlat), i = d.upload, has = i >= 0 || (i === -2 && d.fileName);
+    const fileName = i === -2 ? d.fileName : VP_FILES[i];
+    box.classList.toggle('has', has);
+    document.getElementById('pfUploadIco').textContent = has ? '✓' : '⇩';
+    document.getElementById('pfUploadText').textContent = has ? fileName : '点击选择 或拖拽文件到此';
+    document.getElementById('pfUploadSub').textContent = has ? (i === -2 ? `已选择 · ${vpFileSize(d.fileSize)} · 点击可更换素材` : '演示素材 · 点击可更换素材') : '支持 MP4 / MOV · 单个文件 · 点击或拖拽到此';
+    const media = document.getElementById('pvMedia');
+    if (media) media.innerHTML = has
+      ? `<div class="vp-phone-play">▶</div><span>${vpvEsc(fileName)}</span>`
+      : '<div class="vp-phone-placeholder">▧</div><span>选择素材后在这里预览</span>';
+    if (media && i === -2 && d.fileUrl && d.fileType.startsWith('image/')) media.style.background = `center / cover no-repeat url("${d.fileUrl}")`;
+  }
+  function vpFileSize(n) { if (!n) return '文件已就绪'; return n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`; }
+  function vpSubmit() {
+    const g = id => document.getElementById(id), d = vpGetDraft(vpPlat), P = VP_PLATS[vpPlat];
+    const title = g('pfTitle').value.trim();
+    if (!title) { toast('请先填写作品标题'); g('pfTitle').focus(); return; }
+    vpRecords[vpPlat].unshift(vpmk({
+      title: title, type: g('pfType').value, media: d.upload >= 0 ? 1 : 0,
+      time: g('pfTime').value ? vpFmtTime(g('pfTime').value.replace('T', ' ')) : '尽快发布',
+      status: 'queue', account: g('pfAccount').value, body: g('pfBody').value,
+      topics: d.topics.join('，'), schedule: g('pfTime').value.replace('T', ' '),
+      visible: g('pfVisible').value, save: g('pfSave').value
+    }));
+    vpDraft[vpPlat] = { account: g('pfAccount').value, type: g('pfType').value, title: '', body: '', time: '', visible: g('pfVisible').value, save: g('pfSave').value, topics: [], upload: -1 };
+    vpView = 'queue'; vpStat = 'all'; vpStatusFilter = ''; vpSearch = ''; vpRender();
+    toast('已加入 ' + P.name + ' 发布队列（演示）');
+  }
+
+  // ===== 任务队列页 =====
+  function vpStatCount(key) {
+    const rs = vpRecords[vpPlat];
+    if (key === 'all') return rs.length;
+    if (key === 'queue') return rs.filter(r => r.status === 'queue').length;
+    if (key === 'failed') return rs.filter(r => r.status === 'failed').length;
+    return 0;
+  }
+  function vpStatCardsHtml() {
+    const total = vpRecords[vpPlat].length || 1;
+    return `<div class="vp-stats">${VP_STAT_CARDS.map(c => {
+      const n = vpStatCount(c.key), on = vpStat === c.key;
+      const pct = c.key === 'all' ? 100 : Math.round(n / total * 100);
+      return `<div class="vp-stat ${on ? 'active' : ''}" title="点击筛选：${c.label}" onclick="vpSetStat('${c.key}')">
+        <div class="vp-stat-top">
+          <span class="vp-stat-num" style="color:${on || c.key !== 'all' ? c.color : 'var(--text)'}">${n}</span>
+          <span class="vp-stat-label">${c.label}</span>
+          <span class="vp-stat-dot" style="background:${c.color}"></span>
+        </div>
+        <div class="vp-stat-bar"><i style="width:${pct}%;background:${c.color}"></i></div>
+      </div>`;
+    }).join('')}</div>`;
+  }
+  function vpSetStat(k) { vpStat = k; vpRender(); }
+
+  function vpVisibleIndices() {
+    const q = vpSearch.trim().toLowerCase();
+    return vpRecords[vpPlat].map((r, i) => ({ r, i })).filter(({ r }) => {
+      if (vpStat === 'queue' && r.status !== 'queue') return false;
+      if (vpStat === 'failed' && r.status !== 'failed') return false;
+      if (vpStat === 'run' || vpStat === 'delay') return false;
+      if (vpStatusFilter && r.status !== vpStatusFilter) return false;
+      const st = VP_STATUS[r.status];
+      if (q && !(r.title + st.label + r.type + r.source + r.account + (r.body || '')).toLowerCase().includes(q)) return false;
+      return true;
+    }).map(o => o.i);
+  }
+
+  function vpQueueHtml(P) {
+    const n = vpVisibleIndices().length;
+    return `
+      ${vpStatCardsHtml()}
+      <div class="vp-card vp-queue-card">
+        <div class="vp-card-head">
+          <div class="vp-head-ico soft">☰</div>
+          <div class="vp-card-title">任务明细</div>
+          <button class="vp-ghost" style="margin-left:auto" onclick="toast('已导出记录（演示）')">↓ 导出记录</button>
+        </div>
+        <div class="vp-queue-body">
+          <div class="vp-filters">
+            <div class="vp-filter-field">
+              <label>任务状态</label>
+              <select id="vpStatusSel" class="vp-select" onchange="vpStatusFilter=this.value;vpRenderRows()">
+                <option value="">全部状态</option>
+                <option value="queue" ${vpStatusFilter === 'queue' ? 'selected' : ''}>等待执行</option>
+                <option value="published" ${vpStatusFilter === 'published' ? 'selected' : ''}>已发布</option>
+                <option value="failed" ${vpStatusFilter === 'failed' ? 'selected' : ''}>发布失败</option>
+              </select>
+            </div>
+            <div class="vp-filter-field" style="flex:1;min-width:230px">
+              <label>搜索</label>
+              <div class="vp-search"><i>⌕</i><input id="vpSearch" placeholder="搜索任务内容、账号、错误或风控原因" value="${vpvEsc(vpSearch)}" oninput="vpSearch=this.value;vpRenderRows()"></div>
+            </div>
+            <div class="vp-filter-actions">
+              <button class="vp-btn-soft vp-btn-icon" title="刷新" onclick="vpRender();toast('已刷新（演示）')">↻</button>
+              <button class="vp-btn-soft danger" onclick="vpStopSelected()">⊘ 停止所选</button>
+            </div>
+          </div>
+          <div class="vp-table-scroll">
+            <table class="vp-table">
+              <thead><tr>
+                <th style="width:42px"><input type="checkbox" class="vp-check" id="vpCheckAll" onclick="vpToggleAll(this)"></th>
+                <th>队列</th><th>任务内容</th><th>账号</th><th>时间</th><th>状态</th><th>阻塞 · 错误</th><th style="text-align:right">操作</th>
+              </tr></thead>
+              <tbody id="vpTbody">${vpRows()}</tbody>
+            </table>
+          </div>
+          <div class="vp-pager">
+            <span class="vp-pager-info">第 1 / 1 页 · 共 <b id="vpPagerCount" style="color:var(--text)">${n}</b> 条</span>
+            <div class="vp-pager-btns">
+              <button class="vp-page-btn" disabled>«</button>
+              <button class="vp-page-btn" disabled>‹</button>
+              <button class="vp-page-btn" disabled>›</button>
+              <button class="vp-page-btn" disabled>»</button>
+            </div>
+            <span class="vp-page-size">每页 <select onchange="toast('每页 '+this.value+'（演示）')"><option>20 条</option><option>50 条</option><option>100 条</option></select></span>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function vpRows() {
+    const idxs = vpVisibleIndices(), P = VP_PLATS[vpPlat];
+    if (!idxs.length) return `<tr><td colspan="8" class="vp-empty">${(vpStat === 'run' || vpStat === 'delay') ? '当前没有此类任务' : '没有匹配的任务'}</td></tr>`;
+    return idxs.map(i => {
+      const r = vpRecords[vpPlat][i], st = VP_STATUS[r.status];
+      const desc = r.status === 'failed' ? '该任务发布受阻，详情见右侧「阻塞 · 错误」列。'
+        : (r.body && r.body !== '（暂无正文）' ? r.body.replace(/\s*\n\s*/g, ' ') : `作品类型：${r.type} · 来源：${r.source}`);
+      const block = (r.status === 'failed' && r.body && r.body !== '（暂无正文）') ? r.body.replace(/\s*\n\s*/g, ' ') : '';
+      const blockCell = block ? '<div class="vp-block">' + vpvEsc(block) + '</div>' : '<div class="vp-block none">—</div>';
+      return `<tr>
+        <td><input type="checkbox" class="vp-check" data-vpcheck data-i="${i}" onclick="vpSyncCheckAll()"></td>
+        <td><span class="vp-q-tag">内容发布</span><div class="vp-q-plat">${P.name}</div></td>
+        <td><div class="vp-task-title">${vpvEsc(r.title)}</div><div class="vp-task-desc" title="${vpvEsc(desc)}">${vpvEsc(desc)}</div></td>
+        <td><div class="vp-account">${vpvEsc(r.account)}</div><div class="vp-account-id">ID ${1000 + i + 1}</div></td>
+        <td><div class="vp-time-main">计划 ${vpvEsc(vpShortTime(r.time))}</div><div class="vp-time-sub">创建 ${vpvEsc(vpShortTime(r.created))}</div></td>
+        <td><span class="vp-status" style="background:${st.bg};color:${st.color}">● ${st.label}</span></td>
+        <td>${blockCell}</td>
+        <td><div class="vp-row-actions">
+          <button class="vp-act" onclick="vpOpenEdit(${i})">编辑</button>
+          <button class="vp-act solid" onclick="vpPubNow(${i})">立即发布</button>
+          <button class="vp-act danger" onclick="vpDel(${i})">删除</button>
+        </div></td>
+      </tr>`;
+    }).join('');
+  }
+
+  function vpRenderRows() {
+    const tb = document.getElementById('vpTbody'); if (!tb) return;
+    tb.innerHTML = vpRows();
+    const c = document.getElementById('vpPagerCount');
+    if (c) c.textContent = vpVisibleIndices().length;
+    vpSyncCheckAll();
+  }
+  function vpToggleAll(el) {
+    document.querySelectorAll('[data-vpcheck]').forEach(c => { c.checked = el.checked; });
+  }
+  function vpSyncCheckAll() {
+    const all = [...document.querySelectorAll('[data-vpcheck]')];
+    const sel = all.filter(c => c.checked).length;
+    const h = document.getElementById('vpCheckAll');
+    if (h) { h.checked = all.length > 0 && sel === all.length; h.indeterminate = sel > 0 && sel < all.length; }
+  }
+  function vpStopSelected() {
+    const boxes = [...document.querySelectorAll('[data-vpcheck]')];
+    const n = boxes.filter(c => c.checked).length;
+    if (!n) { toast('请先勾选要停止的任务'); return; }
+    boxes.forEach(c => { c.checked = false; });
+    vpSyncCheckAll();
+    toast('已停止 ' + n + ' 项所选任务（演示）');
+  }
+  function vpPubNow(i) {
+    vpRecords[vpPlat][i].status = 'published';
+    vpRecords[vpPlat][i].time = '刚刚 · 立即发布';
+    vpRender(); toast('已触发立即发布（演示）');
+  }
+  function vpDel(i) {
+    vpRecords[vpPlat].splice(i, 1);
+    vpRender(); toast('已删除该任务（演示）');
+  }
+
+  // 编辑发布任务弹窗（参考图 3）
+  function vpEditModalHtml() {
+    return `<div class="modal-mask" id="vpEditMask">
+      <div class="vp-modal">
+        <div class="vp-modal-head">
+          <div class="vp-modal-head-l">
+            <div class="vp-head-ico">✎</div>
+            <div><div class="vp-modal-title">编辑发布任务</div><div class="vp-modal-sub">1 个附件保持不变，调整文案、账号、预约时间与权限。</div></div>
+          </div>
+          <span class="vp-modal-x" onclick="vpCloseEdit()">✕</span>
+        </div>
+        <div class="vp-modal-body">
+          <div class="vp-field"><label>发布账号</label><select id="efAccount" class="vp-input"></select></div>
+          <div class="vp-field"><label>标题（≤ 30 字）</label><input id="efTitle" class="vp-input" maxlength="30"></div>
+          <div class="vp-field"><label>正文</label><textarea id="efBody" class="vp-input vp-textarea" rows="4"></textarea></div>
+          <div class="vp-field"><label>话题</label><input id="efTopics" class="vp-input" placeholder="逗号分隔"></div>
+          <div class="vp-field"><label>定时发布 <span class="vp-count">📅</span></label><input id="efSchedule" class="vp-input" placeholder="2026-11-20 18:30"></div>
+          <div class="vp-perm">
+            <div class="vp-perm-title">互动与权限</div>
+            <div class="vp-two">
+              <div class="vp-field"><label>谁可以看</label><select id="efVisible" class="vp-input"><option>公开</option><option>仅自己</option><option>好友可见</option><option>私密</option></select></div>
+              <div class="vp-field"><label>保存权限</label><select id="efSave" class="vp-input"><option>不允许</option><option>允许</option></select></div>
+            </div>
+          </div>
+        </div>
+        <div class="vp-modal-foot">
+          <span>更改仅在保存后生效</span>
+          <div><button class="vp-ghost" onclick="vpCloseEdit()">取消</button><button class="vp-primary" onclick="vpSaveEdit()">✓ 保存修改</button></div>
+        </div>
+      </div>
+    </div>`;
+  }
+  function vpOpenEdit(i) {
+    vpEditIdx = i;
+    const r = vpRecords[vpPlat][i], P = VP_PLATS[vpPlat], g = id => document.getElementById(id);
+    g('efAccount').innerHTML = P.accounts.map(a => `<option ${a === r.account ? 'selected' : ''}>${a}</option>`).join('');
+    g('efTitle').value = r.title; g('efBody').value = r.body; g('efTopics').value = r.topics;
+    g('efSchedule').value = r.schedule;
+    g('efVisible').value = r.visible; g('efSave').value = r.save;
+    g('vpEditMask').classList.add('show');
+  }
+  function vpCloseEdit() { document.getElementById('vpEditMask').classList.remove('show'); vpEditIdx = null; }
+  function vpSaveEdit() {
+    if (vpEditIdx == null) return;
+    const g = id => document.getElementById(id), r = vpRecords[vpPlat][vpEditIdx];
+    Object.assign(r, {
+      account: g('efAccount').value, title: g('efTitle').value || r.title,
+      body: g('efBody').value, topics: g('efTopics').value, schedule: g('efSchedule').value,
+      visible: g('efVisible').value, save: g('efSave').value
+    });
+    if (r.schedule) r.time = vpFmtTime(r.schedule);
+    vpCloseEdit(); vpRender(); toast('修改已保存（演示）');
+  }
+
+  vpRender();  // 首次渲染，默认抖音 + 发布页
+  dashRender(); // 数据看板默认抖音 + 数据页
+
+  
+  window.addEventListener('message', (event) => { if (event.origin !== location.origin || event.source !== window.parent || event.data?.channel !== 'dsh-yunying-workbench') return; if (event.data.type === 'theme') document.documentElement.dataset.theme = event.data.dark ? 'dark' : 'light'; if (event.data.type === 'ai-state') document.body.classList.toggle('ai-open', !!event.data.open); if (event.data.type === 'video-prompt-result' && event.data.requestId === pendingVideoRequest) { submittingVideo = false; pendingVideoRequest = ''; toast(event.data.error || '创作请求已提交，AI 正在处理'); } });const name=new URLSearchParams(location.search).get('page')||'video';document.getElementById('page-'+name)?.classList.add('active');if(name==='video'){document.querySelector('.script-editor').textContent='';document.querySelector('.shot-grid').replaceChildren();loadHotTopics();pollVideoTask();setInterval(pollVideoTask,2000)}</script></body></html>

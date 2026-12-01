@@ -19,6 +19,8 @@ npm pack --dry-run
 
 `npm pack` 会生成带当前版本号的 `dsh-yunying-workbench-<version>.tgz`。将新版本包加入 DSH Desktop 的本地工作台安装器后，需要完全退出并重新打开 DSH。安装器应保留 tgz 来源包，并在 `cordis.patch.yml` 中以 `dshHomePath('yunying')` 创建本地数据目录。
 
+Windows 本地安装请运行 `npm run build:local`。脚本会把 tgz 写入纯英文路径 `C:\dsh-workbench`，再从 EasyWork 本地安装器选择该目录中的包。避免从含中文字符的项目路径直接安装，部分安装器版本会把 `file:` 路径编码损坏。
+
 ## 数据和 skill
 
 插件 API 使用 `/api/dsh-yunying-workbench/` 前缀。日历、文章、生成版本和媒体文件写入 Harness 注入的数据根目录；生成脚本及参考资料随插件安装在 `skills/create-wechat-article/`，运行时不依赖开发机的用户目录。

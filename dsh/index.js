@@ -1,5 +1,5 @@
-import Schema from '@deepseek-ai/schemastery'
-import { defineTool } from '@deepseek-ai/dsh-tools'
+import Schema from '../vendor/schemastery/lib/index.cjs'
+import { defineTool } from './tool.js'
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises'
 import { readdirSync } from 'node:fs'
