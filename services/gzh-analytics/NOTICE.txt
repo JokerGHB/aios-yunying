@@ -1,0 +1,1 @@
+本目录复制自 gzh-analytics 技能模板（assets/gzh-analytics），供工作台内置公众号数据服务使用。运行时路径不得回指 teacher/。

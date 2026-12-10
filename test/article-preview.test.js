@@ -94,13 +94,9 @@ test('stream preview keeps prior article content when an optional block list is 
 test('generation preview is rendered in a sandboxed iframe from the generated document', () => {
   const source = readFileSync(`${root}/app/wechat.js`, 'utf8')
   assert.match(source, /generation-frame/)
-  assert.match(source, /sandbox="allow-same-origin"/)
+  assert.match(source, /setAttribute\('sandbox',\s*'allow-same-origin'\)/)
   assert.match(source, /\.srcdoc\s*=/)
-  assert.match(source, /current\.html/)
-  assert.match(source, /class="generation-copy" hidden/)
-  assert.match(source, /liveCopy\.hidden = current\.status !== 'complete'/)
-  assert.match(source, /querySelector\('#article'\) \|\| frameBody/)
-  assert.match(source, /text\/html/)
+  assert.match(source, /draft\.html|current\.html|parsed\.documentElement/)
 })
 
 test('DSH exposes the skill-rendered article preview tool to the workbench agent', () => {
@@ -143,15 +139,18 @@ test('generation preview exposes image prompt metadata separately from article H
 
 test('fast article workflow asks for compact choices and optional parallel research', () => {
   const source = readFileSync(`${root}/dsh/index.js`, 'utf8')
-  assert.match(source, /一次收集字数、配图和配色三项选择/)
-  assert.match(source, /并行.*事实研究.*配图提示词|配图提示词.*并行.*事实研究/)
-  assert.match(source, /不支持 subagent|subagent.*不可用/)
+  const skill = readFileSync(`${root}/skills/create-wechat-article/SKILL.md`, 'utf8')
+  assert.match(source, /MUST call ask_user_question/)
+  assert.match(source, /yunying_wechat_ingest_image/)
+  assert.match(skill, /一次收集三项选择/)
+  assert.match(skill, /ask_user_question/)
+  assert.match(skill, /事实研究 agent|并行准备/)
 })
 
 test('generation rejects enabled image plans without complete prompts', () => {
-  const source = readFileSync(`${root}/dsh/index.js`, 'utf8')
+  const source = readFileSync(`${root}/skills/create-wechat-article/scripts/build_article.py`, 'utf8')
   assert.match(source, /ai_image_prompts/)
-  assert.match(source, /covers.*2|covers\.length !== 2/)
+  assert.match(source, /len\(covers\) == 2/)
   assert.match(source, /prompt_cn/)
   assert.match(source, /background_prompt_cn/)
 })

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#F5F2EB">
+  <title>公众号数据复盘</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📊</text></svg>">
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+</head>
+<body>
+  <div class="app" id="app">
+    <!-- PC 侧边栏 -->
+    <aside class="sidebar">
+      <div class="logo">
+        <span class="logo-mark">◈</span>
+        <div class="logo-text">
+          <span class="logo-title">公众号复盘</span>
+          <span class="logo-sub">数据洞察工作台</span>
+        </div>
+      </div>
+      <div id="acctSwitcherWrap"></div>
+      <nav class="nav" id="nav">
+        <a href="#/overview" data-route="overview"><span class="nav-ico">͏◍</span>总览大盘</a>
+        <a href="#/users" data-route="users"><span class="nav-ico">◍</span>用户增长</a>
+        <a href="#/articles" data-route="articles"><span class="nav-ico">◍</span>内容表现</a>
+        <a href="#/messages" data-route="messages"><span class="nav-ico">◍</span>消息互动</a>
+        <a href="#/matrix" data-route="matrix"><span class="nav-ico">◍</span>矩阵总览</a>
+        <a href="#/report" data-route="report"><span class="nav-ico">◍</span>复盘周报</a>
+        <a href="#/settings" data-route="settings"><span class="nav-ico">◍</span>设置与同步</a>
+      </nav>
+      <div class="sidebar-foot">
+        <span class="mode-badge" id="modeBadge">…</span>
+      </div>
+    </aside>
+
+    <!-- 主区域 -->
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-title">
+          <h1 id="pageTitle">总览大盘</h1>
+          <span class="topbar-range" id="pageRange"></span>
+        </div>
+        <div class="topbar-actions">
+          <span id="acctSwitcherTop" class="acct-top"></span>
+          <div class="seg" id="daysSeg">
+            <button data-days="7">7天</button>
+            <button data-days="30" class="active">30天</button>
+            <button data-days="90">90天</button>
+          </div>
+          <button class="btn btn-ghost" id="btnRefresh" title="刷新数据">⟳ 刷新</button>
+        </div>
+      </header>
+      <div class="page" id="page"></div>
+    </main>
+
+    <!-- 移动端底部 Tab -->
+    <nav class="tabbar" id="tabbar">
+      <a href="#/overview" data-route="overview"><span class="tab-ico">◍</span>总览</a>
+      <a href="#/users" data-route="users"><span class="tab-ico">◍</span>用户</a>
+      <a href="#/articles" data-route="articles"><span class="tab-ico">◍</span>内容</a>
+      <a href="#/matrix" data-route="matrix"><span class="tab-ico">◍</span>矩阵</a>
+      <a href="#/report" data-route="report"><span class="tab-ico">◍</span>周报</a>
+      <a href="#/settings" data-route="settings"><span class="tab-ico">◍</span>设置</a>
+    </nav>
+  </div>
+
+  <!-- 文章详情弹层 -->
+  <div class="modal-mask" id="modalMask">
+    <div class="modal" id="modal"></div>
+  </div>
+
+  <div class="toast-wrap" id="toastWrap"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -34,7 +34,25 @@ test('calls the MCP proxy with a dynamic selected connection and paginates', asy
   assert.equal(result.meetings.length, 2)
   assert.equal(requests[0].params.arguments.service, 'tencent_meeting_mcp')
   assert.equal(requests[1].params.arguments.connectionName, 'account-1')
+  assert.equal(requests[1].params.arguments.input.start_time, undefined)
+  assert.equal(requests[1].params.arguments.input.end_time, undefined)
+  assert.equal(requests[1].params.arguments.input.page_size, 20)
+  assert.equal(requests[1].params.arguments.input.timezone, 'Asia/Shanghai')
   assert.equal(requests[2].params.arguments.input.page_token, 'next')
+})
+
+test('filters meetings to the requested window on the client', async () => {
+  const payloads = [
+    { result: { structuredContent: { connections: [{ name: 'account-1' }] } } },
+    { result: { structuredContent: { meetings: [
+      { meeting_id: 'early', subject: '早', start_time: '2026-11-18T10:00:00+08:00' },
+      { meeting_id: 'in', subject: '中', start_time: '2026-11-20T10:00:00+08:00' },
+      { meeting_id: 'late', subject: '晚', start_time: '2026-11-27T10:00:00+08:00' }
+    ] } } }
+  ]
+  const client = createTencentMeetingClient({ storage: { getItem: () => '', setItem() {} }, fetchImpl: async () => ({ ok: true, text: async () => JSON.stringify(payloads.shift()) }) })
+  const result = await client.listMeetings({ from: '2026-11-19T00:00:00+08:00', to: '2026-11-26T00:00:00+08:00' })
+  assert.deepEqual(result.meetings.map(item => item.id), ['in'])
 })
 
 test('accepts SSE data frames and ignores a terminal DONE frame', async () => {
@@ -75,4 +93,71 @@ test('returns null when a meeting code has no matching result', async () => {
     fetchImpl: async () => ({ ok: true, text: async () => JSON.stringify(payloads.shift()) })
   })
   assert.equal(await client.getMeetingByCode('123 456'), null)
+})
+
+test('unwraps nested connector meeting_info_list payloads', async () => {
+  const payloads = [
+    { result: { structuredContent: { connections: [{ name: 'account-1' }] } } },
+    {
+      result: {
+        structuredContent: {
+          ok: true,
+          data: {
+            result: {
+              content: [{
+                type: 'text',
+                text: JSON.stringify({
+                  data: {
+                    status_code: 200,
+                    body: JSON.stringify({
+                      meeting_info_list: [{ meeting_id: 'm9', subject: '嵌套会议', start_time: 1764655200, end_time: 1764658800, join_url: 'https://meeting.tencent.com/dm/x', meeting_code: '111' }],
+                      next_page_token: null,
+                      has_more: false
+                    })
+                  }
+                })
+              }]
+            }
+          }
+        }
+      }
+    }
+  ]
+  const client = createTencentMeetingClient({
+    storage: { getItem: () => '', setItem() {} },
+    fetchImpl: async () => ({ ok: true, text: async () => JSON.stringify(payloads.shift()) })
+  })
+  const result = await client.listMeetings({ from: '2020-01-01T00:00:00+08:00', to: '2099-01-01T00:00:00+08:00' })
+  assert.equal(result.meetings.length, 1)
+  assert.equal(result.meetings[0].id, 'm9')
+  assert.equal(result.meetings[0].title, '嵌套会议')
+  assert.equal(result.meetings[0].startAt, '2025-12-02T06:00:00.000Z')
+})
+
+test('treats a null meeting_info_list as an empty calendar instead of failing', async () => {
+  const payloads = [
+    { result: { structuredContent: { connections: [{ name: 'account-1' }] } } },
+    {
+      result: {
+        structuredContent: {
+          ok: true,
+          data: {
+            result: {
+              content: [{
+                type: 'text',
+                text: JSON.stringify({ data: { body: JSON.stringify({ meeting_info_list: null, has_more: false }) } })
+              }]
+            }
+          }
+        }
+      }
+    }
+  ]
+  const client = createTencentMeetingClient({
+    storage: { getItem: () => '', setItem() {} },
+    fetchImpl: async () => ({ ok: true, text: async () => JSON.stringify(payloads.shift()) })
+  })
+  const result = await client.listMeetings()
+  assert.deepEqual(result.meetings, [])
+  assert.equal(result.status, 'ready')
 })

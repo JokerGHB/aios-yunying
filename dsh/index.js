@@ -8,10 +8,12 @@ import { fileURLToPath } from 'node:url'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { articlePreview } from './article-stream.js'
+import { ingestImageSource, parseDataUrl, persistHtmlImages, saveAssetRecord } from './article-assets.js'
 import { validatePlan, validateTasks } from './calendar-data.js'
 import { normalizeMeetingReminderState } from './meeting-reminder-state.js'
 import { validateVideoResult } from './video-data.js'
 import { createHotTopics } from './hot-topics.js'
+import { createRuntimeManager } from './runtime-manager.js'
 
 export const name = 'dsh-yunying-workbench'
 export const inject = ['connection', 'tools', 'systemPrompt']
@@ -47,10 +49,156 @@ export function apply(ctx, config) {
   const meetingReminderStateFile = join(root, 'meeting-reminder-state.json')
   const hotTopicsFile = join(root, 'hot-topics.json')
   const hotTopics = createHotTopics({ readCache: () => load(hotTopicsFile, null), writeCache: value => save(hotTopicsFile, value) })
+  const runtime = createRuntimeManager({ root })
+  const publishIndexFile = join(root, 'publish', 'tasks-index.json')
   const liveBySession = new Map()
   const liveByArticle = new Map()
   let queue = Promise.resolve()
   const exclusive = (fn) => { const result = queue.then(fn); queue = result.catch(() => {}); return result }
+  const handlePublishDashboard = async (kind, action, req) => {
+    const url = new URL(req.url)
+    const data = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) ? await req.json().catch(() => ({})) : {}
+    if (kind === 'runtime') {
+      if (action === 'status') return await runtime.status()
+      if (action === 'ensure') {
+        const result = await runtime.ensureAll()
+        return { ok: result.errors.length === 0, ...result, status: await runtime.status() }
+      }
+      throw Object.assign(new Error('未知 runtime 动作'), { status: 404 })
+    }
+    if (kind === 'publish') {
+      await runtime.ensure('shortvideo')
+      if (action === 'accounts') {
+        if (req.method === 'GET') return await runtime.proxy('shortvideo', 'GET', '/api/accounts', undefined, url.search)
+        if (req.method === 'POST') return await runtime.proxy('shortvideo', 'POST', '/api/accounts', data)
+      }
+      if (action === 'login-start' && req.method === 'POST') {
+        return await runtime.proxy('shortvideo', 'POST', '/api/login/start', data)
+      }
+      if (action === 'login-status' && req.method === 'GET') {
+        const id = url.searchParams.get('id')
+        if (!id) throw Object.assign(new Error('缺少登录会话 id'), { status: 400 })
+        return await runtime.proxy('shortvideo', 'GET', `/api/login/${encodeURIComponent(id)}/status`)
+      }
+      if (action === 'login-complete' && req.method === 'POST') {
+        if (!data.id) throw Object.assign(new Error('缺少登录会话 id'), { status: 400 })
+        return await runtime.proxy('shortvideo', 'POST', `/api/login/${encodeURIComponent(data.id)}/complete`, data)
+      }
+      if (action === 'tasks') {
+        if (req.method === 'GET') return await runtime.proxy('shortvideo', 'GET', '/api/publish', undefined, url.search)
+        if (req.method === 'POST') {
+          const videoTask = data.videoTaskId ? await load(videoFile, null) : null
+          const payload = {
+            ...data,
+            title: data.title || videoTask?.result?.title || videoTask?.topic || '',
+            desc: data.desc || data.body || videoTask?.result?.script || '',
+            topics: data.topics || videoTask?.result?.tags || [],
+            videoTaskId: data.videoTaskId || videoTask?.id || null,
+          }
+          const task = await runtime.proxy('shortvideo', 'POST', '/api/publish', payload)
+          const index = await load(publishIndexFile, [])
+          index.unshift({
+            id: randomUUID(),
+            engineTaskId: task.id,
+            platform: task.platform,
+            accountId: task.accountId,
+            videoTaskId: payload.videoTaskId,
+            title: task.title,
+            status: task.status,
+            createdAt: task.createdAt,
+            updatedAt: task.updatedAt,
+          })
+          await save(publishIndexFile, index.slice(0, 500))
+          return task
+        }
+      }
+      if (action === 'queue') return await runtime.proxy('shortvideo', 'GET', '/api/task-queue')
+      if (action === 'run' && data.id) return await runtime.proxy('shortvideo', 'POST', `/api/publish/${encodeURIComponent(data.id)}/run`, {})
+      if (action === 'cancel' && data.id) return await runtime.proxy('shortvideo', 'POST', `/api/publish/${encodeURIComponent(data.id)}/cancel`, {})
+      if (action === 'index') return await load(publishIndexFile, [])
+      throw Object.assign(new Error('未知 publish 动作'), { status: 404 })
+    }
+    if (kind === 'dashboard') {
+      if (action === 'shortvideo-overview') {
+        await runtime.ensure('shortvideo')
+        return await runtime.proxy('shortvideo', 'GET', '/api/overview/summary', undefined, url.search)
+      }
+      if (action === 'shortvideo-works') {
+        await runtime.ensure('shortvideo')
+        return await runtime.proxy('shortvideo', 'GET', '/api/account-works', undefined, url.search)
+      }
+      if (action === 'shortvideo-sync') {
+        await runtime.ensure('shortvideo')
+        return await runtime.proxy('shortvideo', 'POST', '/api/account-works/sync', data)
+      }
+      if (action === 'shortvideo-social') {
+        await runtime.ensure('shortvideo')
+        if (req.method === 'POST') return await runtime.proxy('shortvideo', 'POST', '/api/account-social/sync', data)
+        return await runtime.proxy('shortvideo', 'GET', '/api/account-social', undefined, url.search)
+      }
+      if (action === 'shortvideo-monitors') {
+        await runtime.ensure('shortvideo')
+        const op = String(data.op || data.action || '').trim()
+        if (req.method === 'GET') return await runtime.proxy('shortvideo', 'GET', '/api/monitors', undefined, url.search)
+        if (req.method === 'POST' && (!op || op === 'create')) {
+          return await runtime.proxy('shortvideo', 'POST', '/api/monitors', data)
+        }
+        if (!data.id) throw Object.assign(new Error('缺少监控 ID'), { status: 400 })
+        if (op === 'run-now' || op === 'run') {
+          return await runtime.proxy('shortvideo', 'POST', `/api/monitors/${encodeURIComponent(data.id)}/run-now`, {})
+        }
+        if (op === 'toggle') {
+          return await runtime.proxy('shortvideo', 'POST', `/api/monitors/${encodeURIComponent(data.id)}/toggle`, {})
+        }
+        if (op === 'delete') {
+          const withRecords = data.withRecords ? '?with_records=true' : ''
+          return await runtime.proxy('shortvideo', 'DELETE', `/api/monitors/${encodeURIComponent(data.id)}${withRecords}`)
+        }
+        if (op === 'update' || req.method === 'PATCH') {
+          return await runtime.proxy('shortvideo', 'PATCH', `/api/monitors/${encodeURIComponent(data.id)}`, data)
+        }
+        throw Object.assign(new Error('未知监控动作'), { status: 400 })
+      }
+      if (action === 'shortvideo-monitor-contents') {
+        await runtime.ensure('shortvideo')
+        return await runtime.proxy('shortvideo', 'GET', '/api/monitor-contents', undefined, url.search)
+      }
+      if (action === 'shortvideo-monitor-comments') {
+        await runtime.ensure('shortvideo')
+        return await runtime.proxy('shortvideo', 'GET', '/api/monitor-comments', undefined, url.search)
+      }
+      if (action === 'shortvideo-export') {
+        await runtime.ensure('shortvideo')
+        return await runtime.proxy('shortvideo', 'GET', '/api/export/report', undefined, url.search)
+      }
+      if (action === 'shortvideo-health') {
+        await runtime.ensure('shortvideo')
+        return await runtime.proxy('shortvideo', 'GET', '/api/work-health')
+      }
+      if (action.startsWith('gzh-')) {
+        await runtime.ensure('gzh')
+        const gzhAction = action.slice('gzh-'.length)
+        const map = {
+          status: ['GET', '/api/status'],
+          overview: ['GET', '/api/overview'],
+          matrix: ['GET', '/api/matrix'],
+          users: ['GET', '/api/users'],
+          articles: ['GET', '/api/articles'],
+          messages: ['GET', '/api/messages'],
+          report: ['GET', '/api/report'],
+          'egress-ip': ['GET', '/api/egress-ip'],
+        }
+        if (gzhAction === 'sync' && req.method === 'POST') return await runtime.proxy('gzh', 'POST', '/api/sync', data)
+        if (gzhAction === 'demo' && req.method === 'POST') return await runtime.proxy('gzh', 'POST', '/api/demo', data)
+        if (gzhAction === 'accounts' && req.method === 'POST') return await runtime.proxy('gzh', 'POST', '/api/accounts', data)
+        if (gzhAction === 'test' && req.method === 'POST') return await runtime.proxy('gzh', 'POST', '/api/test', data)
+        const mapped = map[gzhAction]
+        if (mapped) return await runtime.proxy('gzh', mapped[0], mapped[1], undefined, url.search)
+      }
+      throw Object.assign(new Error('未知 dashboard 动作'), { status: 404 })
+    }
+    throw Object.assign(new Error('未知模块'), { status: 404 })
+  }
   const handle = async (route, req) => exclusive(async () => {
     const data = req.method === 'POST' ? await req.json() : {}
     if (route === 'health') return { ok: true }
@@ -139,7 +287,13 @@ export function apply(ctx, config) {
       if (data.action === 'get') { await save(activeArticleFile, { id: data.id }); return list[i] }
       if (data.action !== 'save') throw Error('操作无效')
       if (data.data.expectedVersion !== undefined && data.data.expectedVersion !== (list[i].version || 0)) throw Error('文章版本冲突，请重新载入后再保存')
-      list[i] = { ...list[i], ...data.data, id: data.id, version: (list[i].version || 0) + 1, updatedAt: new Date().toISOString() }
+      const incoming = { ...data.data }
+      if (typeof incoming.html === 'string' && incoming.html.includes('<img')) {
+        const persisted = await persistHtmlImages(incoming.html, { root, articleId: data.id, save })
+        incoming.html = persisted.html
+        if (persisted.failed.length) incoming.imagePersistWarnings = persisted.failed.map((item) => item.error).slice(0, 5)
+      }
+      list[i] = { ...list[i], ...incoming, id: data.id, version: (list[i].version || 0) + 1, updatedAt: new Date().toISOString() }
       delete list[i].expectedVersion
       await save(articles, list); return list[i]
     }
@@ -147,11 +301,14 @@ export function apply(ctx, config) {
       if (!validId(data.id)) throw Error('文章 ID 无效')
       const list = await load(articles, [])
       if (!list.some(a => a.id === data.id)) throw Error('文章不存在')
-      const match = /^data:(image\/(?:png|jpeg|gif|webp));base64,([A-Za-z0-9+/=]+)$/.exec(data.data || '')
-      if (!match || match[2].length > 14_000_000) throw Error('图片格式不支持或超过 10 MB')
-      const id = randomUUID(), path = join(root, 'assets', data.id, `${id}.json`)
-      await save(path, { type: match[1], data: match[2] })
-      return { url: `${PREFIX}/asset?article=${data.id}&id=${id}` }
+      if (data.source) {
+        const ingested = await ingestImageSource({ root, articleId: data.id, source: data.source, save })
+        return { url: ingested.url }
+      }
+      const match = parseDataUrl(data.data || '')
+      if (!match) throw Error('图片格式不支持或超过 10 MB')
+      const saved = await saveAssetRecord({ root, articleId: data.id, type: match.type, data: match.data, save })
+      return { url: saved.url }
     }
     if (route === 'asset' && req.method === 'GET') {
       const url = new URL(req.url), article = url.searchParams.get('article'), id = url.searchParams.get('id')
@@ -362,8 +519,30 @@ export function apply(ctx, config) {
     }
   }))
   ctx.tools.register(defineTool({
+    name: 'yunying_wechat_ingest_image',
+    description: 'Persist a generated or local image into the current WeChat article asset store and return a durable workbench asset URL. Always call this before embedding AI-generated images into article HTML. Accepts a local absolute file path, file:// URL, data URL, or HTTP(S) image URL. Do not leave session-temp paths or short-lived CDN links in the left editor HTML.',
+    parameters: {
+      source: { type: 'string', description: 'Local absolute image path, file:// URL, data URL, or HTTP(S) image URL' },
+      articleId: { type: 'string', description: 'Optional article id; defaults to the article currently open in the workbench' },
+    },
+    output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: String(value) }] },
+    async execute(args) {
+      return exclusive(async () => {
+        const list = await load(articles, [])
+        let articleId = validId(args.articleId) ? args.articleId : null
+        if (!articleId) {
+          const active = await load(activeArticleFile, null)
+          articleId = active?.id || null
+        }
+        if (!validId(articleId) || !list.some((item) => item.id === articleId)) throw Error('请先在公众号页面打开一篇文章')
+        const ingested = await ingestImageSource({ root, articleId, source: args.source, save })
+        return JSON.stringify({ articleId, url: ingested.url, message: '图片已写入工作台永久素材，请仅使用返回的 url 嵌入 HTML。' })
+      })
+    }
+  }))
+  ctx.tools.register(defineTool({
     name: 'yunying_wechat_propose_edit',
-    description: 'Submit a complete replacement HTML candidate after reading the current article with yunying_wechat_read_current. The candidate is shown in the workbench for confirmation and never replaces content automatically.',
+    description: 'Submit a complete replacement HTML candidate after reading the current article with yunying_wechat_read_current. The candidate is shown in the workbench for confirmation and never replaces content automatically. Any non-durable image URLs in the HTML are ingested into workbench assets before delivery.',
     parameters: { title: { type: 'string', description: 'Updated article title' }, html: { type: 'string', description: 'Complete edited article HTML, based on the current editable article' } },
     output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: String(value) }] },
     async execute(args) {
@@ -371,32 +550,48 @@ export function apply(ctx, config) {
       return exclusive(async () => {
         const active = await load(activeArticleFile, null), list = await load(articles, []), article = list.find(item => item.id === active?.id)
         if (!article) throw Error('请先在公众号页面打开一篇文章')
+        const persisted = await persistHtmlImages(args.html, { root, articleId: article.id, save })
         const drafts = await load(draftFile, []), id = randomUUID()
-        drafts.push({ id, kind: 'edit', articleId: article.id, title: String(args.title || article.title || '').slice(0, 200), html: args.html, baseVersion: article.version || 0, baseHtml: article.html || '', autoApply: false, createdAt: new Date().toISOString() })
+        drafts.push({ id, kind: 'edit', articleId: article.id, title: String(args.title || article.title || '').slice(0, 200), html: persisted.html, baseVersion: article.version || 0, baseHtml: article.html || '', autoApply: false, createdAt: new Date().toISOString(), imagePersist: { rewritten: persisted.rewritten, failed: persisted.failed } })
         await save(draftFile, drafts)
-        return `AI 修改候选已送达左侧文章 ${article.title || '未命名文章'}，当前内容未更改。请用户确认后再应用。候选编号：${id}`
+        const warn = persisted.failed.length ? `；有 ${persisted.failed.length} 张图片未能持久化` : ''
+        return `AI 修改候选已送达左侧文章 ${article.title || '未命名文章'}，当前内容未更改。请用户确认后再应用。候选编号：${id}${warn}`
       })
     }
   }))
   ctx.tools.register(defineTool({
     name: 'yunying_wechat_submit_html',
-    description: 'Submit the final HTML produced by any WeChat writing, formatting, Word import, Markdown import, or gzh-design skill to the article captured by yunying_wechat_start. Always call yunying_wechat_start first so the result remains bound to the original article if the user switches articles. The HTML is shown as a left-side candidate preview and never silently replaces existing content.',
+    description: 'Submit the final HTML produced by any WeChat writing, formatting, Word import, Markdown import, or gzh-design skill to the article captured by yunying_wechat_start. Always call yunying_wechat_start first so the result remains bound to the original article if the user switches articles. If the task is missing or already finished, this tool recovers by binding a fresh writing task to the current/original article. The HTML is shown as a left-side candidate preview and never silently replaces existing content. Non-durable image URLs are ingested into workbench assets before delivery.',
     parameters: { taskId: { type: 'string', description: 'Task id returned by yunying_wechat_start' }, title: { type: 'string', description: 'Article title' }, html: { type: 'string', description: 'Complete final article HTML' } },
     output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: String(value) }] },
     async execute(args) {
       if (typeof args.html !== 'string' || !args.html.trim() || args.html.length > MAX_ARTICLE_HTML_LENGTH) throw Error('HTML 为空或超过 5 MB')
       return exclusive(async () => {
-        if (!validId(args.taskId)) throw Error('请先调用 yunying_wechat_start 并提供返回的任务 ID')
-        const tasks = await load(generationFile, []), task = tasks.find(item => item.id === args.taskId)
-        if (!task || task.status !== 'writing') throw Error('公众号排版任务不存在或已结束，请重新开始')
+        const tasks = await load(generationFile, [])
+        let task = validId(args.taskId) ? tasks.find(item => item.id === args.taskId) : null
+        let recovered = false
+        if (!task || task.status !== 'writing') {
+          const list = await load(articles, [])
+          const active = await load(activeArticleFile, null)
+          const article = list.find(item => item.id === (task?.articleId || active?.id))
+          if (!article) throw Error('请先在公众号页面打开一篇文章，并调用 yunying_wechat_start')
+          task = { id: randomUUID(), articleId: article.id, baseVersion: article.version || 0, baseHtml: article.html || '', status: 'writing', createdAt: new Date().toISOString(), recoveredFrom: validId(args.taskId) ? args.taskId : null }
+          tasks.push(task)
+          recovered = true
+          const live = liveByArticle.get(article.id)
+          if (live) { live.id = task.id; live.status = 'writing'; live.message = '已自动恢复排版任务并继续回写。' }
+        }
         const list = await load(articles, []), article = list.find(item => item.id === task.articleId)
         if (!article) throw Error('原目标文章不存在')
+        const persisted = await persistHtmlImages(args.html, { root, articleId: article.id, save })
         const drafts = await load(draftFile, []), id = randomUUID()
-        drafts.push({ id, taskId: task.id, kind: 'format', articleId: article.id, title: String(args.title || article.title || '').slice(0, 200), html: args.html, baseVersion: task.baseVersion, baseHtml: task.baseHtml, autoApply: false, createdAt: new Date().toISOString() })
+        drafts.push({ id, taskId: task.id, kind: 'format', articleId: article.id, title: String(args.title || article.title || '').slice(0, 200), html: persisted.html, baseVersion: task.baseVersion, baseHtml: task.baseHtml, autoApply: false, createdAt: new Date().toISOString(), imagePersist: { rewritten: persisted.rewritten, failed: persisted.failed } })
         await save(draftFile, drafts)
         task.status = 'complete'; task.completedAt = new Date().toISOString(); await save(generationFile, tasks)
         const live = liveByArticle.get(article.id); if (live?.id === task.id) live.status = 'complete'
-        return `HTML 排版结果已送达左侧文章 ${article.title || '未命名文章'} 的候选预览，当前内容未更改。候选编号：${id}`
+        const warn = persisted.failed.length ? `；有 ${persisted.failed.length} 张图片未能持久化` : ''
+        const recoverNote = recovered ? '（原任务已结束，已自动恢复绑定后回写）' : ''
+        return `HTML 排版结果已送达左侧文章 ${article.title || '未命名文章'} 的候选预览，当前内容未更改。候选编号：${id}${recoverNote}${warn}`
       })
     }
   }))
@@ -454,23 +649,25 @@ export function apply(ctx, config) {
       const files = await readdir(delivery)
       const layout = files.find(f => f.endsWith('_排版.html'))
       if (!layout) throw Error('生成脚本未输出排版 HTML')
-      const html = await readFile(join(delivery, layout), 'utf8')
+      const rawHtml = await readFile(join(delivery, layout), 'utf8')
+      const persisted = await persistHtmlImages(rawHtml, { root, articleId: task.articleId, save })
       await exclusive(async () => {
         const list = await load(articles, []), article = list.find(item => item.id === task.articleId)
         if (!article) throw Error('目标文章不存在，生成文件已保留')
         const unchanged = (article.version || 0) === task.baseVersion && (article.html || '') === task.baseHtml
         const drafts = await load(draftFile, [])
-        drafts.push({ id: version, taskId: task.id, articleId: task.articleId, title: payload.title || '', html, baseVersion: task.baseVersion, baseHtml: task.baseHtml, autoApply: unchanged && !task.baseHtml, createdAt: new Date().toISOString() })
+        drafts.push({ id: version, taskId: task.id, articleId: task.articleId, title: payload.title || '', html: persisted.html, baseVersion: task.baseVersion, baseHtml: task.baseHtml, autoApply: unchanged && !task.baseHtml, createdAt: new Date().toISOString(), imagePersist: { rewritten: persisted.rewritten, failed: persisted.failed } })
         await save(draftFile, drafts)
         const tasks = await load(generationFile, []), current = tasks.find(item => item.id === task.id)
         if (current) { current.status = 'complete'; current.completedAt = new Date().toISOString() }
         await save(generationFile, tasks)
       })
       if (live?.id === task.id) live.status = 'complete'
-      return '公众号文章已生成并发送到左侧工作台。空白且未变更的文章会自动显示；已有内容或发生修改时会保留现稿并等待用户选择。'
+      const warn = persisted.failed.length ? `有 ${persisted.failed.length} 张图片未能持久化，请检查后重试。` : ''
+      return `公众号文章已生成并发送到左侧工作台。空白且未变更的文章会自动显示；已有内容或发生修改时会保留现稿并等待用户选择。${warn}`
     }
   }))
-  ctx.systemPrompt.section({ name: 'tool:yunying-workbench', order: 131, text: 'The operations calendar has exactly five plan types: article (推文), video (视频), live (直播 / 活动), meeting (运营会议), and other (其他). For any calendar plan, call yunying_calendar_read before changing an existing plan or reporting pending tasks. The title is required; date and other details are optional. Resolve relative dates using the returned local date and time zone, and ask when the date or target is ambiguous. When the user clearly requests a plan, create it with yunying_calendar_write using the explicitly requested type; do not default every plan to meeting. If the user proposes multiple plans or a non-explicit schedule, use yunying_calendar_propose with the correct type for each candidate. Report the exact date or that it is unset, and operation ID for undo. Add or update explicitly requested tasks on any type of existing plan by ID, after reading the calendar. Do not convert advice, speculation, discussion, completed or negated statements into tasks. Do not invent optional details or tasks. Read before modifying a plan and pass its version. Only claim a change succeeded after the tool confirms it; offer undo. Do not delete meetings or tasks using the tools. When this workbench is open and the user asks for any WeChat article writing, formatting, Word/PDF/Markdown import, HTML conversion, or gzh-design/create-wechat-article work, keep the result in this workbench. Always call yunying_wechat_start first for those tasks, then submit the complete final HTML with its task id using yunying_wechat_submit_html (or use yunying_wechat_generate for a new article.json workflow). Do not only write an HTML file to the session directory or use present; those files are not the left article preview. For a new WeChat article, call yunying_wechat_skill and 一次收集字数、配图和配色三项选择; present all missing choices together and ask only for missing answers. When the user asks to revise an existing article, first call yunying_wechat_read_current and base the complete proposed replacement on its latest HTML, then call yunying_wechat_propose_edit; never use stale article.json as the current edit source. The UI must obtain confirmation before applying an edit. Never claim a result is visible or saved until the tool confirms success, and never silently replace existing or changed content.' })
+  ctx.systemPrompt.section({ name: 'tool:yunying-workbench', order: 131, text: 'The operations calendar has exactly five plan types: article (推文), video (视频), live (直播 / 活动), meeting (运营会议), and other (其他). For any calendar plan, call yunying_calendar_read before changing an existing plan or reporting pending tasks. The title is required; date and other details are optional. Resolve relative dates using the returned local date and time zone, and ask when the date or target is ambiguous. When the user clearly requests a plan, create it with yunying_calendar_write using the explicitly requested type; do not default every plan to meeting. If the user proposes multiple plans or a non-explicit schedule, use yunying_calendar_propose with the correct type for each candidate. Report the exact date or that it is unset, and operation ID for undo. Add or update explicitly requested tasks on any type of existing plan by ID, after reading the calendar. Do not convert advice, speculation, discussion, completed or negated statements into tasks. Do not invent optional details or tasks. Read before modifying a plan and pass its version. Only claim a change succeeded after the tool confirms it; offer undo. Do not delete meetings or tasks using the tools. When this workbench is open and the user asks for any WeChat article writing, formatting, Word/PDF/Markdown import, HTML conversion, or gzh-design/create-wechat-article work, keep the result in this workbench. Always call yunying_wechat_start first for those tasks, then submit the complete final HTML with its task id using yunying_wechat_submit_html (or use yunying_wechat_generate for a new article.json workflow). If submit_html fails, retry it up to 2 times before telling the user; do not only write an HTML file to the session directory or use present, because those files are not the left article preview. For a new WeChat article, call yunying_wechat_skill, then MUST call ask_user_question once with all missing choices among 字数/配图/配色 together (options + descriptions); never list those choices as plain chat text when ask_user_question is available. After AI image generation, call yunying_wechat_ingest_image for every image and embed only the returned durable asset URL in HTML; never leave session temp paths or short-lived CDN links in the left editor. When the user asks to revise an existing article, first call yunying_wechat_read_current and base the complete proposed replacement on its latest HTML, then call yunying_wechat_propose_edit; never use stale article.json as the current edit source. The UI must obtain confirmation before applying an edit. Never claim a result is visible or saved until the tool confirms success, and never silently replace existing or changed content.' })
   ctx.effect(() => {
     const disposers = []
     if (typeof ctx.on === 'function') {
@@ -515,7 +712,34 @@ export function apply(ctx, config) {
     for (const route of ['health', 'video-task', 'plans', 'calendar-context', 'meeting-reminder-state', 'articles', 'article', 'asset', 'generate', 'candidates', 'ai-draft', 'exports', 'generation-preview']) {
       add({ path: `${PREFIX}/${route}`, methods: ['GET', 'POST'], requestBody: 'buffered', async fetch(req) { try { const result = await handle(route, req); if (route === 'asset' && result.asset) return new Response(Buffer.from(result.asset.data, 'base64'), { headers: { 'content-type': result.asset.type, 'cache-control': 'no-store' } }); if(result.download) return new Response(Buffer.from(result.download.data, 'base64'), { headers: { 'content-type': 'application/octet-stream', 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(result.download.name)}`, 'cache-control': 'no-store' } }); return json(result) } catch (e) { return json({ error: e.message }, 400) } } })
     }
-    return () => { for (const live of liveByArticle.values()) clearTimeout(live.previewTimer); disposers.forEach((dispose) => dispose()) }
+    const pdRoutes = [
+      ['runtime', 'status'], ['runtime', 'ensure'],
+      ['publish', 'accounts'], ['publish', 'login-start'], ['publish', 'login-status'], ['publish', 'login-complete'],
+      ['publish', 'tasks'], ['publish', 'queue'], ['publish', 'run'], ['publish', 'cancel'], ['publish', 'index'],
+      ['dashboard', 'shortvideo-overview'], ['dashboard', 'shortvideo-works'], ['dashboard', 'shortvideo-sync'], ['dashboard', 'shortvideo-social'], ['dashboard', 'shortvideo-monitors'], ['dashboard', 'shortvideo-monitor-contents'], ['dashboard', 'shortvideo-monitor-comments'], ['dashboard', 'shortvideo-export'], ['dashboard', 'shortvideo-health'],
+      ['dashboard', 'gzh-status'], ['dashboard', 'gzh-overview'], ['dashboard', 'gzh-matrix'], ['dashboard', 'gzh-users'], ['dashboard', 'gzh-articles'],
+      ['dashboard', 'gzh-messages'], ['dashboard', 'gzh-report'], ['dashboard', 'gzh-egress-ip'], ['dashboard', 'gzh-sync'], ['dashboard', 'gzh-demo'],
+      ['dashboard', 'gzh-accounts'], ['dashboard', 'gzh-test'],
+    ]
+    for (const [kind, action] of pdRoutes) {
+      add({
+        path: `${PREFIX}/${kind}/${action}`,
+        methods: ['GET', 'POST'],
+        requestBody: 'buffered',
+        async fetch(req) {
+          try {
+            return json(await exclusive(() => handlePublishDashboard(kind, action, req)))
+          } catch (e) {
+            return json({ error: e.message, code: e.code || undefined }, e.status || 400)
+          }
+        },
+      })
+    }
+    return () => {
+      for (const live of liveByArticle.values()) clearTimeout(live.previewTimer)
+      try { runtime.stopAll() } catch (error) { console.error('[content-workbench] runtime stop:', error.message) }
+      disposers.forEach((dispose) => dispose())
+    }
   }, 'content-workbench: routes')
 }
 

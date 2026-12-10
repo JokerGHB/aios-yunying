@@ -14,6 +14,17 @@ export async function mountWechat(root, api) {
   const liveContent = live.querySelector('.generation-content'), liveStatus = live.querySelector('.generation-status'), generationProgress = live.querySelector('.generation-progress'), generationProgressLabel = live.querySelector('.generation-progress-label'), switchView = live.querySelector('.generation-switch')
   let liveVisible = false, liveTask = '', liveSuppressed = '', handledLiveTask = '', activeCandidate = null, pollingGeneration = false
   const candidateActions = live.querySelector('.generation-candidate-actions')
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  async function withRetry(task, attempts = 3, delayMs = 400) {
+    let lastError
+    for (let attempt = 0; attempt < attempts; attempt++) {
+      try { return await task(attempt) } catch (error) {
+        lastError = error
+        if (attempt < attempts - 1) await sleep(delayMs * (attempt + 1))
+      }
+    }
+    throw lastError
+  }
   function setLiveVisible(visible) {
     liveVisible = visible
     live.classList.toggle('generation-preview-collapsed', !visible)
@@ -26,11 +37,18 @@ export async function mountWechat(root, api) {
   switchView.onclick = () => { liveSuppressed = liveVisible ? liveTask : ''; setLiveVisible(!liveVisible) }
   candidateActions.querySelector('[data-candidate-apply]').onclick = async () => {
     if (!activeCandidate) return
-    try { article = await api.applyAIDraft(activeCandidate.id).then(result => result.article); handledLiveTask = activeCandidate.taskId || activeCandidate.id; activeCandidate = null; candidateActions.hidden = true; display(); live.hidden = true; setLiveVisible(false) } catch (error) { alert(error.message) }
+    try {
+      article = await withRetry(() => api.applyAIDraft(activeCandidate.id).then(result => result.article), 3, 500)
+      handledLiveTask = activeCandidate.taskId || activeCandidate.id; activeCandidate = null; candidateActions.hidden = true; display(); live.hidden = true; setLiveVisible(false); status.textContent = '已回写到左侧'
+    } catch (error) { alert(`回写失败，已重试仍未成功：${error.message}`) }
   }
   candidateActions.querySelector('[data-candidate-replace]').onclick = async () => {
     if (!activeCandidate || !confirm('确认替换当前文章？系统会保留替换前版本。')) return
-    try { await save(); article = await api.replaceWithAIDraft(activeCandidate.id, article.version || 0).then(result => result.article); handledLiveTask = activeCandidate.taskId || activeCandidate.id; activeCandidate = null; candidateActions.hidden = true; display(); live.hidden = true; setLiveVisible(false) } catch (error) { alert(error.message) }
+    try {
+      await save()
+      article = await withRetry(() => api.replaceWithAIDraft(activeCandidate.id, article.version || 0).then(result => result.article), 3, 500)
+      handledLiveTask = activeCandidate.taskId || activeCandidate.id; activeCandidate = null; candidateActions.hidden = true; display(); live.hidden = true; setLiveVisible(false); status.textContent = '已替换并回写到左侧'
+    } catch (error) { alert(`回写失败，已重试仍未成功：${error.message}`) }
   }
   candidateActions.querySelector('[data-candidate-defer]').onclick = () => {
     if (!activeCandidate) return
@@ -138,8 +156,13 @@ export async function mountWechat(root, api) {
   async function pollDraft() {
     if(disposed||reviewing)return
     try {
-      const targetArticleId=article.id, drafts=await api.getAIDrafts(targetArticleId);if(disposed||reviewing||article.id!==targetArticleId||!drafts.length)return
-      const draft=[...drafts].reverse().find(item=>!deferredDrafts.has(item.id));if(!draft)return;reviewing=true
+      const targetArticleId=article.id
+      const drafts=await withRetry(() => api.getAIDrafts(targetArticleId), 3, 300)
+      if(disposed||reviewing||article.id!==targetArticleId||!drafts.length)return
+      const draft=[...drafts].reverse().find(item=>!deferredDrafts.has(item.id));if(!draft)return
+      // Same format candidate already mounted: skip remount so iframe scroll is preserved.
+      if(draft.kind==='format'&&activeCandidate?.id===draft.id)return
+      reviewing=true
       const parsed=new DOMParser().parseFromString(draft.html,'text/html')
       parsed.querySelectorAll('script,iframe,object,embed,link,meta,base').forEach(n=>n.remove())
       parsed.querySelectorAll('*').forEach(node=>[...node.attributes].forEach(attr=>{if(/^on/i.test(attr.name)||/javascript:/i.test(attr.value)||(['src','href','xlink:href'].includes(attr.name.toLowerCase())&&!/^(https?:|data:image\/|\/api\/dsh-yunying-workbench\/asset)/i.test(attr.value)))node.removeAttribute(attr.name)}))
@@ -148,7 +171,7 @@ export async function mountWechat(root, api) {
         activeCandidate = { ...draft, html }
         live.hidden = false
         live.dataset.state = 'complete'
-        liveStatus.textContent = '排版 HTML 已生成，可在此预览'
+        liveStatus.textContent = '排版 HTML 已回写，可预览后应用到左侧'
         generationProgress.value = 100
         generationProgressLabel.textContent = '100%'
         generationProgress.setAttribute('aria-valuetext', liveStatus.textContent)
@@ -163,18 +186,27 @@ export async function mountWechat(root, api) {
         candidateActions.querySelector('[data-candidate-apply]').hidden = hasCurrentContent
         candidateActions.querySelector('[data-candidate-replace]').hidden = !hasCurrentContent
         setLiveVisible(true)
+        status.textContent = '收到排版结果，请确认回写'
         reviewing = false
         return
       }
-      if(!dirty&&article.id===draft.articleId&&!editor.innerHTML.trim()&&(article.version||0)===draft.baseVersion){try{article=await api.applyAIDraft(draft.id).then(result=>result.article);display();handledLiveTask=draft.id;setLiveVisible(false);live.hidden=true;reviewing=false;return}catch(error){console.warn('自动显示生成结果失败，将转为人工确认',error)}}
+      if(!dirty&&article.id===draft.articleId&&!editor.innerHTML.trim()&&(article.version||0)===draft.baseVersion){
+        try{
+          article=await withRetry(() => api.applyAIDraft(draft.id).then(result=>result.article), 3, 500)
+          display();handledLiveTask=draft.id;setLiveVisible(false);live.hidden=true;status.textContent='已自动回写到左侧';reviewing=false;return
+        }catch(error){
+          console.warn('自动显示生成结果失败，将转为人工确认',error)
+          status.textContent=`自动回写失败，请手动确认：${error.message}`
+        }
+      }
       const isEdit=draft.kind==='edit',dialog=document.createElement('dialog');dialog.className='phone-dialog';dialog.innerHTML=isEdit?'<div class="preview-head"><b>AI 修改建议</b><div><button data-defer>稍后处理</button><button data-discard>放弃</button><button data-apply-edit>确认应用</button></div></div><div class="phone-view"><article></article></div>':'<div class="preview-head"><b>AI 生成结果</b><div><button data-defer>稍后处理</button><button data-discard>放弃</button><button data-create>新建文章</button><button data-replace>替换全文</button></div></div><div class="phone-view"><article></article></div>'
       dialog.querySelector('article').innerHTML=html
       const copyButton=document.createElement('button');copyButton.type='button';copyButton.textContent='复制全文';copyButton.onclick=()=>copyArticle(dialog.querySelector('article'));dialog.querySelector('.preview-head > div').prepend(copyButton)
-      const finish=async mode=>{try{if(mode==='replace'&&!confirm('确认替换当前文章？系统会保留替换前版本。'))return;if(mode==='replace'){await save();article=await api.replaceWithAIDraft(draft.id,article.version||0).then(result=>result.article);display()}else if(mode==='apply-edit'){if(!confirm('确认应用 AI 修改？当前版本会保存在历史记录中。'))return;await save();article=await api.applyAIEdit(draft.id,article.version||0).then(result=>result.article);display()}else if(mode==='create'){await save();items.unshift(article);article=await api.createArticleFromAIDraft(draft.id);display()}else await api.dismissAIDraft(draft.id);handledLiveTask=draft.id;live.hidden=true;setLiveVisible(false);dialog.close()}catch(e){alert(e.message)}}
+      const finish=async mode=>{try{if(mode==='replace'&&!confirm('确认替换当前文章？系统会保留替换前版本。'))return;if(mode==='replace'){await save();article=await withRetry(() => api.replaceWithAIDraft(draft.id,article.version||0).then(result=>result.article), 3, 500);display()}else if(mode==='apply-edit'){if(!confirm('确认应用 AI 修改？当前版本会保存在历史记录中。'))return;await save();article=await withRetry(() => api.applyAIEdit(draft.id,article.version||0).then(result=>result.article), 3, 500);display()}else if(mode==='create'){await save();items.unshift(article);article=await withRetry(() => api.createArticleFromAIDraft(draft.id), 3, 500);display()}else await withRetry(() => api.dismissAIDraft(draft.id), 3, 300);handledLiveTask=draft.id;live.hidden=true;setLiveVisible(false);dialog.close()}catch(e){alert(`回写失败，已重试仍未成功：${e.message}`)}}
       dialog.querySelector('[data-defer]').onclick=()=>{deferredDrafts.add(draft.id);dialog.close()};dialog.querySelector('[data-discard]').onclick=()=>finish(null);dialog.querySelector('[data-create]')?.addEventListener('click',()=>finish('create'));dialog.querySelector('[data-replace]')?.addEventListener('click',()=>finish('replace'));dialog.querySelector('[data-apply-edit]')?.addEventListener('click',()=>finish('apply-edit'))
       dialog.onclose=()=>{dialog.remove();reviewing=false};root.append(dialog);dialog.showModal()
-    } catch(e){console.error('无法获取 AI 文章',e)}
+    } catch(e){console.error('无法获取 AI 文章',e);status.textContent=`拉取回写结果失败：${e.message}`}
   }
-  display(); await pollDraft(); await pollGeneration();const interval=setInterval(pollDraft,3000), generationInterval=setInterval(pollGeneration,800)
+  display(); await pollDraft(); await pollGeneration();const interval=setInterval(pollDraft,2000), generationInterval=setInterval(pollGeneration,800)
   return async()=>{if(disposed)return;await save();disposed=true;clearInterval(interval);clearInterval(generationInterval)}
 }

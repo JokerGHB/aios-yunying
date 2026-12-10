@@ -1135,7 +1135,22 @@
     background:linear-gradient(180deg,var(--ac-green2),#0f766e);
     opacity:1;
   }
+  #dashRoot .dash-bar-col{position:relative}
   #dashRoot .dash-bar-col:hover .dash-bar{filter:brightness(1.08);transform:scaleX(1.12)}
+  #dashRoot .dash-bar-tip{
+    display:none;position:absolute;left:50%;bottom:calc(100% - 18px);transform:translateX(-50%);
+    min-width:96px;padding:8px 10px;border-radius:10px;background:#111827;color:#fff;
+    font-size:11px;line-height:1.45;white-space:nowrap;z-index:5;pointer-events:none;
+    box-shadow:0 8px 24px rgba(15,23,42,.18);
+  }
+  #dashRoot .dash-bar-tip b{display:block;font-size:12px;margin-bottom:2px}
+  #dashRoot .dash-bar-col:hover .dash-bar-tip{display:block}
+  #dashRoot .dash-social-list{display:flex;flex-direction:column;gap:10px}
+  #dashRoot .dash-social-item{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--border);border-radius:12px}
+  #dashRoot .dash-social-item .avatar{width:36px;height:36px;border-radius:50%;background:#f3f4f6;object-fit:cover;flex:0 0 auto}
+  #dashRoot .dash-social-item .meta{flex:1;min-width:0}
+  #dashRoot .dash-social-item .meta b{display:block;font-size:13px}
+  #dashRoot .dash-social-item .meta small{display:block;color:var(--text-sub);font-size:11px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #dashRoot .dash-legend .comment:before{background:#0f766e}
 
   /* 数据明细 KPI：三色渐变彩条 + 柔光 + 彩色数字 */
@@ -1203,17 +1218,139 @@
     box-shadow:0 4px 12px rgba(40,52,90,.06);
   }
 
-  /* 监控 / 账号 */
+  /* 监控 / 账号 — data-dense 层级 */
+  #dashRoot .dash-monitor-tabs{
+    gap:6px;padding:4px;margin-bottom:12px;border:1px solid var(--border);
+    border-radius:12px;background:#f4f6fb;border-bottom:1px solid var(--border);
+  }
+  #dashRoot .dash-monitor-tab{
+    flex:1;border:0;border-radius:9px;padding:9px 14px;font-size:13px;
+    color:var(--text-sub);background:transparent;border-bottom:0;
+  }
   #dashRoot .dash-monitor-tab.active{
-    background:linear-gradient(120deg,var(--dash-soft),#fff);
-    border-color:var(--dash-plat);font-weight:700;
+    background:#fff;color:var(--dash-plat);font-weight:700;
+    box-shadow:0 1px 4px rgba(40,52,90,.08);border-color:transparent;
+  }
+  #dashRoot .dash-monitor-view-tabs{
+    gap:2px;margin-bottom:14px;border-bottom:1px solid var(--border);
+  }
+  #dashRoot .dash-monitor-view-tab{
+    position:relative;padding:10px 14px 12px;font-size:12.5px;font-weight:600;
   }
   #dashRoot .dash-monitor-view-tab.active,#dashRoot .dash-account-tab.active{font-weight:700}
-  #dashRoot .dash-status{
-    background:linear-gradient(120deg,#e9faf1,#f3fdf9);
-    color:#059669;border-radius:20px;padding:5px 11px;font-weight:700;
+  #dashRoot .dash-monitor-view-tab.active::after{
+    content:'';position:absolute;left:12px;right:12px;bottom:-1px;height:2px;
+    border-radius:2px;background:var(--dash-plat);
   }
-  #dashRoot .dash-row-actions button{border-radius:8px}
+  #dashRoot .dash-monitor-toolbar{
+    gap:8px;padding:10px 12px;margin-bottom:12px;border:1px solid var(--border);
+    border-radius:12px;background:linear-gradient(180deg,#fbfcff,#f6f8fc);
+  }
+  #dashRoot .dash-monitor-toolbar input,
+  #dashRoot .dash-monitor-toolbar select{
+    height:34px;border-radius:9px;border-color:#dfe5f0;background:#fff;
+    transition:border-color .15s,box-shadow .15s;
+  }
+  #dashRoot .dash-monitor-toolbar input:focus,
+  #dashRoot .dash-monitor-toolbar select:focus{
+    outline:none;border-color:var(--dash-plat);
+    box-shadow:0 0 0 3px color-mix(in srgb,var(--dash-plat) 16%,transparent);
+  }
+  #dashRoot .dash-monitor-table{border:1px solid var(--border);border-radius:12px;overflow:auto;background:#fff}
+  #dashRoot .dash-monitor-row{
+    grid-template-columns:minmax(180px,1.6fr) minmax(88px,.8fr) 64px 84px 112px minmax(220px,1.5fr);
+    gap:10px;padding:12px 14px;align-items:center;min-width:860px;
+    transition:background .15s;
+  }
+  #dashRoot .dash-record-row{
+    grid-template-columns:minmax(200px,2fr) 72px 140px 1.1fr 92px;
+    gap:10px;padding:12px 14px;align-items:center;min-width:760px;
+    transition:background .15s;
+  }
+  #dashRoot .dash-monitor-row.is-head,
+  #dashRoot .dash-record-row.is-head{
+    position:sticky;top:0;z-index:1;padding:10px 14px;
+    background:linear-gradient(180deg,#f7f9fe,#f1f4fc);color:#59637a;
+    font-size:11px;font-weight:700;letter-spacing:.02em;
+  }
+  #dashRoot .dash-monitor-row:not(.is-head):hover,
+  #dashRoot .dash-record-row:not(.is-head):hover{background:#f8faff}
+  #dashRoot .dash-mon-user{min-width:0;display:flex;align-items:flex-start;gap:10px}
+  #dashRoot .dash-mon-avatar{
+    flex:0 0 auto;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;
+    font-size:12px;font-weight:800;color:#fff;
+    background:linear-gradient(135deg,var(--dash-plat),color-mix(in srgb,var(--dash-plat) 48%,#6366f1));
+  }
+  #dashRoot .dash-mon-user-body{min-width:0;flex:1}
+  #dashRoot .dash-mon-name{
+    display:block;font-size:13px;font-weight:700;line-height:1.35;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  #dashRoot .dash-mon-id{
+    display:block;margin-top:3px;max-width:100%;font-size:10.5px;line-height:1.35;
+    color:#8b93a7;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  #dashRoot .dash-mon-err{
+    display:inline-flex;align-items:center;gap:4px;max-width:100%;margin-top:6px;
+    padding:3px 8px;border-radius:6px;background:#fef2f2;color:#dc2626;
+    font-size:10.5px;font-weight:600;line-height:1.3;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  #dashRoot .dash-mon-tag{
+    display:inline-flex;max-width:100%;padding:4px 9px;border-radius:999px;
+    background:#eef2f8;color:#4b556b;font-size:11px;font-weight:600;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  #dashRoot .dash-mon-num{font-variant-numeric:tabular-nums;font-weight:700;font-size:13px}
+  #dashRoot .dash-mon-muted{color:var(--text-sub);font-size:12px;white-space:nowrap}
+  #dashRoot .dash-status{
+    display:inline-flex;align-items:center;gap:6px;width:fit-content;
+    background:linear-gradient(120deg,#e9faf1,#f3fdf9);
+    color:#059669;border-radius:999px;padding:5px 10px;font-weight:700;font-size:11px;font-style:normal;
+  }
+  #dashRoot .dash-status.is-paused{
+    background:#f3f4f6;color:#6b7280;
+  }
+  #dashRoot .dash-status.is-error{
+    background:#fef2f2;color:#dc2626;
+  }
+  #dashRoot .dash-status .dot{
+    width:6px;height:6px;border-radius:50%;background:currentColor;
+    box-shadow:0 0 0 3px color-mix(in srgb,currentColor 18%,transparent);
+  }
+  #dashRoot .dash-mon-ops{
+    display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0;
+  }
+  #dashRoot .dash-row-actions{
+    display:flex;flex-wrap:nowrap;gap:5px;margin-top:0;justify-content:flex-start;
+  }
+  #dashRoot .dash-row-actions button{
+    border:1px solid #e2e8f0;background:#fff;border-radius:8px;
+    padding:5px 9px;font-size:11px;color:#4b5563;cursor:pointer;
+    transition:border-color .15s,color .15s,background .15s;
+    white-space:nowrap;flex:0 0 auto;
+  }
+  #dashRoot .dash-row-actions button:hover{
+    border-color:var(--dash-plat);color:var(--dash-plat);
+    background:color-mix(in srgb,var(--dash-plat) 8%,#fff);
+  }
+  #dashRoot .dash-row-actions button.primary{
+    border-color:color-mix(in srgb,var(--dash-plat) 35%,#fff);
+    color:var(--dash-plat);background:color-mix(in srgb,var(--dash-plat) 8%,#fff);font-weight:700;
+  }
+  #dashRoot .dash-row-actions button.danger{color:#dc2626}
+  #dashRoot .dash-row-actions button.danger:hover{
+    border-color:#fecaca;background:#fef2f2;color:#b91c1c;
+  }
+  #dashRoot .dash-row-actions button:focus-visible{
+    outline:2px solid var(--dash-plat);outline-offset:2px;
+  }
+  #dashRoot .dash-record-summary,
+  #dashRoot .dash-record-filters{
+    border:1px solid var(--border);background:linear-gradient(180deg,#fbfcff,#f6f8fc);
+    border-radius:12px;
+  }
   #dashRoot .dash-profile{
     background:linear-gradient(120deg,var(--dash-soft),#fff);
     border:1px solid color-mix(in srgb,var(--dash-plat) 12%,white);
@@ -1354,6 +1491,25 @@
   #dashRoot .dash-section .dash-panel-body{padding-top:15px}
 
 
+
+  /* ---------- 授权登录门禁 ---------- */
+  .auth-gate{display:flex;align-items:center;justify-content:center;min-height:420px;padding:28px 12px}
+  .auth-gate-card{width:min(560px,100%);background:#fff;border:1px solid var(--border);border-radius:18px;padding:36px 32px;box-shadow:0 18px 40px rgba(20,28,50,.08);text-align:center}
+  .auth-gate-ico{width:56px;height:56px;margin:0 auto 16px;border-radius:16px;display:grid;place-items:center;background:var(--pcs, #eef0f3);color:var(--pc,#20242c);font-size:26px}
+  .auth-gate-card h2{margin:0 0 10px;font-size:22px;font-weight:800;color:var(--text)}
+  .auth-gate-card p{margin:0 0 22px;color:var(--text-sub);font-size:13px;line-height:1.7}
+  .auth-gate-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-bottom:14px}
+  .auth-gate-hint{font-size:12px;color:var(--text-sub);line-height:1.6}
+  .auth-login-panel{margin-top:18px;padding:16px;border-radius:14px;background:var(--pcs,#f6f7fb);border:1px dashed color-mix(in srgb, var(--pc,#20242c) 28%, transparent);text-align:left}
+  .auth-login-status{font-weight:700;margin-bottom:8px;color:var(--pc,#20242c)}
+  .auth-login-link{display:block;word-break:break-all;font-size:12px;color:var(--pc,#2563eb);margin-bottom:10px}
+  .auth-login-panel label{display:block;font-size:12px;color:var(--text-sub);margin:10px 0 6px}
+  .auth-login-panel input{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:10px;font-size:13px}
+  .auth-float{position:fixed;right:24px;bottom:24px;z-index:80;width:min(420px,calc(100vw - 32px));background:#fff;border:1px solid var(--border);border-radius:16px;box-shadow:0 18px 40px rgba(20,28,50,.18);padding:16px}
+  .auth-qr-wrap{display:flex;justify-content:center;margin:12px 0 8px}
+  .auth-qr{width:180px;height:180px;border-radius:12px;border:1px solid var(--border);background:#fff;padding:8px}
+
+
   /* =================================================================
      视觉增强层 V3-fix · 平台主题色继承修复
      ================================================================= */
@@ -1430,7 +1586,7 @@
   #publishRoot .vp-stat-top{display:flex;align-items:center;gap:8px}.vp-stat-label{font-size:11px;color:var(--text-sub);flex:1}.vp-stat-dot{width:8px;height:8px;border-radius:50%}.vp-stat-bar{margin-top:12px;overflow:hidden}.vp-stat-bar>i{display:block;height:100%}
   #publishRoot .vp-queue-body{padding:18px 22px}.vp-filters{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:16px}.vp-filter-field{min-width:150px}.vp-filter-field label{display:block;font-size:11px;color:var(--text-sub);margin-bottom:5px}.vp-select,.vp-search input{height:36px;border:1px solid var(--border);border-radius:8px;background:#fff;padding:0 10px;color:var(--text);font:inherit}.vp-search{display:flex;align-items:center;border:1px solid var(--border);border-radius:8px;background:#fff}.vp-search i{padding-left:10px;color:var(--text-sub)}.vp-search input{border:0;outline:0;flex:1;min-width:0}.vp-filter-actions{display:flex;gap:7px}.vp-btn-soft,.vp-ghost{border:1px solid var(--border);background:#fff;color:var(--text-sub);padding:8px 11px;border-radius:8px;cursor:pointer;font-size:12px}.vp-btn-soft.danger{color:var(--red)}.vp-table-scroll{overflow:auto}.vp-table{min-width:950px}.vp-table td{vertical-align:top}.vp-q-plat,.vp-account-id,.vp-time-sub,.vp-task-desc{font-size:10px;color:var(--text-sub);margin-top:4px}.vp-task-desc{max-width:240px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vp-block{max-width:200px;font-size:11px;line-height:1.45}.vp-block.none{color:#a3abbb}.vp-row-actions{display:flex;justify-content:flex-end;gap:5px;white-space:nowrap}.vp-act{border:1px solid var(--border);background:#fff;border-radius:7px;padding:5px 8px;font-size:11px;cursor:pointer}.vp-act.solid{color:var(--primary)}.vp-act.danger{color:var(--red)}.vp-empty{text-align:center;color:var(--text-sub);padding:36px}.vp-pager{display:flex;align-items:center;gap:12px;padding-top:14px;font-size:11px;color:var(--text-sub)}.vp-pager-info{flex:1}.vp-pager-btns{display:flex;gap:4px}.vp-page-btn{width:27px;height:27px;border:1px solid var(--border);background:#fff;border-radius:6px;color:var(--text-sub)}.vp-page-size select{border:1px solid var(--border);border-radius:6px;padding:4px;background:#fff}
   #publishRoot .modal-mask,#dashRoot .dash-modal-mask{display:none;position:fixed;inset:0;z-index:50;background:rgba(20,28,50,.4);align-items:center;justify-content:center;padding:20px}.modal-mask.show,#dashRoot .dash-modal-mask.show{display:flex}.vp-modal,.dash-modal{width:min(720px,100%);max-height:90vh;overflow:auto;background:#fff;border-radius:16px;box-shadow:0 20px 60px rgba(20,28,50,.22)}.vp-modal-head,.dash-modal-head{display:flex;align-items:center;justify-content:space-between;padding:18px 22px;border-bottom:1px solid var(--border)}.vp-modal-title{font-weight:800}.vp-modal-sub{font-size:11px;color:var(--text-sub);margin-top:4px}.vp-modal-x{border:0;background:transparent;font-size:18px;color:var(--text-sub);cursor:pointer}.vp-modal-body,.dash-modal-body{padding:20px 22px}.vp-modal-foot,.dash-modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:14px 22px;border-top:1px solid var(--border)}
-  #dashRoot .dash-monitor-toolbar{display:flex;gap:8px;align-items:center;margin-bottom:14px}.dash-monitor-toolbar input,.dash-monitor-toolbar select{height:34px;border:1px solid var(--border);border-radius:8px;padding:0 10px;background:#fff;color:var(--text)}.dash-monitor-toolbar input{flex:1}.dash-monitor-row,.dash-record-row{display:grid;grid-template-columns:1.5fr 1fr .7fr .8fr 1fr 1.8fr;gap:12px;align-items:center;padding:13px 10px;border-bottom:1px solid var(--border);font-size:12px;min-width:760px}.dash-monitor-row small,.dash-record-row small{display:block;color:var(--text-sub);font-size:10px;margin-top:4px}.dash-monitor-tabs,.dash-monitor-view-tabs,.dash-account-tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:14px}.dash-monitor-tab,.dash-monitor-view-tab,.dash-account-tab{border:0;background:transparent;padding:9px 12px;color:var(--text-sub);cursor:pointer;border-bottom:2px solid transparent}.dash-monitor-tab.active,.dash-monitor-view-tab.active,.dash-account-tab.active{color:var(--dash-plat);border-color:var(--dash-plat)}.dash-status{font-style:normal;color:var(--green);font-size:11px}.dash-row-actions{display:flex;gap:4px;margin-top:7px}.dash-row-actions button{border:1px solid var(--border);background:#fff;padding:4px 6px;font-size:10px;cursor:pointer}.dash-monitor-empty{text-align:center;padding:42px;color:var(--text-sub);line-height:1.8}.dash-record-summary,.dash-record-filters{display:flex;justify-content:space-between;gap:12px;padding:12px;background:#f8f9fc;border-radius:9px;margin-bottom:12px}.dash-record-filters{justify-content:flex-start}.dash-record-filters label{display:block;font-size:10px;color:var(--text-sub);margin-bottom:4px}.dash-record-filters input,.dash-record-filters select{height:32px;border:1px solid var(--border);border-radius:7px;background:#fff;padding:0 8px}.dash-profile{display:flex;align-items:center;gap:10px;padding-bottom:14px;border-bottom:1px solid var(--border)}.dash-profile small{display:block;color:var(--text-sub);font-size:11px;margin-top:4px}.dash-account-top{display:flex;align-items:center;justify-content:space-between;margin-top:14px}.dash-work-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.dash-work-card{overflow:hidden;border:1px solid var(--border);background:#fff}.dash-work-cover{height:120px;position:relative;display:grid;place-items:center;overflow:hidden}.dash-work-cover:after{content:'';position:absolute;inset:0;background:linear-gradient(transparent,rgba(0,0,0,.3))}.dwc-grad{position:absolute;inset:0}.dwc-emoji{position:relative;z-index:2}.dwc-play{position:absolute;z-index:3;right:8px;bottom:7px;color:#fff}.dwc-dur{position:absolute;z-index:3;left:8px;bottom:7px;color:#fff;font-size:10px}.dash-work-meta{padding:10px}.dash-modal-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.dash-modal-field label{display:block;font-size:11px;font-weight:700;margin-bottom:5px}.dash-modal-field input,.dash-modal-field select{width:100%;height:36px;border:1px solid var(--border);border-radius:8px;padding:0 10px;background:#fff}.dash-modal-field small{display:block;margin-top:5px}.dash-modal-field.full{grid-column:1/-1}
+  #dashRoot .dash-monitor-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px}.dash-monitor-toolbar input,.dash-monitor-toolbar select{height:34px;border:1px solid var(--border);border-radius:8px;padding:0 10px;background:#fff;color:var(--text);font:inherit}.dash-monitor-toolbar input{flex:1;min-width:160px}.dash-monitor-toolbar select{min-width:110px}.dash-monitor-table{overflow:auto}.dash-monitor-row,.dash-record-row{display:grid;gap:12px;align-items:center;padding:13px 10px;border-bottom:1px solid var(--border);font-size:12px}.dash-monitor-row{grid-template-columns:minmax(180px,1.6fr) minmax(88px,.8fr) 64px 84px 112px minmax(220px,1.5fr);min-width:860px}.dash-record-row{grid-template-columns:minmax(200px,2fr) 72px 140px 1.1fr 92px;min-width:760px}.dash-monitor-row:last-child,.dash-record-row:last-child{border-bottom:0}.dash-monitor-row small,.dash-record-row small{display:block;color:var(--text-sub);font-size:10px;margin-top:4px}.dash-monitor-tabs,.dash-monitor-view-tabs,.dash-account-tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:14px}.dash-monitor-tab,.dash-monitor-view-tab,.dash-account-tab{border:0;background:transparent;padding:9px 12px;color:var(--text-sub);cursor:pointer;border-bottom:2px solid transparent;font:inherit}.dash-monitor-tab.active,.dash-monitor-view-tab.active,.dash-account-tab.active{color:var(--dash-plat);border-color:var(--dash-plat)}.dash-status{font-style:normal;color:var(--green);font-size:11px}.dash-row-actions{display:flex;gap:4px;margin-top:7px;flex-wrap:wrap}.dash-row-actions button{border:1px solid var(--border);background:#fff;padding:4px 6px;font-size:10px;cursor:pointer;font:inherit}.dash-monitor-empty{text-align:center;padding:48px 20px;color:var(--text-sub);line-height:1.8}.dash-monitor-empty b{display:block;color:var(--text);font-size:14px;margin-bottom:6px}.dash-record-summary,.dash-record-filters{display:flex;justify-content:space-between;gap:12px;padding:12px;background:#f8f9fc;border-radius:9px;margin-bottom:12px;flex-wrap:wrap}.dash-record-filters{justify-content:flex-start}.dash-record-filters>div{min-width:140px}.dash-record-filters label{display:block;font-size:10px;color:var(--text-sub);margin-bottom:4px}.dash-record-filters input,.dash-record-filters select{height:32px;border:1px solid var(--border);border-radius:7px;background:#fff;padding:0 8px;font:inherit}.dash-profile{display:flex;align-items:center;gap:10px;padding-bottom:14px;border-bottom:1px solid var(--border)}.dash-profile small{display:block;color:var(--text-sub);font-size:11px;margin-top:4px}.dash-account-top{display:flex;align-items:center;justify-content:space-between;margin-top:14px;gap:10px;flex-wrap:wrap}.dash-work-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.dash-work-card{overflow:hidden;border:1px solid var(--border);background:#fff}.dash-work-cover{height:120px;position:relative;display:grid;place-items:center;overflow:hidden}.dash-work-cover:after{content:'';position:absolute;inset:0;background:linear-gradient(transparent,rgba(0,0,0,.3))}.dwc-grad{position:absolute;inset:0}.dwc-emoji{position:relative;z-index:2}.dwc-play{position:absolute;z-index:3;right:8px;bottom:7px;color:#fff}.dwc-dur{position:absolute;z-index:3;left:8px;bottom:7px;color:#fff;font-size:10px}.dash-work-meta{padding:10px}.dash-modal-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.dash-modal-field label{display:block;font-size:11px;font-weight:700;margin-bottom:5px}.dash-modal-field input,.dash-modal-field select{width:100%;height:36px;border:1px solid var(--border);border-radius:8px;padding:0 10px;background:#fff}.dash-modal-field small{display:block;margin-top:5px}.dash-modal-field.full{grid-column:1/-1}
   @media(max-width:900px){#publishRoot .vp-stats{grid-template-columns:repeat(3,1fr)}.dash-work-grid{grid-template-columns:repeat(2,1fr)}}
   @media(max-width:600px){#publishRoot .vp-stats{grid-template-columns:repeat(2,1fr)}.vp-filters{display:grid;grid-template-columns:1fr}.dash-modal-grid{grid-template-columns:1fr}.dash-modal-field.full{grid-column:auto}.dash-record-summary{flex-direction:column}}
 
@@ -1653,6 +1809,18 @@
 
 <!-- 日历插入计划弹窗 -->
 <div id="toast"></div><script>  // ===== 视频流水线 =====
+  let toastTimer = null;
+  function toast(message) {
+    const el = document.getElementById('toast');
+    if (!el) {
+      console.info('[toast]', message);
+      return;
+    }
+    el.textContent = String(message || '');
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+  }
   function pickTopic(el) {
     const title = el.querySelector('.topic-title').textContent.trim();
     document.querySelectorAll('.topic-card').forEach(c => c.classList.remove('selected'));
@@ -1675,7 +1843,7 @@
         const heading = document.createElement('div'); heading.className = 'topic-source-head';
         const label = document.createElement('div'); label.className = 'topic-source-label';
         const time = source.updatedAt ? new Date(source.updatedAt).toLocaleString('zh-CN', { hour12: false }) : '';
-        label.textContent = `${source.name}${time ? ' · 获取于 ' + time : ''}${source.stale ? (time ? ' · 更新失败，显示缓存' : ' · 暂时不可用') : ''}`;
+        label.textContent = `${source.name}${time ? ' · 获取于 ' + time : ''}${source.stale ? (time ? ' · 更新失败，显示缓存' : ' · 暂时不可用') : (source.provider ? ' · ' + source.provider : '')}`;
         heading.append(label);
         const grid = document.createElement('div'); grid.className = 'topic-grid'; grid.id = `topics-${source.id}`;
         source.items.forEach((item, index) => {
@@ -1839,36 +2007,660 @@
   }
 
   // ===== 页面切换 =====
+  async function wbApi(path, options = {}) {
+    const response = await fetch(`/api/dsh-yunying-workbench/${path}`, {
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { 'content-type': 'application/json', ...(options.headers || {}) },
+      ...options,
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok) throw new Error(data?.error || `请求失败 (${response.status})`);
+    return data;
+  }
+  let runtimeReady = null;
+  async function ensureRuntime(silent) {
+    if (runtimeReady?.ok) return runtimeReady;
+    try {
+      runtimeReady = await wbApi('runtime/ensure', { method: 'POST', body: '{}' });
+      if (!silent) {
+        const gzh = runtimeReady?.status?.engines?.gzh?.status;
+        const sv = runtimeReady?.status?.engines?.shortvideo?.status;
+        toast(`运行时：短视频 ${sv || '?'} · 公众号 ${gzh || '?'}`);
+      }
+      return runtimeReady;
+    } catch (error) {
+      if (!silent) toast(`运行时启动失败：${error.message}`);
+      throw error;
+    }
+  }
+  let liveAccounts = [];
+  let loginSession = null;
+  function emptyDash(plat) {
+    const days = [];
+    const bars = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(); d.setDate(d.getDate() - i);
+      days.push(`${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+      bars.push(0);
+    }
+    return { fans: '0', following: '0', messages: '0', works: '0', snap: '0', account: '未登录', days, bars, commentBars: bars.slice(), rows: [], fansList: [], followingList: [], messageList: [] };
+  }
+  function emptyTrend() { return Array.from({ length: 15 }, () => 0); }
+  function accountRecency(account) {
+    // 优先最近登录，避免同步旧号把看板切回去
+    const stamp = account?.connectedAt || account?.lastSyncedAt || account?.updatedAt || '';
+    const ts = Date.parse(stamp);
+    return Number.isFinite(ts) ? ts : 0;
+  }
+  function preferredAccount(plat, preferredName) {
+    const ready = accountsFor(plat).filter(a => accountReady(a, plat));
+    if (!ready.length) return null;
+    if (preferredName) {
+      const hit = ready.find(a => a.name === preferredName);
+      if (hit) return hit;
+    }
+    return [...ready].sort((a, b) => accountRecency(b) - accountRecency(a))[0];
+  }
+  async function refreshLiveAccounts(silent) {
+    await ensureRuntime(true);
+    liveAccounts = await wbApi('publish/accounts');
+    if (!Array.isArray(liveAccounts)) liveAccounts = [];
+    liveAccounts = [...liveAccounts].sort((a, b) => accountRecency(b) - accountRecency(a));
+    for (const k of (typeof VP_KEYS !== 'undefined' ? VP_KEYS : ['douyin','shipinhao','xiaohongshu','kuaishou'])) {
+      const readyAccounts = liveAccounts.filter(a => (a.platform === k || (k === 'xiaohongshu' && a.platform === 'xhs')) && accountReady(a, k));
+      const names = readyAccounts.map(a => a.name);
+      if (typeof VP_PLATS !== 'undefined' && VP_PLATS[k]) VP_PLATS[k].accounts = names.length ? names : [];
+      if (DASH_DATA[k]) {
+        const keep = names.includes(DASH_DATA[k].account) ? DASH_DATA[k].account : '';
+        const preferred = preferredAccount(k, keep);
+        DASH_DATA[k].account = preferred?.name || '未登录';
+        DASH_DATA[k].accountId = preferred?.id || '';
+        if (!names.length) Object.assign(DASH_DATA[k], emptyDash(k));
+      }
+    }
+    if (!silent) return liveAccounts;
+    return liveAccounts;
+  }
+  function accountsFor(plat) {
+    return liveAccounts.filter(a => a.platform === plat || (plat === 'xiaohongshu' && a.platform === 'xhs'));
+  }
+  function accountReady(account, plat) {
+    if (!account) return false;
+    // 抖音必须有本机登录态才能拉数；旧的“仅登记账号名”不算已授权
+    if ((plat || account.platform) === 'douyin') return !!(account.cookie || account.hasCookie || account.ready);
+    return true;
+  }
+  function hasAuth(plat) { return accountsFor(plat).some(a => accountReady(a, plat)); }
+  let loginPollTimer = null;
+  function stopLoginPoll() {
+    if (loginPollTimer) { clearInterval(loginPollTimer); loginPollTimer = null; }
+  }
+  function authGateHtml(module, plat) {
+    const P = VP_PLATS[plat];
+    const title = module === 'publish' ? '发布前请先授权登录' : '查看数据前请先授权登录';
+    const hint = plat === 'douyin'
+      ? '抖音会弹出独立浏览器窗口扫码；登录成功后自动同步本账号作品与粉丝数据。'
+      : '将打开系统浏览器完成平台登录；回来后点击「我已完成授权」即可接入本机工作台。';
+    return `<div class="auth-gate" style="--pc:${P.color};--pcs:${P.soft}">
+      <div class="auth-gate-card">
+        <div class="auth-gate-ico">${P.ico}</div>
+        <h2>${title}</h2>
+        <p>当前尚未授权任何 <b>${P.name}</b> 创作者账号。授权后才会显示真实发布队列与数据，不会使用演示假数据。</p>
+        <div class="auth-gate-actions">
+          <button class="tool-btn primary" onclick="startPlatformLogin('${plat}','qr')">📱 扫码登录</button>
+          ${plat !== 'shipinhao' ? `<button class="tool-btn" onclick="startPlatformLogin('${plat}','creator')">⇥ 创作者平台登录</button>` : ''}
+        </div>
+        <div class="auth-gate-hint">${hint}</div>
+        <div id="authLoginPanel"></div>
+      </div>
+    </div>`;
+  }
+  function renderAuthLoginPanel(host, plat, mode) {
+    if (!host || !loginSession) return;
+    host.dataset.loginId = loginSession.id || '';
+    host.dataset.loginPlat = plat;
+    const isDouyinQr = plat === 'douyin' && mode === 'qr' && (loginSession.loginStyle === 'qrcode' || loginSession.loginStyle === 'browser-window' || loginSession.bridgeSessionId);
+    if (isDouyinQr) {
+      const img = loginSession.qrcodeBase64
+        ? `<div class="auth-qr-wrap"><img class="auth-qr" alt="抖音登录二维码" src="data:image/png;base64,${loginSession.qrcodeBase64}"></div>`
+        : `<div class="auth-login-status">已打开独立浏览器窗口，请在该窗口用抖音 App 扫码</div>`;
+      host.innerHTML = `<div class="auth-login-panel">
+        <div class="auth-login-status" id="authLoginStatus">${loginSession.message || '请在弹出的浏览器窗口完成扫码'}</div>
+        ${img}
+        <label>账号显示名称<input id="authAccountName" placeholder="例如：品牌抖音号" value="${loginSession.nickname || (VP_PLATS[plat].name + ' 主账号')}"></label>
+        <div class="auth-gate-actions">
+          <button class="tool-btn primary" id="authCompleteBtn" onclick="completePlatformLogin()">✓ 确认并同步数据</button>
+          <button class="tool-btn" onclick="startPlatformLogin('${plat}','qr')">重新打开扫码窗口</button>
+          <button class="tool-btn" onclick="closeAuthLoginPanel()">关闭</button>
+        </div>
+      </div>`;
+      return;
+    }
+    host.innerHTML = `<div class="auth-login-panel">
+      <div class="auth-login-status">${loginSession.opened ? '已打开浏览器' : '未能自动打开浏览器，请手动访问下方链接'}</div>
+      <a class="auth-login-link" href="${loginSession.loginUrl || '#'}" target="_blank" rel="noreferrer">${loginSession.loginUrl || ''}</a>
+      <p>${loginSession.message || ''}</p>
+      <label>账号显示名称<input id="authAccountName" placeholder="例如：品牌抖音号" value="${VP_PLATS[plat].name} 主账号"></label>
+      <div class="auth-gate-actions">
+        <button class="tool-btn primary" id="authCompleteBtn" onclick="completePlatformLogin()">✓ 我已完成授权</button>
+        <button class="tool-btn" onclick="startPlatformLogin('${plat}','${mode}')">重新打开登录页</button>
+        <button class="tool-btn" onclick="closeAuthLoginPanel()">关闭</button>
+      </div>
+    </div>`;
+  }
+  function closeAuthLoginPanel() {
+    stopLoginPoll();
+    document.getElementById('authFloatPanel')?.remove();
+    const panel = document.getElementById('authLoginPanel');
+    if (panel) { panel.innerHTML = ''; delete panel.dataset.loginId; }
+  }
+  function recoverLoginSession() {
+    if (loginSession?.id) return loginSession;
+    const host = document.getElementById('authLoginPanel') || document.getElementById('authFloatPanel');
+    const id = host?.dataset?.loginId;
+    if (!id) return null;
+    loginSession = { id, platform: host.dataset.loginPlat || vpPlat || dashPlat || 'douyin' };
+    return loginSession;
+  }
+  function startLoginPoll(plat) {
+    stopLoginPoll();
+    if (!loginSession?.id || (loginSession.loginStyle !== 'qrcode' && loginSession.loginStyle !== 'browser-window')) return;
+    loginPollTimer = setInterval(async () => {
+      try {
+        const status = await wbApi('publish/login-status?id=' + encodeURIComponent(loginSession.id));
+        loginSession = Object.assign({}, loginSession, status);
+        const statusEl = document.getElementById('authLoginStatus');
+        if (statusEl) statusEl.textContent = status.message || status.status || '';
+        if (status.nickname) {
+          const nameInput = document.getElementById('authAccountName');
+          if (nameInput && (!nameInput.value || nameInput.value.indexOf('主账号') >= 0)) nameInput.value = status.nickname;
+        }
+        if (status.status === 'confirmed') {
+          stopLoginPoll();
+          toast('扫码成功，正在同步本账号数据…');
+          await completePlatformLogin();
+        } else if (status.status === 'expired' || status.status === 'error') {
+          stopLoginPoll();
+          toast(status.message || '二维码已失效，请刷新');
+        }
+      } catch (error) {
+        const statusEl = document.getElementById('authLoginStatus');
+        if (statusEl) statusEl.textContent = '状态检查失败：' + error.message;
+      }
+    }, 2000);
+  }
+  async function startPlatformLogin(plat, mode) {
+    const panelHost = document.getElementById('authLoginPanel');
+    if (panelHost) {
+      panelHost.innerHTML = `<div class="auth-login-panel"><div class="auth-login-status">正在启动${VP_PLATS[plat]?.name || ''}扫码登录…</div><p>首次可能需要几秒准备本地浏览器，请稍候。</p></div>`;
+    }
+    toast('正在启动扫码登录…');
+    try {
+      stopLoginPoll();
+      await ensureRuntime(true);
+      loginSession = await wbApi('publish/login-start', { method: 'POST', body: JSON.stringify({ platform: plat, mode }) });
+      let panel = document.getElementById('authLoginPanel');
+      if (!panel) {
+        let float = document.getElementById('authFloatPanel');
+        if (!float) {
+          float = document.createElement('div');
+          float.id = 'authFloatPanel';
+          float.className = 'auth-float';
+          document.body.appendChild(float);
+        }
+        panel = float;
+      }
+      renderAuthLoginPanel(panel, plat, mode);
+      if (loginSession.loginStyle === 'qrcode' || loginSession.loginStyle === 'browser-window') {
+        toast(loginSession.message || '请在弹出的浏览器窗口扫码');
+        startLoginPoll(plat);
+      } else {
+        toast(VP_PLATS[plat].name + ' 登录页已打开，请在浏览器完成授权');
+      }
+    } catch (error) {
+      if (panelHost) {
+        panelHost.innerHTML = `<div class="auth-login-panel"><div class="auth-login-status">启动失败</div><p>${String(error.message || error)}</p><div class="auth-gate-actions"><button class="tool-btn primary" onclick="startPlatformLogin('${plat}','${mode}')">重试</button></div></div>`;
+      }
+      toast('发起登录失败：' + error.message);
+    }
+  }
+  async function completePlatformLogin() {
+    const session = recoverLoginSession();
+    if (!session?.id) { toast('请先点击扫码或创作者登录'); return; }
+    const name = document.getElementById('authAccountName')?.value?.trim() || '';
+    const btn = document.getElementById('authCompleteBtn');
+    if (btn) { btn.disabled = true; btn.textContent = '同步中…'; }
+    try {
+      const result = await wbApi('publish/login-complete', { method: 'POST', body: JSON.stringify({ id: session.id, name }) });
+      loginSession = null;
+      closeAuthLoginPanel();
+      const joinedName = result.account?.name || name;
+      if (joinedName && DASH_DATA[result.account?.platform || session.platform || dashPlat || vpPlat]) {
+        const plat = result.account?.platform || session.platform || dashPlat || vpPlat;
+        DASH_DATA[plat].account = joinedName;
+        DASH_DATA[plat].accountId = result.account?.id || '';
+      }
+      await refreshLiveAccounts(true);
+      if (typeof refreshPublishTasks === 'function') {
+        try { await refreshPublishTasks(true); } catch (_) {}
+      }
+      if (typeof refreshDashOverview === 'function') {
+        try { await refreshDashOverview(true); } catch (_) {}
+      }
+      if (document.getElementById('page-publish')?.classList.contains('active')) vpRender();
+      if (document.getElementById('page-dash')?.classList.contains('active')) dashRender();
+      const synced = result.sync?.synced;
+      toast(synced != null
+        ? ('已接入 ' + (result.account?.name || name) + '，同步作品 ' + synced + ' 条')
+        : ('已接入账号：' + (result.account?.name || name)));
+    } catch (error) {
+      if (btn) { btn.disabled = false; btn.textContent = session.loginStyle === 'qrcode' ? '✓ 确认并同步数据' : '✓ 我已完成授权'; }
+      toast('确认授权失败：' + error.message);
+    }
+  }
+  async function refreshDashOverview(silent) {
+    await ensureRuntime(true);
+    for (const plat of VP_KEYS) {
+      if (!hasAuth(plat)) {
+        Object.assign(DASH_DATA[plat], emptyDash(plat));
+        continue;
+      }
+      try {
+        const selected = preferredAccount(plat, DASH_DATA[plat]?.account);
+        const qs = new URLSearchParams({ platform: plat });
+        if (selected?.id) qs.set('accountId', selected.id);
+        else if (selected?.name) qs.set('accountName', selected.name);
+        const summary = await wbApi('dashboard/shortvideo-overview?' + qs.toString());
+        const empty = emptyDash(plat);
+        DASH_DATA[plat] = {
+          ...empty,
+          fans: String(summary.fans ?? 0),
+          following: String(summary.following ?? DASH_DATA[plat].following ?? 0),
+          messages: String(summary.messages ?? DASH_DATA[plat].messages ?? 0),
+          works: String(summary.works ?? 0),
+          snap: String(summary.snap ?? 0),
+          account: summary.accountName || selected?.name || DASH_DATA[plat].account,
+          accountId: summary.accountId || selected?.id || '',
+          bars: Array.isArray(summary.bars) && summary.bars.length === 7 ? summary.bars : empty.bars,
+          commentBars: Array.isArray(summary.commentBars) && summary.commentBars.length === 7 ? summary.commentBars : empty.bars,
+          rows: Array.isArray(summary.rows) ? summary.rows : [],
+          fansList: DASH_DATA[plat].fansList || [],
+          followingList: DASH_DATA[plat].followingList || [],
+          messageList: DASH_DATA[plat].messageList || [],
+        };
+        if (Array.isArray(summary.fanTrend) && summary.fanTrend.length) {
+          DASH_FANS_TREND[plat] = summary.fanTrend.map((n) => Number(n) || 0);
+        }
+      } catch (error) {
+        if (!silent) throw error;
+      }
+    }
+  }
+  async function syncCurrentDashAccount() {
+    const account = preferredAccount(dashPlat, DASH_DATA[dashPlat]?.account);
+    if (!account || !accountReady(account, dashPlat)) {
+      toast('当前账号没有可用登录态，请重新扫码');
+      await startPlatformLogin(dashPlat, 'qr');
+      return;
+    }
+    toast('正在同步「' + account.name + '」…');
+    try {
+      await ensureRuntime(true);
+      const result = await wbApi('dashboard/shortvideo-sync', {
+        method: 'POST',
+        body: JSON.stringify({ accountId: account.id, accountName: account.name, platform: dashPlat }),
+      });
+      DASH_DATA[dashPlat].account = account.name;
+      DASH_DATA[dashPlat].accountId = account.id;
+      await refreshLiveAccounts(true);
+      await refreshDashOverview(true);
+      dashRender();
+      toast(result.message || ('同步完成：' + (result.synced || 0) + ' 条'));
+    } catch (error) {
+      const msg = error.message || '';
+      toast('同步失败：' + msg);
+      if (/登录态|Cookie|扫码|NO_COOKIE/i.test(msg)) await startPlatformLogin(dashPlat, 'qr');
+    }
+  }
+  async function loadDashSocial(kind, forceSync) {
+    const account = preferredAccount(dashPlat, DASH_DATA[dashPlat]?.account);
+    if (!account || !accountReady(account, dashPlat)) {
+      toast('当前账号没有可用登录态，请重新扫码');
+      return;
+    }
+    const listKey = kind === 'fans' ? 'fansList' : kind === 'following' ? 'followingList' : 'messageList';
+    const countKey = kind === 'fans' ? 'fans' : kind === 'following' ? 'following' : 'messages';
+    try {
+      await ensureRuntime(true);
+      let data = await wbApi(`dashboard/shortvideo-social?accountId=${encodeURIComponent(account.id)}&kind=${encodeURIComponent(kind)}`);
+      let items = Array.isArray(data.items) ? data.items : (data[kind] || []);
+      if (forceSync || !items.length) {
+        toast(kind === 'fans' ? '正在同步粉丝列表…' : kind === 'following' ? '正在同步关注列表…' : '正在同步私信…');
+        const synced = await wbApi('dashboard/shortvideo-social', {
+          method: 'POST',
+          body: JSON.stringify({ accountId: account.id, kinds: [kind === 'fans' ? 'fans' : kind === 'following' ? 'following' : 'messages'] }),
+        });
+        items = synced[kind] || synced.items || [];
+        if (synced.counts?.[kind] != null) DASH_DATA[dashPlat][countKey] = String(synced.counts[kind]);
+        toast(synced.message || '同步完成');
+      }
+      DASH_DATA[dashPlat][listKey] = items;
+      if (kind === 'fans' && items.length) DASH_DATA[dashPlat].fans = String(Math.max(Number(DASH_DATA[dashPlat].fans || 0), items.length));
+      if (kind === 'following') DASH_DATA[dashPlat].following = String(items.length);
+      if (kind === 'messages') DASH_DATA[dashPlat].messages = String(items.length);
+      dashRender();
+    } catch (error) {
+      toast('关系数据同步失败：' + error.message);
+    }
+  }
+  let dashMonitorFilter = { q: '', status: '全部状态', monitorId: '', from: '', to: '', recordQ: '' };
+  let dashMonitorRaw = { douyin: [], shipinhao: [], xiaohongshu: [], kuaishou: [] };
+  let dashMonitorRecords = { works: [], comments: [] };
+  function dashMonEscape(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  function dashMonPrettyTitle(raw) {
+    const t = String(raw || '').trim();
+    if (!t) return '未命名目标';
+    if (/^https?:\/\//i.test(t)) {
+      try {
+        const u = new URL(t);
+        const parts = u.pathname.replace(/\/+$/, '').split('/').filter(Boolean);
+        const last = parts[parts.length - 1] || u.hostname;
+        return last.length > 32 ? last.slice(0, 32) + '…' : last;
+      } catch (_) { /* fallthrough */ }
+    }
+    return t.length > 36 ? t.slice(0, 36) + '…' : t;
+  }
+  function dashMonShortId(raw) {
+    const t = String(raw || '').trim();
+    if (!t) return '';
+    if (t.length <= 40) return t;
+    return t.slice(0, 16) + '…' + t.slice(-10);
+  }
+  function dashMonInitial(title) {
+    const t = String(title || '').trim();
+    if (!t) return '监';
+    const ch = Array.from(t.replace(/^https?:\/\//i, ''))[0] || '监';
+    return /[a-z]/i.test(ch) ? ch.toUpperCase() : ch;
+  }
+  /** ISO/UTC → 本地时间显示（避免把 05:45Z 直接显示成早上 5 点） */
+  function dashMonFmtTime(raw) {
+    if (!raw) return '';
+    const d = new Date(raw);
+    if (Number.isNaN(d.getTime())) {
+      return String(raw).slice(0, 16).replace('T', ' ');
+    }
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+  function mapMonitorRow(i) {
+    const rawTitle = i.displayName || i.target || '未命名目标';
+    const title = dashMonPrettyTitle(rawTitle);
+    return [
+      title,
+      i.note || i.accountName || '本机监控',
+      String(i.workCount || 0),
+      i.interval || '每 10 分钟',
+      '',
+      i.lastScanAt ? dashMonFmtTime(i.lastScanAt) : '尚未扫描',
+      i.status || '监控中',
+      i.id,
+      i.target || '',
+      i.lastError || '',
+      rawTitle,
+    ];
+  }
+  async function refreshDashMonitors(silent) {
+    try {
+      await ensureRuntime(true);
+      const qs = new URLSearchParams({ platform: dashPlat });
+      if (dashMonitorFilter.q) qs.set('q', dashMonitorFilter.q);
+      if (dashMonitorFilter.status && dashMonitorFilter.status !== '全部状态') qs.set('status', dashMonitorFilter.status);
+      const items = await wbApi('dashboard/shortvideo-monitors?' + qs.toString());
+      const list = Array.isArray(items) ? items : [];
+      dashMonitorRaw[dashPlat] = list;
+      DASH_MONITORS[dashPlat] = list.filter(i => i.type !== 'comment').map(mapMonitorRow);
+      DASH_COMMENT_MONITORS[dashPlat] = list.filter(i => i.type === 'comment').map(mapMonitorRow);
+      if (dashMonitorView === 'records') await refreshDashMonitorRecords(true);
+    } catch (error) {
+      if (!silent) toast('读取监控失败：' + error.message);
+    }
+  }
+  async function refreshDashMonitorRecords(silent) {
+    try {
+      await ensureRuntime(true);
+      const qs = new URLSearchParams({ platform: dashPlat });
+      if (dashMonitorFilter.monitorId) qs.set('monitorId', dashMonitorFilter.monitorId);
+      if (dashMonitorFilter.recordQ) qs.set('q', dashMonitorFilter.recordQ);
+      if (dashMonitorFilter.from) qs.set('from', dashMonitorFilter.from);
+      if (dashMonitorFilter.to) qs.set('to', dashMonitorFilter.to);
+      if (dashMonitorTab === 'comment') {
+        dashMonitorRecords.comments = await wbApi('dashboard/shortvideo-monitor-comments?' + qs.toString());
+      } else {
+        dashMonitorRecords.works = await wbApi('dashboard/shortvideo-monitor-contents?' + qs.toString());
+      }
+    } catch (error) {
+      if (!silent) toast('读取监控记录失败：' + error.message);
+    }
+  }
+  function downloadCsv(filename, csv) {
+    const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename || 'export.csv';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  async function dashExportReport(kind) {
+    try {
+      await ensureRuntime(true);
+      const account = preferredAccount(dashPlat, DASH_DATA[dashPlat]?.account);
+      const qs = new URLSearchParams({ platform: dashPlat, kind: kind || 'works' });
+      if (account?.id) qs.set('accountId', account.id);
+      const data = await wbApi('dashboard/shortvideo-export?' + qs.toString());
+      if (!data?.csv) { toast('暂无可导出数据'); return; }
+      downloadCsv(data.filename || 'report.csv', data.csv);
+      toast('已导出 ' + (data.filename || '报告'));
+    } catch (error) {
+      toast('导出失败：' + error.message);
+    }
+  }
+  let dashEditingId = null;
+  let dashPendingDeleteId = null;
+  async function dashRunMonitor(id) {
+    if (!id) { toast('缺少监控 ID'); return; }
+    toast('正在抓取，请稍候…');
+    try {
+      await ensureRuntime(true);
+      const result = await wbApi('dashboard/shortvideo-monitors', {
+        method: 'POST',
+        body: JSON.stringify({ op: 'run-now', id }),
+      });
+      await refreshDashMonitors(true);
+      dashRender();
+      toast(result.message || `抓取完成：新增作品 ${result.newWorks || 0} · 评论 ${result.newComments || 0}`);
+    } catch (error) {
+      toast('抓取失败：' + error.message);
+    }
+  }
+  async function dashToggleMonitor(id) {
+    if (!id) { toast('缺少监控 ID'); return; }
+    try {
+      await ensureRuntime(true);
+      const item = await wbApi('dashboard/shortvideo-monitors', {
+        method: 'POST',
+        body: JSON.stringify({ op: 'toggle', id }),
+      });
+      await refreshDashMonitors(true);
+      dashRender();
+      toast(item.status === '已暂停' ? '已暂停监控' : '已恢复监控');
+    } catch (error) {
+      toast('操作失败：' + error.message);
+    }
+  }
+  function dashAskDeleteMonitor(id) {
+    if (!id) { toast('缺少监控 ID'); return; }
+    dashPendingDeleteId = id;
+    dashEditingId = null;
+    const mask = document.getElementById('dashMonitorMask');
+    if (!mask) { toast('删除面板未就绪，请刷新页面'); return; }
+    dashRender();
+    setTimeout(() => {
+      document.getElementById('dashMonitorMask')?.classList.add('show');
+      document.getElementById('dashMonitorDeletePanel')?.scrollIntoView({ block: 'nearest' });
+    }, 0);
+  }
+  async function dashConfirmDeleteMonitor() {
+    const id = dashPendingDeleteId;
+    if (!id) return;
+    try {
+      await ensureRuntime(true);
+      await wbApi('dashboard/shortvideo-monitors', {
+        method: 'POST',
+        body: JSON.stringify({ op: 'delete', id }),
+      });
+      dashPendingDeleteId = null;
+      dashCloseMonitor();
+      await refreshDashMonitors(true);
+      dashRender();
+      toast('监控已删除');
+    } catch (error) {
+      toast('删除失败：' + error.message);
+    }
+  }
+  async function dashDeleteMonitor(id) {
+    dashAskDeleteMonitor(id);
+  }
+  function dashEditMonitor(id) {
+    const item = (dashMonitorRaw[dashPlat] || []).find((row) => String(row.id) === String(id));
+    if (!item) { toast('未找到监控'); return; }
+    dashEditingId = item.id;
+    dashPendingDeleteId = null;
+    dashRender();
+    setTimeout(() => {
+      const mask = document.getElementById('dashMonitorMask');
+      if (!mask) { toast('编辑面板未就绪，请刷新页面'); return; }
+      mask.classList.add('show');
+      const target = document.getElementById('dashMonitorTarget');
+      const note = document.getElementById('dashMonitorNote');
+      const interval = document.getElementById('dashMonitorInterval');
+      const account = document.getElementById('dashMonitorAccount');
+      const recent = document.getElementById('dashMonitorRecent');
+      if (target) target.value = item.target || '';
+      if (note) note.value = item.note || '';
+      if (interval && item.interval) interval.value = item.interval;
+      if (account && item.accountName) account.value = item.accountName;
+      if (recent && item.recentCount) recent.value = item.recentCount;
+      target?.focus();
+    }, 0);
+  }
+  function dashHandleMonitorClick(event) {
+    const btn = event.target.closest('[data-mon-act]');
+    if (!btn || !document.getElementById('dashRoot')?.contains(btn)) return;
+    event.preventDefault();
+    const act = btn.getAttribute('data-mon-act');
+    const id = btn.getAttribute('data-mon-id') || btn.closest('[data-mon-id]')?.getAttribute('data-mon-id') || '';
+    if (act === 'run') return void dashRunMonitor(id);
+    if (act === 'edit') return void dashEditMonitor(id);
+    if (act === 'toggle') return void dashToggleMonitor(id);
+    if (act === 'delete') return void dashAskDeleteMonitor(id);
+    if (act === 'confirm-delete') return void dashConfirmDeleteMonitor();
+    if (act === 'cancel-delete') {
+      dashPendingDeleteId = null;
+      dashCloseMonitor();
+      dashRender();
+      return;
+    }
+    if (act === 'create') {
+      dashEditingId = null;
+      dashPendingDeleteId = null;
+      dashRender();
+      setTimeout(() => document.getElementById('dashMonitorMask')?.classList.add('show'), 0);
+    }
+  }
+  if (!window.__dashMonClickBound) {
+    window.__dashMonClickBound = true;
+    document.addEventListener('click', dashHandleMonitorClick);
+  }
+  function dashApplyMonitorFilter() {
+    const q = document.getElementById('dashMonSearch')?.value?.trim() || '';
+    const status = document.getElementById('dashMonStatus')?.value || '全部状态';
+    dashMonitorFilter.q = q;
+    dashMonitorFilter.status = status;
+    refreshDashMonitors(true).finally(() => dashRender());
+  }
+  function dashApplyRecordFilter() {
+    dashMonitorFilter.monitorId = document.getElementById('dashRecMonitor')?.value || '';
+    dashMonitorFilter.from = document.getElementById('dashRecFrom')?.value || '';
+    dashMonitorFilter.to = document.getElementById('dashRecTo')?.value || '';
+    dashMonitorFilter.recordQ = document.getElementById('dashRecSearch')?.value?.trim() || '';
+    refreshDashMonitorRecords(true).finally(() => dashRender());
+  }
+  function dashClearRecordFilter() {
+    dashMonitorFilter.monitorId = '';
+    dashMonitorFilter.from = '';
+    dashMonitorFilter.to = '';
+    dashMonitorFilter.recordQ = '';
+    refreshDashMonitorRecords(true).finally(() => dashRender());
+  }
+  window.dashRunMonitor = dashRunMonitor;
+  window.dashToggleMonitor = dashToggleMonitor;
+  window.dashDeleteMonitor = dashDeleteMonitor;
+  window.dashEditMonitor = dashEditMonitor;
+  window.dashExportReport = dashExportReport;
+  window.dashApplyMonitorFilter = dashApplyMonitorFilter;
+  window.dashApplyRecordFilter = dashApplyRecordFilter;
+  window.dashClearRecordFilter = dashClearRecordFilter;
+  window.refreshDashMonitors = refreshDashMonitors;
+  window.refreshDashMonitorRecords = refreshDashMonitorRecords;
+  window.startPlatformLogin = startPlatformLogin;
+  window.completePlatformLogin = completePlatformLogin;
+  window.closeAuthLoginPanel = closeAuthLoginPanel;
+  window.syncCurrentDashAccount = syncCurrentDashAccount;
+  window.loadDashSocial = loadDashSocial;
+  async function enterLiveModule(name) {
+    try {
+      await refreshLiveAccounts(true);
+      if (name === 'publish' && typeof refreshPublishTasks === 'function') await refreshPublishTasks(true);
+      if (name === 'dash') {
+        await refreshDashOverview(true);
+        await refreshDashMonitors(true);
+      }
+    } catch (error) {
+      toast('无法准备发布/看板运行时：' + error.message);
+    }
+    if (name === 'dash') dashRender();
+    if (name === 'publish') vpRender();
+  }
   function switchPage(name) {
     document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
     document.getElementById('page-' + name).classList.add('active');
     document.querySelectorAll('.nav-tab').forEach(t => t.classList.toggle('active', t.dataset.page === name));
-    if (name === 'dash') dashRender();
+    if (name === 'publish' || name === 'dash') enterLiveModule(name);
     window.scrollTo({ top: 0 });
   }
 
-  // ===== 数据看板（五平台数据 / 监控 / 账号） =====
+  // ===== 数据看板（需授权后才展示真实/空数据） =====
   let dashPlat = 'douyin', dashView = 'data', dashMonitorTab = 'work', dashMonitorView='targets', dashAccountTab = 'works', dashAccountOpen = false;
   const DASH_DATA = {
-    douyin: { fans:'7', works:'24', snap:'4', account:'数乘科技', days:['11-17','11-18','11-19','11-20','11-21','11-22','11-23'], bars:[0,0,7,7,0,0,0], rows:[['EasyAIOS - Token用量管理 月底会议上，一句“因区这笔AI费用，明明呢？”','3','0','0'],['数乘·诊台省——您的专属临床AI漫展的医生办公室🫠，还有','17','0','0'],['催方案？48小时要结果？明早9点要交报告😏，23条','12','2','1'],['公共算力平台培训UI08-插件市场与连接器市场 智能体和技能解决','10','1','0'],['智慧园区一体化智能运营体系 城市空间规划如何连接园区运营，再','39','3','0'],['智能体与技能：让专业经验变成可复用的智能能力 智能体和技能怎','31','1','0'],['私域部署：AI才真正属于你 参会9月9日，Palantir','20','2','1'],['公共算力平台培训第六期-数据集：从业务数据可复用资产 数据','13','2','0']] },
-    shipinhao: { fans:'128', works:'18', snap:'6', account:'数乘科技 · 视频号', days:['11-17','11-18','11-19','11-20','11-21','11-22','11-23'], bars:[1,2,5,3,4,2,6], rows:[['COPD 演示视频 · 竖屏精华版','356','21','8'],['EasyWork 2.0 培训导览','284','17','5'],['一站式智能体工作流实践','198','12','4'],['数据接入与临床决策','162','9','2']] },
-    xiaohongshu: { fans:'2,431', works:'32', snap:'9', account:'数乘科技 · 小红书', days:['11-17','11-18','11-19','11-20','11-21','11-22','11-23'], bars:[3,4,2,8,6,5,4], rows:[['2026 智能体运营指南 · 图文版','2,104','86','31'],['AI 工作流实操 · 9 图速览','1,842','72','28'],['EasyAIOS 功能更新图文','1,236','54','19']] },
-    bilibili: { fans:'3,208', works:'16', snap:'5', account:'数乘科技官方', days:['11-17','11-18','11-19','11-20','11-21','11-22','11-23'], bars:[1,2,3,4,3,5,4], rows:[['COPD 智能体：从数据到临床决策','3,820','142','38'],['EasyWork 2.0 功能全解析','2,460','91','27'],['智能体工作流编排 · 技术长文','1,180','56','14']] },
-    kuaishou: { fans:'864', works:'21', snap:'7', account:'数乘科技 · 快手', days:['11-17','11-18','11-19','11-20','11-21','11-22','11-23'], bars:[2,3,4,3,6,5,8], rows:[['切换成本痛点短片 · 快手版','683','34','12'],['Easy系列口播稿 Vol.14','512','27','9'],['产品体验直播回放剪辑','438','22','7']] }
+    douyin: emptyDash('douyin'),
+    shipinhao: emptyDash('shipinhao'),
+    xiaohongshu: emptyDash('xiaohongshu'),
+    kuaishou: emptyDash('kuaishou'),
   };
-  const DASH_MONITORS = { douyin:[['数乘科技','账号·数乘科技','24','6 小时','全部下载','2026/11/23 08:37:38','监控中']], shipinhao:[['数乘科技','视频号账号','18','12 小时','深度下载','2026/11/23 09:12:10','监控中']], xiaohongshu:[['数乘科技','品牌笔记','32','1 天','全部下载','2026/11/22 18:20:00','监控中']], bilibili:[['数乘科技','官方账号','16','12 小时','上限下载','2026/11/23 07:45:00','监控中']], kuaishou:[['数乘科技','快手账号','21','6 小时','全部下载','2026/11/23 09:10:00','监控中']] };
-  const DASH_COMMENT_MONITORS = { douyin:[], shipinhao:[], xiaohongshu:[], bilibili:[], kuaishou:[] };
-  const DASH_WORKS = [['规则写在谁手里？如果规则只听得见强者的声音，它会把谁写成标准。','视频','2026/11/20','失败'],['EasyAIOS - Token用量管理 月底会议上，一句因区这笔AI费用','视频','2026/11/19','已下载']];
+  const DASH_MONITORS = { douyin:[], shipinhao:[], xiaohongshu:[], kuaishou:[] };
+  const DASH_COMMENT_MONITORS = { douyin:[], shipinhao:[], xiaohongshu:[], kuaishou:[] };
+  const DASH_WORKS = [];
   function dashPlatData(){ return DASH_DATA[dashPlat]; }
-  // 各平台近 30 天粉丝趋势（模拟，末值与当前粉丝一致）
   const DASH_FANS_TREND = {
-    douyin:[4.2,4.5,4.4,4.9,5.2,5.0,5.7,5.5,6.1,5.9,6.4,6.3,6.7,6.8,7.0],
-    shipinhao:[92,95,94,101,105,103,110,108,114,116,120,119,124,126,128],
-    xiaohongshu:[1820,1875,1860,1930,1990,1975,2050,2080,2140,2180,2230,2280,2340,2385,2431],
-    bilibili:[2450,2510,2490,2580,2660,2630,2720,2780,2850,2910,2970,3040,3110,3160,3208],
-    kuaishou:[610,628,620,650,672,665,695,712,738,752,780,796,820,842,864]
+    douyin: emptyTrend(),
+    shipinhao: emptyTrend(),
+    xiaohongshu: emptyTrend(),
+    kuaishou: emptyTrend(),
   };
-  function dashFmtFans(k,v){ return k==='douyin' ? Number(v).toFixed(1)+' 万' : Number(v).toLocaleString(); }
+  function dashFmtFans(k,v){ const n=Number(v)||0; return n>=10000 ? (n/10000).toFixed(1)+' 万' : n.toLocaleString(); }
   function dashTrendHtml(k){
     const arr=DASH_FANS_TREND[k]||DASH_FANS_TREND.douyin, n=arr.length;
     const mn=Math.min.apply(null,arr), mx=Math.max.apply(null,arr), rg=(mx-mn)||1;
@@ -1899,42 +2691,228 @@
     document.querySelectorAll('#dashRoot .dash-plat-acc.open').forEach(b=>b.classList.remove('open'));
     if(willOpen)btn.classList.add('open');
   }
-  function dashChoosePlatAcc(k,name){
-    DASH_DATA[k].account=name; dashRender(); toast(VP_PLATS[k].name+' 已切换到 '+name+'（演示）');
+  async function dashChoosePlatAcc(k,name){
+    DASH_DATA[k].account=name;
+    const acc=preferredAccount(k, name);
+    DASH_DATA[k].accountId=acc?.id||'';
+    dashPlat=k;
+    try {
+      await refreshDashOverview(true);
+    } catch (_) {}
+    dashRender();
+    toast(VP_PLATS[k].name+' 已切换到 '+name);
   }
   function dashToggleAccount(){ const e=document.getElementById('dashAccountWrap'); if(!e)return; e.classList.toggle('open'); }
-  function dashChooseAccount(name){ DASH_DATA[dashPlat].account=name; dashRender(); toast('已切换到 '+name+'（演示）'); }
-  function dashSetView(v){ dashView=v; dashRender(); }
-  function dashSetMonitorTab(v){ dashMonitorTab=v; dashMonitorView='targets'; dashRender(); }
-  function dashSetMonitorView(v){ dashMonitorView=v; dashRender(); }
-  function dashSetAccountTab(v){ dashAccountTab=v; dashRender(); }
-  function dashOpenMonitor(){ dashView='monitor'; dashMonitorTab='work'; dashRender(); setTimeout(()=>document.getElementById('dashMonitorMask')?.classList.add('show'),0); }
-  function dashCloseMonitor(){ document.getElementById('dashMonitorMask')?.classList.remove('show'); }
-  function dashSaveMonitor(){ dashCloseMonitor(); toast('监控任务已创建（演示）'); }
+  async function dashChooseAccount(name){
+    DASH_DATA[dashPlat].account=name;
+    const acc=preferredAccount(dashPlat, name);
+    DASH_DATA[dashPlat].accountId=acc?.id||'';
+    try { await refreshDashOverview(true); } catch (_) {}
+    dashRender();
+    toast('已切换到 '+name);
+  }
+  function openDashAccountManager(){
+    dashView='account';
+    dashRender();
+    toast('可在此切换已授权账号；需要换号时再点「重新授权」');
+  }
+  window.dashChoosePlatAcc = dashChoosePlatAcc;
+  window.dashChooseAccount = dashChooseAccount;
+  window.openDashAccountManager = openDashAccountManager;
+  function dashSetView(v){ dashView=v; if(v==='monitor') refreshDashMonitors(true).finally(()=>dashRender()); else dashRender(); }
+  function dashSetMonitorTab(v){ dashMonitorTab=v; dashMonitorView='targets'; refreshDashMonitors(true).finally(()=>dashRender()); }
+  function dashSetMonitorView(v){
+    dashMonitorView=v;
+    if(v==='records') refreshDashMonitorRecords(true).finally(()=>dashRender());
+    else dashRender();
+  }
+  function dashSetAccountTab(v){
+    dashAccountTab=v;
+    dashRender();
+    if (v === 'fans' || v === 'follow' || v === 'message') {
+      const kind = v === 'fans' ? 'fans' : v === 'follow' ? 'following' : 'messages';
+      loadDashSocial(kind, false);
+    }
+  }
+  function dashOpenMonitor(){ dashView='monitor'; dashMonitorTab='work'; refreshDashMonitors(true).finally(()=>{ dashRender(); setTimeout(()=>document.getElementById('dashMonitorMask')?.classList.add('show'),0); }); }
+  function dashCloseMonitor(){
+    document.getElementById('dashMonitorMask')?.classList.remove('show');
+    dashEditingId = null;
+    dashPendingDeleteId = null;
+  }
+  async function dashSaveMonitor(){
+    if (!hasAuth(dashPlat)) {
+      toast('请先授权当前平台账号');
+      await startPlatformLogin(dashPlat, 'qr');
+      return;
+    }
+    const target = document.getElementById('dashMonitorTarget')?.value?.trim() || '';
+    const note = document.getElementById('dashMonitorNote')?.value?.trim() || '';
+    const accountName = document.getElementById('dashMonitorAccount')?.value || DASH_DATA[dashPlat]?.account || '';
+    const interval = document.getElementById('dashMonitorInterval')?.value || '每 10 分钟';
+    if (!target) { toast('请填写监控目标'); return; }
+    const recentCount = document.getElementById('dashMonitorRecent')?.value || '最近 20 条';
+    const editingId = dashEditingId;
+    try {
+      toast(editingId ? '正在保存修改…' : '正在保存并首次抓取…');
+      await ensureRuntime(true);
+      let saved;
+      if (editingId) {
+        saved = await wbApi('dashboard/shortvideo-monitors', {
+          method: 'POST',
+          body: JSON.stringify({
+            op: 'update',
+            id: editingId,
+            target,
+            note,
+            accountName,
+            interval,
+            recentCount,
+          }),
+        });
+      } else {
+        saved = await wbApi('dashboard/shortvideo-monitors', {
+          method: 'POST',
+          body: JSON.stringify({
+            platform: dashPlat,
+            type: dashMonitorTab === 'comment' ? 'comment' : 'work',
+            target,
+            note,
+            accountName,
+            interval,
+            recentCount,
+            runNow: true,
+          }),
+        });
+      }
+      dashCloseMonitor();
+      await refreshDashMonitors(true);
+      dashRender();
+      if (editingId) {
+        toast('监控已更新');
+      } else {
+        const scanMsg = saved.scan?.message || '';
+        toast(scanMsg ? ('已创建监控 · ' + scanMsg) : '监控已创建');
+      }
+    } catch (error) {
+      toast('保存监控失败：' + error.message);
+    }
+  }
+  window.dashSaveMonitor = dashSaveMonitor;
+  window.dashSetAccountTab = dashSetAccountTab;
   function dashRender(){
     const root=document.getElementById('dashRoot'); if(!root || typeof VP_PLATS==='undefined') return;
     const P=VP_PLATS[dashPlat], d=dashPlatData(); root.style.setProperty('--dash-plat',P.color); root.style.setProperty('--dash-soft',P.soft);
+    if (!hasAuth(dashPlat)) {
+      const platformHtml=VP_KEYS.map(k=>{const p=VP_PLATS[k];return `<div class="dash-platform ${k===dashPlat?'active':''}" style="--pc:${p.color};--pcs:${p.soft}" onclick="dashPlat='${k}';dashRender()"><span class="dash-platform-ico">${p.ico}</span><span class="dash-platform-body"><span class="dash-platform-name">${p.name}</span><span class="dash-plat-acc">未登录</span></span></div>`}).join('');
+      root.innerHTML=`<div class="dash-v2"><div class="dash-v2-head"><div><div class="dash-v2-title">${P.ico} ${P.name}数据中心</div><div class="dash-v2-sub">需先授权平台账号后才能查看真实数据</div></div></div><div class="dash-platforms">${platformHtml}</div>${authGateHtml('dash', dashPlat)}</div>`;
+      return;
+    }
     const dashTitle = dashView==='data' ? P.name+'数据中心' : dashView==='monitor' ? P.name+'监控中心' : P.name+'账号中心';
-    const dashSub   = dashView==='data' ? '多平台工作台 · 数据采集、作品监控与账号管理' : dashView==='monitor' ? '追踪关注的创作者，检查采集进度与新作品' : '本账号的作品、关系与授权管理';
-    const platformHtml=VP_KEYS.map(k=>{const p=VP_PLATS[k],x=DASH_DATA[k];return `<div class="dash-platform ${k===dashPlat?'active':''}" style="--pc:${p.color};--pcs:${p.soft}" onclick="dashPlat='${k}';dashAccountTab='works';dashMonitorView='targets';dashRender()"><span class="dash-platform-ico">${p.ico}</span><span class="dash-platform-body"><span class="dash-platform-name">${p.name}</span><span class="dash-plat-acc" onclick="event.stopPropagation();dashTogglePlatAcc(event,'${k}')">${x.account}<b>⌄</b><span class="dash-plat-acc-menu" onclick="event.stopPropagation()">${p.accounts.map(a=>`<button class="${a===x.account?'cur':''}" onclick="dashChoosePlatAcc('${k}','${a}')">${a}</button>`).join('')}</span></span></span></div>`}).join('');
+    const dashSub   = dashView==='data' ? '已授权账号 · 仅展示本机同步到的真实数据' : dashView==='monitor' ? '本账号作品健康与异常' : '本账号作品与授权管理';
+    const platformHtml=VP_KEYS.map(k=>{const p=VP_PLATS[k],x=DASH_DATA[k];const menu=p.accounts.length?`<span class="dash-plat-acc" onclick="event.stopPropagation();dashTogglePlatAcc(event,'${k}')">${x.account}<b>⌄</b><span class="dash-plat-acc-menu" onclick="event.stopPropagation()">${p.accounts.map(a=>`<button class="${a===x.account?'cur':''}" onclick="dashChoosePlatAcc('${k}','${a}')">${a}</button>`).join('')}</span></span>`:`<span class="dash-plat-acc">未登录</span>`;return `<div class="dash-platform ${k===dashPlat?'active':''}" style="--pc:${p.color};--pcs:${p.soft}" onclick="dashPlat='${k}';dashAccountTab='works';dashMonitorView='targets';dashRender()"><span class="dash-platform-ico">${p.ico}</span><span class="dash-platform-body"><span class="dash-platform-name">${p.name}</span>${menu}</span></div>`}).join('');
     root.innerHTML=`<div class="dash-v2">
-      <div class="dash-v2-head"><div><div class="dash-v2-title">${P.ico} ${dashTitle}</div><div class="dash-v2-sub">${dashSub}</div></div><div class="dash-v2-actions"><button class="tool-btn" onclick="toast('数据看板已刷新（演示）')">↻</button></div></div>
+      <div class="dash-v2-head"><div><div class="dash-v2-title">${P.ico} ${dashTitle}</div><div class="dash-v2-sub">${dashSub}</div></div><div class="dash-v2-actions"><button class="tool-btn" onclick="enterLiveModule('dash')">↻</button><button class="tool-btn" onclick="syncCurrentDashAccount()">⇩ 同步数据</button><button class="tool-btn" onclick="startPlatformLogin(dashPlat,'qr')">＋ 授权账号</button></div></div>
       <div class="dash-platforms">${platformHtml}</div>
       <div class="dash-tabs"><button class="dash-tab ${dashView==='data'?'active':''}" aria-selected="${dashView==='data'}" onclick="dashSetView('data')">数据</button><button class="dash-tab ${dashView==='monitor'?'active':''}" aria-selected="${dashView==='monitor'}" onclick="dashSetView('monitor')">监控</button><button class="dash-tab ${dashView==='account'?'active':''}" aria-selected="${dashView==='account'}" onclick="dashSetView('account')">账号</button></div>
       ${dashView==='data'?dashDataHtml(P,d):dashView==='monitor'?dashMonitorHtml(P):dashAccountHtml(P,d)}
     </div>${dashView==='monitor'?dashMonitorModal(P):''}`;
   }
-  function dashDataHtml(P,d){ return `<div class="dash-data-top"><div class="dash-panel"><div class="dash-panel-head"><div><div class="dash-panel-title">⚡ 近 7 天采集</div><div class="dash-panel-sub">每日新增作品与评论数据</div></div><div class="dash-legend"><span>作品</span><span class="comment">评论</span></div></div><div class="dash-panel-body"><div class="dash-bars">${d.days.map((day,i)=>`<div class="dash-bar-col" onclick="toast('${day} 数据：作品 ${d.bars[i]} 条（演示）')"><div class="dash-bars-stack"><i class="dash-bar" style="height:${Math.max(4,d.bars[i]*13)}px"></i><i class="dash-bar comment" style="height:${Math.max(4,Math.round(d.bars[i]*7))}px"></i></div><span class="dash-bar-label">${day}</span></div>`).join('')}</div><div class="dash-chart-foot"><span>▸ 查看每日数据</span><span>更新于今天 09:30</span></div></div></div><div class="dash-panel"><div class="dash-panel-head"><div><div class="dash-panel-title">快捷操作</div><div class="dash-panel-sub">常用入口</div></div></div><div class="dash-panel-body"><div class="dash-quick-list"><button class="dash-quick" onclick="dashSetView('account')"><span class="dash-quick-ico">♙</span><span><b>管理平台账号</b><small>登录、检查状态与配置代理</small></span><span>›</span></button><button class="dash-quick" onclick="dashOpenMonitor()"><span class="dash-quick-ico">◎</span><span><b>添加作品监控</b><small>设置目标与自动下载策略</small></span><span>›</span></button><button class="dash-quick" onclick="toast('监控报告已导出到本地（演示）')"><span class="dash-quick-ico">⇩</span><span><b>导出监控报告</b><small>导出当前平台作品、评论与趋势</small></span><span>›</span></button></div></div></div></div><div class="dash-section dash-panel"><div class="dash-panel-head"><div><div class="dash-panel-title">数据明细</div><div class="dash-panel-sub">${P.name} · 近 30 天表现</div></div><button class="tool-btn" onclick="toast('已刷新明细（演示）')">↻ 刷新</button></div><div class="dash-panel-body"><div class="dash-kpis"><div class="dash-kpi"><div class="dash-kpi-label">粉丝</div><div class="dash-kpi-value">${d.fans}</div></div><div class="dash-kpi"><div class="dash-kpi-label">作品数</div><div class="dash-kpi-value">${d.works}</div></div><div class="dash-kpi"><div class="dash-kpi-label">近30天快照</div><div class="dash-kpi-value">${d.snap}</div></div></div><div class="dash-kpi-label">粉丝趋势　<span style="float:right">近 30 天 · 悬停查看</span></div>${dashTrendHtml(dashPlat)}</div><div class="dash-detail"><table class="dash-table"><thead><tr><th>作品</th><th>播放</th><th>点赞</th><th>评论</th><th>状态</th></tr></thead><tbody>${d.rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>—</td></tr>`).join('')}</tbody></table></div></div>`; }
+  function dashDataHtml(P,d){ const rows=d.rows||[]; const commentBars=d.commentBars||d.bars||[]; const maxBar=Math.max(1,...(d.bars||[]),...(commentBars||[])); return `<div class="dash-data-top"><div class="dash-panel"><div class="dash-panel-head"><div><div class="dash-panel-title">⚡ 近 7 天采集</div><div class="dash-panel-sub">按作品发布时间统计（无新发则为空）· 悬停柱子可看数值</div></div><div class="dash-legend"><span>作品</span><span class="comment">评论</span></div></div><div class="dash-panel-body"><div class="dash-bars">${d.days.map((day,i)=>`<div class="dash-bar-col"><div class="dash-bar-tip"><b>${day}</b>作品 ${d.bars[i]||0}<br>评论 ${commentBars[i]||0}</div><div class="dash-bars-stack"><i class="dash-bar" style="height:${Math.max(4,Math.round(((d.bars[i]||0)/maxBar)*78))}px"></i><i class="dash-bar comment" style="height:${Math.max(4,Math.round(((commentBars[i]||0)/maxBar)*78))}px"></i></div><span class="dash-bar-label">${day}</span></div>`).join('')}</div><div class="dash-chart-foot"><span>展示本机已同步的真实数据</span><span>可点「同步数据」拉取</span></div></div></div><div class="dash-panel"><div class="dash-panel-head"><div><div class="dash-panel-title">快捷操作</div><div class="dash-panel-sub">常用入口</div></div></div><div class="dash-panel-body"><div class="dash-quick-list"><button class="dash-quick" onclick="openDashAccountManager()"><span class="dash-quick-ico">♙</span><span><b>管理平台账号</b><small>切换账号 / 重新授权</small></span><span>›</span></button><button class="dash-quick" onclick="dashSetView('monitor')"><span class="dash-quick-ico">◎</span><span><b>作品健康</b><small>查看本账号异常</small></span><span>›</span></button><button class="dash-quick" onclick="dashExportReport('works')"><span class="dash-quick-ico">⇩</span><span><b>导出报告</b><small>需先完成数据同步</small></span><span>›</span></button></div></div></div></div><div class="dash-section dash-panel"><div class="dash-panel-head"><div><div class="dash-panel-title">数据明细</div><div class="dash-panel-sub">${P.name} · ${d.account}</div></div><button class="tool-btn" onclick="enterLiveModule('dash')">↻ 刷新</button></div><div class="dash-panel-body"><div class="dash-kpis"><div class="dash-kpi"><div class="dash-kpi-label">粉丝</div><div class="dash-kpi-value">${d.fans}</div></div><div class="dash-kpi"><div class="dash-kpi-label">作品数</div><div class="dash-kpi-value">${d.works}</div></div><div class="dash-kpi"><div class="dash-kpi-label">近30天快照</div><div class="dash-kpi-value">${d.snap}</div></div></div><div class="dash-kpi-label">粉丝趋势　<span style="float:right">近 30 天</span></div>${dashTrendHtml(dashPlat)}</div><div class="dash-detail"><table class="dash-table"><thead><tr><th>作品</th><th>播放</th><th>点赞</th><th>评论</th><th>状态</th></tr></thead><tbody>${rows.length?rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>—</td></tr>`).join(''):'<tr><td colspan="5" style="text-align:center;color:var(--text-sub);padding:28px">暂无作品数据。授权后需完成作品同步才会出现。</td></tr>'}</tbody></table></div></div>`; }
   function dashMonitorHtml(P){
     const isWork=dashMonitorTab==='work', rows=(isWork?DASH_MONITORS:DASH_COMMENT_MONITORS)[dashPlat]||[];
     const recordTitle=isWork?'作品记录':'评论记录';
-    const records=isWork?DASH_WORKS:[];
-    const targetHtml=`<div class="dash-monitor-toolbar"><input placeholder="⌕ 搜索用户或成员名"><select><option>全部状态</option><option>监控中</option><option>已暂停</option></select><button class="tool-btn" onclick="toast('筛选已应用（演示）')">筛选与导出⌄</button></div><div style="overflow:auto"><div class="dash-monitor-row" style="background:#f8f9fc;color:var(--text-sub);font-size:11px"><span>${isWork?'用户':'监控作品'}</span><span>分组 / 标签</span><span>${isWork?'作品数':'已采评论'}</span><span>间隔</span><span>上次扫描</span><span>状态 / 操作</span></div>${rows.map(r=>`<div class="dash-monitor-row"><span><b>${r[0]}</b><small>${r[1]}</small></span><span>未分组</span><span>${r[2]}</span><span>${r[3]}</span><span>${r[5]}</span><span><em class="dash-status">● ${r[6]}</em><div class="dash-row-actions"><button onclick="toast('正在抓取（演示）')">立即抓取</button><button onclick="toast('已打开编辑（演示）')">编辑</button><button onclick="toast('已暂停任务（演示）')">暂停</button><button onclick="toast('已删除任务（演示）')">删除</button></div></span></div>`).join('')}</div>`;
-    const recordHtml=`<div class="dash-record-summary"><div><div style="font-weight:700">当前查看范围</div><div style="font-size:11px;color:var(--text-sub);margin-top:4px">全部监控任务 · 点击来源任务可单独查看${isWork?'作品':'评论'}记录</div></div><div style="display:flex;gap:7px"><button class="tool-btn" onclick="toast('返回任务列表（演示）')">返回任务列表</button><button class="tool-btn" onclick="toast('已清除筛选（演示）')">清除筛选</button></div></div><div class="dash-record-filters"><div><label>来源监控任务</label><select><option>全部监控任务</option><option>${rows[0]?.[0]||'暂无任务'}</option></select></div><div><label>抓取开始日期</label><input type="date"></div><div><label>抓取结束日期</label><input type="date"></div></div><div class="dash-monitor-toolbar"><input placeholder="⌕ 搜索${isWork?'作品描述 / ID':'评论内容 / 用户'}"><button class="tool-btn" onclick="toast('筛选与导出（演示）')">筛选与导出⌄</button></div><div style="overflow:auto"><div class="dash-record-row" style="background:#f8f9fc;color:var(--text-sub);font-weight:600"><span>□</span><span>${recordTitle}</span><span>类型</span><span>抓取 / 发布时间</span><span>数据</span><span>状态 / 操作</span></div>${records.map(r=>`<div class="dash-record-row"><span>□</span><span><b>${r[0]}</b><small>${r[1]}</small></span><span>视频</span><span>抓取入库<br>${r[2]}</span><span>♡ 0　◌ 0</span><span><em class="dash-status">● 已下载</em></span></div>`).join('')}${records.length?'':'<div class="dash-monitor-empty">暂无评论记录</div>'}</div>`;
-    return `<div class="dash-panel"><div class="dash-panel-head"><div><div class="dash-panel-title">${P.ico} ${isWork?'作品监控':'评论监控'}</div><div class="dash-panel-sub">${isWork?'追踪关注的创作者，检查采集进度与新作品':'持续采集目标作品的公开评论与互动变化'}</div></div><div style="display:flex;gap:8px"><button class="tool-btn" onclick="toast('已刷新监控列表（演示）')">↻</button><button class="tool-btn primary" onclick="document.getElementById('dashMonitorMask').classList.add('show')">＋ 新建监控</button></div></div><div class="dash-panel-body"><div class="dash-monitor-tabs"><button class="dash-monitor-tab ${isWork?'active':''}" onclick="dashSetMonitorTab('work')">作品监控</button><button class="dash-monitor-tab ${!isWork?'active':''}" onclick="dashSetMonitorTab('comment')">评论监控</button></div><div class="dash-monitor-view-tabs"><button class="dash-monitor-view-tab ${dashMonitorView==='targets'?'active':''}" onclick="dashSetMonitorView('targets')">监控目标</button><button class="dash-monitor-view-tab ${dashMonitorView==='records'?'active':''}" onclick="dashSetMonitorView('records')">${recordTitle}</button></div>${!isWork&&dashMonitorView==='targets'&&rows.length===0?'<div class="dash-monitor-empty"><b>暂无匹配的评论监控</b>添加作品或账号，开始收集新评论。<br><button class="tool-btn primary" style="margin-top:14px" onclick="document.getElementById(\'dashMonitorMask\').classList.add(\'show\')">＋ 新建</button></div>':dashMonitorView==='targets'?targetHtml:recordHtml}</div></div>`;
+    const records=isWork?(dashMonitorRecords.works||[]):(dashMonitorRecords.comments||[]);
+    const raw=(dashMonitorRaw[dashPlat]||[]).filter(i => isWork ? i.type!=='comment' : i.type==='comment');
+    const statusOpts=['全部状态','监控中','已暂停'].map(s=>`<option ${dashMonitorFilter.status===s?'selected':''}>${dashMonEscape(s)}</option>`).join('');
+    const targetRows = rows.length ? rows.map(r => {
+      const title = r[0] || '未命名目标';
+      const tag = r[1] || '未分组';
+      const status = r[6] || '监控中';
+      const id = r[7];
+      const target = r[8] || '';
+      const err = r[9] || '';
+      const fullTitle = r[10] || title;
+      const paused = status === '已暂停';
+      const statusClass = err ? 'is-error' : (paused ? 'is-paused' : '');
+      const statusLabel = err ? '异常' : status;
+      const shortId = dashMonShortId(target);
+      const idAttr = dashMonEscape(id);
+      return `<div class="dash-monitor-row" data-mon-id="${idAttr}">
+        <span class="dash-mon-user">
+          <span class="dash-mon-avatar" aria-hidden="true">${dashMonEscape(dashMonInitial(title))}</span>
+          <span class="dash-mon-user-body">
+            <b class="dash-mon-name" title="${dashMonEscape(fullTitle)}">${dashMonEscape(title)}</b>
+            ${shortId ? `<span class="dash-mon-id" title="${dashMonEscape(target)}">${dashMonEscape(shortId)}</span>` : ''}
+            ${err ? `<span class="dash-mon-err" title="${dashMonEscape(err)}" role="status">失败：${dashMonEscape(err)}</span>` : ''}
+          </span>
+        </span>
+        <span><span class="dash-mon-tag" title="${dashMonEscape(tag)}">${dashMonEscape(tag)}</span></span>
+        <span class="dash-mon-num">${dashMonEscape(r[2])}</span>
+        <span class="dash-mon-muted">${dashMonEscape(r[3])}</span>
+        <span class="dash-mon-muted">${dashMonEscape(r[5])}</span>
+        <span class="dash-mon-ops">
+          <em class="dash-status ${statusClass}"><i class="dot" aria-hidden="true"></i>${dashMonEscape(statusLabel)}</em>
+          <span class="dash-row-actions">
+            <button type="button" class="primary" data-mon-act="run" data-mon-id="${idAttr}">立即抓取</button>
+            <button type="button" data-mon-act="edit" data-mon-id="${idAttr}">编辑</button>
+            <button type="button" data-mon-act="toggle" data-mon-id="${idAttr}">${paused ? '恢复' : '暂停'}</button>
+            <button type="button" class="danger" data-mon-act="delete" data-mon-id="${idAttr}">删除</button>
+          </span>
+        </span>
+      </div>`;
+    }).join('') : `<div class="dash-monitor-empty"><b>暂无监控目标</b>当前平台已授权，可直接新建监控。创建后会自动按间隔扫描。<br><button class="tool-btn primary" style="margin-top:14px" data-mon-act="create">＋ 新建监控</button></div>`;
+    const targetHtml=`<div class="dash-monitor-toolbar"><input id="dashMonSearch" value="${dashMonEscape(dashMonitorFilter.q||'')}" placeholder="搜索用户或链接" aria-label="搜索用户或链接"><select id="dashMonStatus" aria-label="状态筛选">${statusOpts}</select><button class="tool-btn" onclick="dashApplyMonitorFilter()">筛选</button><button class="tool-btn" onclick="dashExportReport('monitors')">导出监控</button></div><div class="dash-monitor-table"><div class="dash-monitor-row is-head"><span>${isWork?'用户':'监控作品'}</span><span>分组 / 标签</span><span>${isWork?'作品数':'已采评论'}</span><span>间隔</span><span>上次扫描</span><span>状态 / 操作</span></div>${targetRows}</div>`;
+    const monOpts=`<option value="">全部监控任务</option>`+raw.map(i=>`<option value="${dashMonEscape(i.id)}" ${dashMonitorFilter.monitorId===i.id?'selected':''}>${dashMonEscape(dashMonPrettyTitle(i.displayName||i.target||i.id))}</option>`).join('');
+    const recordRows=isWork
+      ? records.map(r=>`<div class="dash-record-row"><span class="dash-mon-user-body"><b class="dash-mon-name" title="${dashMonEscape(r.title||'未命名')}">${dashMonEscape((r.title||'未命名').slice(0,40))}</b><span class="dash-mon-id" title="${dashMonEscape(r.id||'')}">${dashMonEscape(dashMonShortId(r.id||''))}</span></span><span class="dash-mon-tag">视频</span><span class="dash-mon-muted">${dashMonEscape(dashMonFmtTime(r.scannedAt)||'—')}<br>${r.createTime?dashMonEscape(new Date((r.createTime<1e12?r.createTime*1000:r.createTime)).toLocaleDateString()):''}</span><span class="dash-mon-muted">♡ ${r.diggCount||0}　◌ ${r.commentCount||0}　▷ ${r.playCount||0}</span><span><em class="dash-status"><i class="dot" aria-hidden="true"></i>已入库</em></span></div>`).join('')
+      : records.map(r=>`<div class="dash-record-row"><span class="dash-mon-user-body"><b class="dash-mon-name" title="${dashMonEscape(r.text||'（空评论）')}">${dashMonEscape((r.text||'（空评论）').slice(0,40))}</b><span class="dash-mon-id">${dashMonEscape(r.nickname||'')}</span></span><span class="dash-mon-tag">评论</span><span class="dash-mon-muted">${dashMonEscape(dashMonFmtTime(r.scannedAt)||'—')}</span><span class="dash-mon-muted">♡ ${r.diggCount||0}</span><span><em class="dash-status"><i class="dot" aria-hidden="true"></i>已入库</em></span></div>`).join('');
+    const recordHtml=`<div class="dash-record-summary"><div><div style="font-weight:700">当前查看范围</div><div style="font-size:11px;color:var(--text-sub);margin-top:4px">${dashMonitorFilter.monitorId?'指定监控任务':'全部监控任务'} · 共 ${records.length} 条</div></div><div style="display:flex;gap:7px;flex-wrap:wrap"><button class="tool-btn" onclick="dashSetMonitorView('targets')">返回任务列表</button><button class="tool-btn" onclick="dashClearRecordFilter()">清除筛选</button></div></div><div class="dash-record-filters"><div><label>来源监控任务</label><select id="dashRecMonitor">${monOpts}</select></div><div><label>抓取开始日期</label><input id="dashRecFrom" type="date" value="${dashMonEscape(dashMonitorFilter.from||'')}"></div><div><label>抓取结束日期</label><input id="dashRecTo" type="date" value="${dashMonEscape(dashMonitorFilter.to||'')}"></div></div><div class="dash-monitor-toolbar"><input id="dashRecSearch" value="${dashMonEscape(dashMonitorFilter.recordQ||'')}" placeholder="搜索${isWork?'作品描述 / ID':'评论内容 / 用户'}" aria-label="搜索记录"><button class="tool-btn" onclick="dashApplyRecordFilter()">筛选</button><button class="tool-btn" onclick="dashExportReport('${isWork?'monitor-contents':'monitor-comments'}')">导出记录</button></div><div class="dash-monitor-table"><div class="dash-record-row is-head"><span>${recordTitle}</span><span>类型</span><span>抓取 / 发布时间</span><span>数据</span><span>状态</span></div>${recordRows||`<div class="dash-monitor-empty">暂无${isWork?'作品':'评论'}记录。请先对监控目标执行「立即抓取」。</div>`}</div>`;
+    return `<div class="dash-panel"><div class="dash-panel-head"><div><div class="dash-panel-title">${P.ico} ${isWork?'作品监控':'评论监控'}</div><div class="dash-panel-sub">${isWork?'追踪创作者主页，发现并入库公开作品':'采集目标作品的公开评论'}</div></div><div style="display:flex;gap:8px"><button class="tool-btn" onclick="refreshDashMonitors(false).then(()=>dashRender())" aria-label="刷新监控">↻</button><button class="tool-btn primary" type="button" data-mon-act="create">＋ 新建监控</button></div></div><div class="dash-panel-body"><div class="dash-monitor-tabs" role="tablist"><button class="dash-monitor-tab ${isWork?'active':''}" role="tab" aria-selected="${isWork}" onclick="dashSetMonitorTab('work')">作品监控</button><button class="dash-monitor-tab ${!isWork?'active':''}" role="tab" aria-selected="${!isWork}" onclick="dashSetMonitorTab('comment')">评论监控</button></div><div class="dash-monitor-view-tabs" role="tablist"><button class="dash-monitor-view-tab ${dashMonitorView==='targets'?'active':''}" role="tab" aria-selected="${dashMonitorView==='targets'}" onclick="dashSetMonitorView('targets')">监控目标</button><button class="dash-monitor-view-tab ${dashMonitorView==='records'?'active':''}" role="tab" aria-selected="${dashMonitorView==='records'}" onclick="dashSetMonitorView('records')">${recordTitle}</button></div>${dashMonitorView==='targets'?targetHtml:recordHtml}</div></div>`;
   }
-  function dashAccountHtml(P,d){ const isVideo=P.name==='视频号'; const tabs=isVideo?[['works','▣ 我的作品',d.works]]:[['works','▣ 我的作品',d.works],['follow','♙ 关注','0'],['fans','♧ 粉丝',d.fans],['message','➤ 私信','0']]; const works=[['每一枚 Token，都有去处','✦','11-20','1.2万','386','52','02:18'],['私域部署：AI真正属于你','▣','11-18','8,640','291','37','01:36'],['公共算力平台使用教程','◈','11-15','6,312','204','18','03:42'],['EasyWork 财经科技报告','▤','11-12','4,980','156','22','02:05']]; const labels={follow:'关注列表',fans:'粉丝列表',message:'私信消息'}; const content=dashAccountTab==='works'?`<div class="dash-work-grid">${works.map((x,i)=>`<div class="dash-work-card" onclick="toast('打开作品：${x[0]}（演示）')"><div class="dash-work-cover"><span class="dwc-grad dwc-g${i%4}"></span><span class="dwc-emoji">${x[1]}</span><span class="dwc-play">▶</span><span class="dwc-dur">${x[6]}</span></div><div class="dash-work-meta"><div class="dwc-title">${x[0]}</div><div class="dwc-stats"><span>▷ ${x[3]}</span><span>♡ ${x[4]}</span><span>◌ ${x[5]}</span></div><div class="dwc-date">${x[2]} 发布</div></div></div>`).join('')}</div>`:`<div style="padding:48px 16px;text-align:center;color:var(--text-sub)">${labels[dashAccountTab]}暂无内容（演示）</div>`; return `<div class="dash-panel"><div class="dash-panel-head"><div><div class="dash-panel-title">♙ 本账号管理</div><div class="dash-panel-sub">本账号的作品与已支持的关系功能</div></div><select class="dash-account-btn" onchange="dashChooseAccount(this.value)">${P.accounts.map(a=>`<option ${a===d.account?'selected':''}>${a}</option>`).join('')}</select></div><div class="dash-panel-body"><div class="dash-profile"><div class="dash-avatar">${P.ico}</div><div><b>${d.account}</b><small>${P.name} · 已连接 · 最近同步于今天 09:30</small></div></div><div class="dash-account-top"><div class="dash-account-tabs">${tabs.map(t=>`<button class="dash-account-tab ${dashAccountTab===t[0]?'active':''}" onclick="dashSetAccountTab('${t[0]}')">${t[1]} <b>${t[2]}</b></button>`).join('')}</div>${dashAccountTab==='works'?'<button class="tool-btn" onclick="toast(\'已同步作品（演示）\')">⇩ 同步作品</button>':''}</div>${content}</div></div>`; }
-  function dashMonitorModal(P){ return `<div class="dash-modal-mask" id="dashMonitorMask" onclick="if(event.target===this)dashCloseMonitor()"><div class="dash-modal"><div class="dash-modal-head"><div><div class="dash-v2-title" style="font-size:20px">新建${dashMonitorTab==='comment'?'评论':'作品'}监控</div><div class="dash-v2-sub">选择作品或账号，持续收集数据。</div></div><button class="vp-modal-x" onclick="dashCloseMonitor()">✕</button></div><div class="dash-modal-body"><div class="dash-modal-grid"><div class="dash-modal-field full"><label>视频 / 账号主页 / 完整分享文案 / ID</label><input placeholder="直接粘贴抖音分享文案，将自动提取视频或主页链接"><small style="color:var(--text-sub)">支持完整分享文案、作品链接、创作者主页、平台短链或 ID</small></div><div class="dash-modal-field"><label>监控对象类型</label><select><option>类型·自动识别</option><option>作品</option><option>账号主页</option></select></div><div class="dash-modal-field"><label>评论来源</label><select><option>公开评论区</option><option>精选评论</option></select></div><div class="dash-modal-field"><label>使用账号</label><select><option>不指定账号</option>${P.accounts.map(a=>`<option>${a}</option>`).join('')}</select></div><div class="dash-modal-field"><label>检查频率</label><select><option>每 10 分钟</option><option>每小时</option><option>每天</option></select></div><div class="dash-modal-field"><label>近期作品数</label><select><option>跟随全局设置</option><option>最近 10 条</option><option>最近 50 条</option></select></div><div class="dash-modal-field"><label>作品时间范围</label><select><option>跟随全局设置</option><option>近 7 天</option><option>近 30 天</option></select></div><div class="dash-modal-field"><label>评论抓取深度</label><select><option>跟随全局设置</option><option>前 100 条</option><option>全部评论</option></select></div><div class="dash-modal-field full"><label>备注、分组与标签（可选）</label><input placeholder="例如：竞品账号 / 重点观察"></div></div></div><div class="dash-modal-foot"><button class="tool-btn" onclick="dashCloseMonitor()">返回列表</button><button class="tool-btn primary" onclick="dashSaveMonitor()">◯ 开始监控${dashMonitorTab==='comment'?'评论':''}</button></div></div></div>`; }
+  function dashSocialListHtml(items, emptyText, kind){
+    if (!items?.length) {
+      return `<div style="padding:36px 16px;text-align:center;color:var(--text-sub)">${emptyText}<div style="margin-top:12px"><button class="tool-btn" onclick="loadDashSocial('${kind}', true)">⇩ 立即同步</button></div></div>`;
+    }
+    if (kind === 'messages') {
+      return `<div class="dash-social-list">${items.map(m=>`<div class="dash-social-item">${m.avatar?`<img class="avatar" src="${m.avatar}" alt="">`:`<span class="avatar"></span>`}<div class="meta"><b>${m.nickname || '会话'}</b><small>${m.lastText || '暂无消息'}${m.unread?` · 未读 ${m.unread}`:''}</small></div></div>`).join('')}</div>`;
+    }
+    return `<div class="dash-social-list">${items.map(u=>`<div class="dash-social-item">${u.avatar?`<img class="avatar" src="${u.avatar}" alt="">`:`<span class="avatar"></span>`}<div class="meta"><b>${u.nickname || '用户'}</b><small>${u.uniqueId?('@'+u.uniqueId+' · '):''}粉丝 ${u.followerCount || 0}${u.signature?(' · '+u.signature):''}</small></div></div>`).join('')}</div>`;
+  }
+  function dashAccountHtml(P,d){
+    const isVideo=P.name==='视频号';
+    const tabs=isVideo?[['works','▣ 我的作品',d.works]]:[['works','▣ 我的作品',d.works],['follow','♙ 关注',d.following||'0'],['fans','♧ 粉丝',d.fans],['message','➤ 私信',d.messages||'0']];
+    const rows=d.rows||[];
+    let content='';
+    let syncBtn='';
+    if (dashAccountTab==='works') {
+      syncBtn=`<button class="tool-btn" onclick="syncCurrentDashAccount()">⇩ 同步作品</button>`;
+      content=rows.length
+        ? `<div class="dash-detail"><table class="dash-table"><thead><tr><th>作品</th><th>播放</th><th>点赞</th><th>评论</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')}</tbody></table></div>`
+        : `<div style="padding:48px 16px;text-align:center;color:var(--text-sub)">暂无作品明细。可点「同步作品」拉取。</div>`;
+    } else if (dashAccountTab==='fans') {
+      syncBtn=`<button class="tool-btn" onclick="loadDashSocial('fans', true)">⇩ 同步粉丝</button>`;
+      content=dashSocialListHtml(d.fansList, '粉丝列表尚未同步到本机。', 'fans');
+    } else if (dashAccountTab==='follow') {
+      syncBtn=`<button class="tool-btn" onclick="loadDashSocial('following', true)">⇩ 同步关注</button>`;
+      content=dashSocialListHtml(d.followingList, Number(d.following||0)===0?'当前账号关注数为 0，同步后仍可能为空。':'关注列表尚未同步到本机。', 'following');
+    } else {
+      syncBtn=`<button class="tool-btn" onclick="loadDashSocial('messages', true)">⇩ 同步私信</button>`;
+      content=dashSocialListHtml(d.messageList, Number(d.messages||0)===0?'当前暂无私信会话，同步后仍可能为空。':'私信列表尚未同步到本机。', 'messages');
+    }
+    const opts=(P.accounts||[]).map(a=>`<option ${a===d.account?'selected':''}>${a}</option>`).join('')||`<option>未登录</option>`;
+    return `<div class="dash-panel"><div class="dash-panel-head"><div><div class="dash-panel-title">♙ 本账号管理</div><div class="dash-panel-sub">本账号的作品与授权状态</div></div><div style="display:flex;gap:8px;align-items:center"><select class="dash-account-btn" onchange="dashChooseAccount(this.value)">${opts}</select><button class="tool-btn" onclick="startPlatformLogin(dashPlat,'qr')">重新授权</button></div></div><div class="dash-panel-body"><div class="dash-profile"><div class="dash-avatar">${P.ico}</div><div><b>${d.account}</b><small>${P.name} · 已授权 · Cookie 保存在本机，同步无需再开测试浏览器</small></div></div><div class="dash-account-top"><div class="dash-account-tabs">${tabs.map(t=>`<button class="dash-account-tab ${dashAccountTab===t[0]?'active':''}" onclick="dashSetAccountTab('${t[0]}')">${t[1]} <b>${t[2]}</b></button>`).join('')}</div>${syncBtn}</div>${content}</div></div>`;
+  }
+  function dashMonitorModal(P){
+    const accOpts=(P.accounts||[]).map(a=>`<option ${a===DASH_DATA[dashPlat]?.account?'selected':''}>${a}</option>`).join('')||'<option>未登录账号</option>';
+    if (dashPendingDeleteId) {
+      const item=(dashMonitorRaw[dashPlat]||[]).find(row=>String(row.id)===String(dashPendingDeleteId));
+      const name=dashMonEscape(item?.displayName||item?.target||dashPendingDeleteId);
+      return `<div class="dash-modal-mask" id="dashMonitorMask" onclick="if(event.target===this)dashCloseMonitor()"><div class="dash-modal" id="dashMonitorDeletePanel"><div class="dash-modal-head"><div><div class="dash-v2-title" style="font-size:20px">删除监控</div><div class="dash-v2-sub">确定删除「${name}」？抓取记录默认保留。</div></div><button class="vp-modal-x" onclick="dashCloseMonitor()">✕</button></div><div class="dash-modal-foot"><button class="tool-btn" type="button" data-mon-act="cancel-delete">取消</button><button class="tool-btn primary" type="button" data-mon-act="confirm-delete" style="background:#dc2626;border-color:#dc2626">确认删除</button></div></div></div>`;
+    }
+    const isEdit=!!dashEditingId;
+    return `<div class="dash-modal-mask" id="dashMonitorMask" onclick="if(event.target===this)dashCloseMonitor()"><div class="dash-modal"><div class="dash-modal-head"><div><div class="dash-v2-title" style="font-size:20px">${isEdit?'编辑':'新建'}${dashMonitorTab==='comment'?'评论':'作品'}监控</div><div class="dash-v2-sub">${isEdit?'修改目标、频率或备注后保存即可。':'使用本机已授权账号抓取，保存后会立即扫描一次。'}</div></div><button class="vp-modal-x" onclick="dashCloseMonitor()">✕</button></div><div class="dash-modal-body"><div class="dash-modal-grid"><div class="dash-modal-field full"><label>视频 / 账号主页 / 完整分享文案 / 抖音号</label><input id="dashMonitorTarget" placeholder="粘贴抖音分享文案、作品链接、创作者主页或抖音号"><small style="color:var(--text-sub)">支持完整分享文案、作品链接、创作者主页、短链或抖音号</small></div><div class="dash-modal-field"><label>使用账号</label><select id="dashMonitorAccount">${accOpts}</select></div><div class="dash-modal-field"><label>检查频率</label><select id="dashMonitorInterval"><option>每 10 分钟</option><option>每小时</option><option>每天</option></select></div><div class="dash-modal-field"><label>近期作品数</label><select id="dashMonitorRecent"><option>最近 10 条</option><option selected>最近 20 条</option><option>最近 50 条</option></select></div><div class="dash-modal-field full"><label>备注、分组与标签（可选）</label><input id="dashMonitorNote" placeholder="例如：竞品账号 / 重点观察"></div></div></div><div class="dash-modal-foot"><button class="tool-btn" onclick="dashCloseMonitor()">返回列表</button><button class="tool-btn primary" onclick="dashSaveMonitor()">${isEdit?'保存修改':`◯ 开始监控${dashMonitorTab==='comment'?'评论':''}`}</button></div></div></div>`;
+  }
 
   // ===== 数据看板下钻 =====
   const DATES = (() => { const a = []; for (let d = 21; d <= 31; d++) a.push('10/' + d); for (let d = 1; d <= 19; d++) a.push('11/' + d); return a; })(); // 近30天：10/21 ~ 11/19
@@ -2252,35 +3230,28 @@
     douyin: {
       name: '抖音', ico: '♪', color: '#20242c', soft: '#eef0f3',
       upload: '上传图集 / 视频到抖音创作平台（实验性）',
-      accounts: ['数乘科技 · 创作号', '数乘科技 · 品牌号', 'EasyAIOS 官方'],
+      accounts: [],
       types: ['视频', '图集', '图文'],
       tip: '发布通过自动化抖音创作平台完成。首次登录或触发验证时，请在弹出窗口中完成短信验证或扫码；视频上传后还需等待转码。注意：定时发布可能因本人验证而暂停，建议发布时在场。'
     },
     shipinhao: {
       name: '视频号', ico: '▣', color: '#07c160', soft: '#e9faf1',
       upload: '上传短视频到微信视频号（支持 1–30 分钟）',
-      accounts: ['数乘科技 · 视频号', 'EasyWork 官方号'],
+      accounts: [],
       types: ['短视频', '长视频', '直播回放'],
       tip: '视频号发布需在移动端完成扫码授权；短视频建议 9:16 竖屏、时长 60 秒内。定时发布依赖授权会话有效，请保持登录状态。'
     },
     xiaohongshu: {
       name: '小红书', ico: '🍠', color: '#ff2442', soft: '#fff0f2',
       upload: '上传图文 / 视频笔记素材（建议 3:4 或 9:16）',
-      accounts: ['数乘科技 · 小红书', 'EasyAIOS 笔记号'],
+      accounts: [],
       types: ['视频笔记', '图文笔记', '长图'],
       tip: '小红书对封面首图与标题字数敏感，建议标题 20 字内、配 3–9 张图。自动化发布可能触发风控，建议预览确认后人工点发布。'
-    },
-    bilibili: {
-      name: 'B 站', ico: '📺', color: '#00aeec', soft: '#e8f8ff',
-      upload: '上传视频稿件（支持分 P 与 4K）',
-      accounts: ['数乘科技官方', 'EasyAIOS 技术号'],
-      types: ['视频稿件', '专栏', '动态'],
-      tip: 'B 站稿件需填写分区、标签与封面，投稿后进入审核队列；定时发布以平台审核通过时间为准。'
     },
     kuaishou: {
       name: '快手', ico: '⚡', color: '#ff6a00', soft: '#fff3e9',
       upload: '上传视频 / 图集到快手创作者平台',
-      accounts: ['数乘科技 · 快手', 'EasyWork 快手号'],
+      accounts: [],
       types: ['视频', '图集', '直播回放'],
       tip: '快手发布支持 57 秒竖屏与长视频两种规格；首次发布需完成实名与设备验证。'
     }
@@ -2309,33 +3280,7 @@
     }, o);
   }
 
-  let vpRecords = {
-    douyin: [
-      vpmk({ title: '规则写在谁手里？', body: VP_BODY, topics: '江苏数乘科技，三国元首会晤，APAC亚太合作，规则制定，国际协作', schedule: '2026-11-20 18:30' }),
-      vpmk({ title: '「切换成本」痛点短片', time: '2026/11/09 20:00:00', status: 'published', source: 'AI 生成', schedule: '2026-11-09 20:00' }),
-      vpmk({ title: 'Easy系列口播稿 Vol.13：智能体工作流编排', type: '图集', media: 4, time: '2026/11/21 09:00:00', status: 'queue', schedule: '2026-11-21 09:00' })
-    ],
-    shipinhao: [
-      vpmk({ title: 'COPD 演示视频 · 竖屏精华版', time: '2026/11/10 19:30:00', status: 'published', account: '数乘科技 · 视频号' }),
-      vpmk({ title: 'EasyWork 2.0 培训导览', time: '2026/11/21 10:00:00', status: 'queue', account: 'EasyWork 官方号' }),
-      vpmk({ title: 'COPD 演示视频 · 横屏完整版', time: '2026/11/12 10:24:00', status: 'failed', body: '视频时长 02:58 超出单条上限，建议拆分为上下两集。' })
-    ],
-    xiaohongshu: [
-      vpmk({ title: '《2026 智能体运营指南》图文版', type: '图文笔记', media: 9, time: '2026/11/10 12:00:00', status: 'published', account: '数乘科技 · 小红书' }),
-      vpmk({ title: 'AI 工作流实操 · 9 图速览', type: '图文笔记', media: 9, time: '2026/11/22 12:00:00', status: 'queue', account: 'EasyAIOS 笔记号' }),
-      vpmk({ title: 'EasyAIOS 功能更新图文 · 3:4 版', type: '图文笔记', media: 6, time: '2026/11/08 18:00:00', status: 'failed', body: '封面图含绝对化用语，过审被驳回。' })
-    ],
-    bilibili: [
-      vpmk({ title: 'COPD 智能体：从数据到临床决策', type: '视频稿件', time: '2026/11/06 20:00:00', status: 'published', account: '数乘科技官方' }),
-      vpmk({ title: 'EasyWork 2.0 功能全解析', type: '视频稿件', time: '2026/11/23 19:00:00', status: 'queue', account: 'EasyAIOS 技术号' }),
-      vpmk({ title: '智能体工作流编排 · 技术长文', type: '专栏', media: 0, time: '2026/11/05 10:00:00', status: 'published' })
-    ],
-    kuaishou: [
-      vpmk({ title: '「切换成本」痛点短片 · 快手版', time: '2026/11/09 20:30:00', status: 'published', account: '数乘科技 · 快手' }),
-      vpmk({ title: 'Easy系列口播稿 Vol.14', time: '2026/11/24 08:30:00', status: 'queue', account: 'EasyWork 快手号' }),
-      vpmk({ title: '产品体验直播回放剪辑', type: '直播回放', time: '2026/11/18 21:00:00', status: 'published' })
-    ]
-  };
+  let vpRecords = { douyin: [], shipinhao: [], xiaohongshu: [], kuaishou: [] };
 
   let vpPlat = 'douyin';        // 首次进入默认抖音
   let vpView = 'publish';      // 'publish' | 'queue'
@@ -2363,56 +3308,105 @@
     const open = wrap.classList.toggle('open');
     wrap.querySelector('.vp-account-btn').setAttribute('aria-expanded', String(open));
   }
-  function vpChooseAccountMethod(method) {
-    document.getElementById('vpAccountWrap').classList.remove('open');
-    toast(`${VP_PLATS[vpPlat].name} · ${method}（演示）`);
+  async function vpChooseAccountMethod(method) {
+    document.getElementById('vpAccountWrap')?.classList.remove('open');
+    const mode = method.includes('创作者') ? 'creator' : 'qr';
+    await startPlatformLogin(vpPlat, mode);
+  }
+
+  function mapEngineTask(task) {
+    const status = task.status === 'failed' ? 'failed' : (task.status === 'done' ? 'published' : 'queue');
+    return vpmk({
+      title: task.title || '未命名作品',
+      type: task.mediaType === 'images' ? '图集' : '视频',
+      time: (task.scheduledAt || task.createdAt || '').replace('T', ' ').replace(/-/g, '/').slice(0, 19) || '尽快发布',
+      status,
+      account: task.accountName || (accountsFor(normalizeVpPlat(task.platform))[0]?.name) || '已授权账号',
+      body: task.desc || task.error || '',
+      topics: Array.isArray(task.topics) ? task.topics.join('，') : '',
+      schedule: task.scheduledAt || '',
+      engineTaskId: task.id,
+      source: '本机队列',
+    });
+  }
+  function normalizeVpPlat(p) {
+    const raw = String(p || '').toLowerCase();
+    if (raw === 'xhs') return 'xiaohongshu';
+    return raw;
+  }
+  async function refreshPublishTasks(silent) {
+    await ensureRuntime(true);
+    const tasks = await wbApi('publish/tasks');
+    const next = { douyin: [], shipinhao: [], xiaohongshu: [], kuaishou: [] };
+    for (const task of Array.isArray(tasks) ? tasks : []) {
+      const plat = normalizeVpPlat(task.platform);
+      if (!next[plat]) continue;
+      next[plat].push(mapEngineTask(task));
+    }
+    vpRecords = next;
+    return vpRecords;
   }
 
   function vpRender() {
     const P = VP_PLATS[vpPlat], root = document.getElementById('publishRoot');
     root.style.setProperty('--plat', P.color);
     root.style.setProperty('--plat-soft', P.soft);
+    const platCards = VP_KEYS.map(k => {
+      const p = VP_PLATS[k], on = k === vpPlat;
+      const sub = hasAuth(k) ? `${vpRecords[k].length} 个任务` : '未登录';
+      return `<div class="vp-plat ${on ? 'active' : ''}" style="--pc:${p.color};--pcs:${p.soft}" onclick="vpSwitchPlat('${k}')">
+        <div class="vp-plat-ico">${p.ico}</div>
+        <div><div class="vp-plat-name">${p.name}</div><div class="vp-plat-sub">${sub}</div></div>
+        ${on ? '<span class="vp-plat-check">✓</span>' : ''}
+      </div>`;
+    }).join('');
+    if (!hasAuth(vpPlat)) {
+      root.innerHTML = `
+        <div class="vp-wrap">
+          <div class="vp-head">
+            <div>
+              <div class="vp-head-top"><span class="vp-badge"><b>${P.ico}</b> ${P.name}</span><span class="vp-breadcrumb">多平台工作台</span></div>
+              <div class="vp-title">内容发布</div>
+              <div class="vp-sub">需先授权平台账号后才能创建真实发布任务，不会使用演示假数据。</div>
+            </div>
+          </div>
+          <div class="vp-plats">${platCards}</div>
+          ${authGateHtml('publish', vpPlat)}
+        </div>`;
+      return;
+    }
     root.innerHTML = `
       <div class="vp-wrap">
         <div class="vp-head">
           <div>
             <div class="vp-head-top"><span class="vp-badge"><b>${P.ico}</b> ${P.name}</span><span class="vp-breadcrumb">多平台工作台</span></div>
             <div class="vp-title">${vpView === 'queue' ? '任务队列' : '内容发布'}</div>
-            <div class="vp-sub">${vpView === 'queue' ? '统一查看发布任务的排队、执行与阻塞状态。' : '准备素材与文案，创建立即或定时发布任务。'}</div>
+            <div class="vp-sub">${vpView === 'queue' ? '统一查看本机发布任务的排队、执行与阻塞状态。' : '准备素材与文案，创建立即或定时发布任务。'}</div>
           </div>
           <div class="vp-head-right">
-            <button class="vp-icon-btn" onclick="vpRender(); toast('已刷新（演示）')" title="刷新">↻</button>
+            <button class="vp-icon-btn" onclick="enterLiveModule('publish')" title="刷新">↻</button>
             <div class="vp-account-wrap" id="vpAccountWrap">
               <button class="vp-account-btn" onclick="vpToggleAccountMenu()" aria-haspopup="true" aria-expanded="false"><span class="vp-account-plus">＋</span> 添加账号 <span class="vp-account-chevron">⌄</span></button>
               <div class="vp-account-menu" role="menu">
                 <div class="vp-account-menu-title">选择登录方式</div>
                 <button class="vp-account-option" role="menuitem" onclick="vpChooseAccountMethod('扫码登录')"><i>▦</i><span>扫码登录</span></button>
-                ${!['shipinhao', 'bilibili'].includes(vpPlat) ? `<button class="vp-account-option" role="menuitem" onclick="vpChooseAccountMethod('创作者平台登录')"><i>⇥</i><span>创作者平台登录</span></button>` : ''}
+                ${vpPlat !== 'shipinhao' ? `<button class="vp-account-option" role="menuitem" onclick="vpChooseAccountMethod('创作者平台登录')"><i>⇥</i><span>创作者平台登录</span></button>` : ''}
               </div>
             </div>
           </div>
         </div>
-        <div class="vp-plats">
-          ${VP_KEYS.map(k => {
-            const p = VP_PLATS[k], on = k === vpPlat;
-            return `<div class="vp-plat ${on ? 'active' : ''}" style="--pc:${p.color};--pcs:${p.soft}" onclick="vpSwitchPlat('${k}')">
-              <div class="vp-plat-ico">${p.ico}</div>
-              <div><div class="vp-plat-name">${p.name}</div><div class="vp-plat-sub">${vpRecords[k].length} 个任务</div></div>
-              ${on ? '<span class="vp-plat-check">✓</span>' : ''}
-            </div>`;
-          }).join('')}
-        </div>
+        <div class="vp-plats">${platCards}</div>
         <div class="vp-switch-row">
           <div class="vp-switch">
             <button class="${vpView === 'publish' ? 'active' : ''}" onclick="vpSwitchView('publish')">✎ 发布</button>
             <button class="${vpView === 'queue' ? 'active' : ''}" onclick="vpSwitchView('queue')">☰ 任务队列 · ${vpRecords[vpPlat].length}</button>
           </div>
-          <span class="vp-switch-hint">当前平台：<b style="color:var(--plat)">${P.name}</b> · 内容发布与队列管理</span>
+          <span class="vp-switch-hint">当前平台：<b style="color:var(--plat)">${P.name}</b> · 已授权真实账号</span>
         </div>
         ${vpView === 'publish' ? vpPublishHtml(P) : vpQueueHtml(P)}
       </div>
       ${vpEditModalHtml()}
-      <button class="vp-ai" onclick="toast('AI 助手：可帮你生成标题 / 话题（演示）')">✦ AI 助手</button>`;
+      <button class="vp-ai" onclick="toast('AI 助手：可帮你生成标题 / 话题')">✦ AI 助手</button>`;
     if (vpView === 'publish') { vpFillForm(); vpSync(); }
   }
 
@@ -2572,20 +3566,44 @@
     if (media && i === -2 && d.fileUrl && d.fileType.startsWith('image/')) media.style.background = `center / cover no-repeat url("${d.fileUrl}")`;
   }
   function vpFileSize(n) { if (!n) return '文件已就绪'; return n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`; }
-  function vpSubmit() {
+  async function vpSubmit() {
     const g = id => document.getElementById(id), d = vpGetDraft(vpPlat), P = VP_PLATS[vpPlat];
     const title = g('pfTitle').value.trim();
     if (!title) { toast('请先填写作品标题'); g('pfTitle').focus(); return; }
-    vpRecords[vpPlat].unshift(vpmk({
-      title: title, type: g('pfType').value, media: d.upload >= 0 ? 1 : 0,
+    const local = vpmk({
+      title: title, type: g('pfType').value, media: d.upload >= 0 || d.upload === -2 ? 1 : 0,
       time: g('pfTime').value ? vpFmtTime(g('pfTime').value.replace('T', ' ')) : '尽快发布',
       status: 'queue', account: g('pfAccount').value, body: g('pfBody').value,
       topics: d.topics.join('，'), schedule: g('pfTime').value.replace('T', ' '),
       visible: g('pfVisible').value, save: g('pfSave').value
-    }));
-    vpDraft[vpPlat] = { account: g('pfAccount').value, type: g('pfType').value, title: '', body: '', time: '', visible: g('pfVisible').value, save: g('pfSave').value, topics: [], upload: -1 };
+    });
+    vpRecords[vpPlat].unshift(local);
+    vpDraft[vpPlat] = { account: g('pfAccount').value, type: g('pfType').value, title: '', body: '', time: '', visible: g('pfVisible').value, save: g('pfSave').value, topics: [], upload: -1, fileName: '', fileSize: 0, fileType: '', fileUrl: '' };
     vpView = 'queue'; vpStat = 'all'; vpStatusFilter = ''; vpSearch = ''; vpRender();
-    toast('已加入 ' + P.name + ' 发布队列（演示）');
+    try {
+      await ensureRuntime(true);
+      const task = await wbApi('publish/tasks', {
+        method: 'POST',
+        body: JSON.stringify({
+          platform: vpPlat,
+          title: local.title,
+          desc: local.body,
+          topics: d.topics,
+          mediaType: /图/.test(local.type) ? 'images' : 'video',
+          visibility: local.visible === '公开' ? 'public' : (local.visible === '好友可见' ? 'friends' : 'private'),
+          allowSave: local.save !== '不允许',
+          scheduledAt: g('pfTime').value || null,
+        }),
+      });
+      local.engineTaskId = task.id;
+      local.status = task.status === 'pending' ? 'queue' : (task.status === 'failed' ? 'failed' : 'queue');
+      toast('已加入 ' + P.name + ' 发布队列');
+    } catch (error) {
+      local.status = 'failed';
+      local.body = (local.body || '') + `\n[引擎] ${error.message}`;
+      toast('本地已入队，但同步引擎失败：' + error.message);
+      vpRender();
+    }
   }
 
   // ===== 任务队列页 =====
@@ -2797,4 +3815,4 @@
   dashRender(); // 数据看板默认抖音 + 数据页
 
   
-  window.addEventListener('message', (event) => { if (event.origin !== location.origin || event.source !== window.parent || event.data?.channel !== 'dsh-yunying-workbench') return; if (event.data.type === 'theme') document.documentElement.dataset.theme = event.data.dark ? 'dark' : 'light'; if (event.data.type === 'ai-state') document.body.classList.toggle('ai-open', !!event.data.open); if (event.data.type === 'video-prompt-result' && event.data.requestId === pendingVideoRequest) { submittingVideo = false; pendingVideoRequest = ''; toast(event.data.error || '创作请求已提交，AI 正在处理'); } });const name=new URLSearchParams(location.search).get('page')||'video';document.getElementById('page-'+name)?.classList.add('active');if(name==='video'){document.querySelector('.script-editor').textContent='';document.querySelector('.shot-grid').replaceChildren();loadHotTopics();pollVideoTask();setInterval(pollVideoTask,2000)}</script></body></html>
+  window.addEventListener('message', (event) => { if (event.origin !== location.origin || event.source !== window.parent || event.data?.channel !== 'dsh-yunying-workbench') return; if (event.data.type === 'theme') document.documentElement.dataset.theme = event.data.dark ? 'dark' : 'light'; if (event.data.type === 'ai-state') document.body.classList.toggle('ai-open', !!event.data.open); if (event.data.type === 'video-prompt-result' && event.data.requestId === pendingVideoRequest) { submittingVideo = false; pendingVideoRequest = ''; toast(event.data.error || '创作请求已提交，AI 正在处理'); } });const name=new URLSearchParams(location.search).get('page')||'video';document.getElementById('page-'+name)?.classList.add('active');if(name==='video'){document.querySelector('.script-editor').textContent='';document.querySelector('.shot-grid').replaceChildren();loadHotTopics();pollVideoTask();setInterval(pollVideoTask,2000)}if(name==='publish'||name==='dash'){enterLiveModule(name)}</script></body></html>

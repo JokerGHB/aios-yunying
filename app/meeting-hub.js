@@ -14,9 +14,57 @@ const timeLabel = meeting => {
 }
 const meetingUrl = meeting => meeting?.joinUrl || meeting?.meetingUrl || (/^https?:\/\//i.test(meeting?.location || '') ? meeting.location : '')
 
+function extractJsonObjects(text) {
+  const source = String(text || '')
+  const objects = []
+  for (let index = 0; index < source.length; index++) {
+    if (source[index] !== '{') continue
+    let depth = 0
+    for (let end = index; end < source.length; end++) {
+      if (source[end] === '{') depth++
+      else if (source[end] === '}') depth--
+      if (depth !== 0) continue
+      try { objects.push(JSON.parse(source.slice(index, end + 1))) } catch {}
+      break
+    }
+  }
+  return objects
+}
+
+export function formatSyncError(error) {
+  const raw = String(error?.message || error || '').trim()
+  if (!raw) return '同步失败，请稍后重试'
+  const blobs = extractJsonObjects(raw)
+  const texts = [raw, ...blobs.map(item => JSON.stringify(item))]
+  const provider = blobs.find(item => item?.error?.code || item?.error_info || item?.message || item?.error_code) || blobs[0]
+  const providerMessage = String(
+    provider?.error_info?.message
+    || provider?.error?.message
+    || provider?.message
+    || provider?.error?.body
+    || ''
+  )
+  const haystack = `${raw}\n${providerMessage}\n${texts.join('\n')}`
+  if (/500246|使用次数已达上限|MCP\/CLI/.test(haystack)) {
+    return '今日腾讯会议 MCP 调用次数已用完，明天 0 点会恢复；也可在腾讯会议购买 AI Pro 提升额度'
+  }
+  if (/invalid_input|Action input does not match|additionalProperties/.test(haystack)) {
+    return '会议同步参数不匹配，请更新工作台后重试'
+  }
+  if (/not_connected|暂无会议账号|无可用连接|connection.*not found/i.test(haystack)) {
+    return '尚未连接腾讯会议账号，请先在 EasyWork 连接器中授权'
+  }
+  if (/Failed to fetch|NetworkError|ECONN|超时|timeout/i.test(haystack)) {
+    return '网络异常，暂时无法同步腾讯会议'
+  }
+  if (providerMessage && !/[{[]/.test(providerMessage) && providerMessage.length < 120) return providerMessage
+  if (!/[{[]/.test(raw) && raw.length < 120) return raw
+  return '腾讯会议同步失败，请稍后重试'
+}
+
 export function createMeetingHub({ root, api, getPlans, render, refreshPlans, meetingClient = createTencentMeetingClient() }) {
   let connections = [], selectedConnection = '', meetings = [], syncStatus = 'idle', syncError = '', lastSyncedAt = '', reminderState = { version: 1, days: {} }
-  let closed = false, syncing = null, syncTimer = null, reminderTimer = null, reminderOpen = false, summaryOpen = false, dialogs = new Set()
+  let closed = false, syncing = null, reminderTimer = null, reminderOpen = false, summaryOpen = false, dialogs = new Set()
 
   const merged = () => mergeMeetings(getPlans(), meetings)
   const todayMeetings = () => getTodayMeetings(merged())
@@ -27,10 +75,30 @@ export function createMeetingHub({ root, api, getPlans, render, refreshPlans, me
   const renderMarkup = () => {
     const today = todayMeetings()
     const upcoming = merged().filter(item => item.startAt && new Date(item.startAt).getTime() > Date.now()).slice(0, 12)
-    const connectionStatus = syncStatus === 'loading' ? '正在同步' : syncStatus === 'error' ? '连接异常' : connections.length ? '已连接' : syncStatus === 'ready' ? '暂无会议账号' : '未同步'
+    const connectionStatus = syncStatus === 'loading'
+      ? '正在同步'
+      : syncStatus === 'error'
+        ? '同步失败'
+        : syncStatus === 'ready'
+          ? (connections.length ? '已同步' : '暂无会议账号')
+          : '未加载'
+    const syncButtonLabel = syncStatus === 'loading' ? '同步中…' : syncStatus === 'idle' ? '加载会议' : syncStatus === 'error' ? '重试同步' : '刷新会议'
     const options = connections.map(connection => `<option value="${escapeHtml(connection.key)}" ${connection.key === selectedConnection ? 'selected' : ''}>${escapeHtml(connection.displayName || connection.name || connection.connectionName || connection.key)}</option>`).join('')
     const card = meeting => `<article class="remote-meeting"><div><strong>${escapeHtml(meeting.title)}</strong><small>${escapeHtml(timeLabel(meeting))}${meeting.endAt ? ` - ${escapeHtml(timeLabel({ startAt: meeting.endAt }))}` : ''}${meeting.meetingCode ? ` · 会议号 ${escapeHtml(meeting.meetingCode)}` : ''}${meeting.status ? ` · ${escapeHtml(meeting.status)}` : ''}</small></div><div class="remote-meeting-actions">${meeting.joinUrl ? `<button data-meeting-join="${escapeHtml(meeting.id)}">进入会议</button>` : meeting.meetingCode ? `<button data-meeting-copy="${escapeHtml(meeting.id)}">复制会议号</button>` : '<button disabled title="连接器未提供入会链接或会议号">无法进入</button>'}${meeting.source === 'tencent' && !getPlans().some(plan => plan.meetingId && plan.meetingId === meeting.id) ? `<button data-meeting-add="${escapeHtml(meeting.id)}">加入日历</button>` : ''}</div></article>`
-    return `<section class="meeting-hub" aria-label="腾讯会议"><div class="meeting-hub-head"><div><h2>腾讯会议</h2><small>${escapeHtml(connectionStatus)}${lastSyncedAt ? ` · 更新于 ${escapeHtml(new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit' }).format(new Date(lastSyncedAt)))}` : ''}${syncError ? ` · ${escapeHtml(syncError)}` : ''}</small></div><div class="meeting-hub-controls">${connections.length > 1 ? `<select aria-label="腾讯会议账号" data-meeting-connection>${options}</select>` : ''}<button data-meeting-sync ${syncStatus === 'loading' ? 'disabled' : ''}>刷新会议</button></div></div><div class="meeting-hub-list">${today.length ? `<h3>今天 · ${today.length} 场</h3>${today.map(card).join('')}` : '<p class="meeting-hub-empty">今天没有已同步会议</p>'}${upcoming.some(item => !today.includes(item)) ? `<h3>即将参加</h3>${upcoming.filter(item => !today.includes(item)).map(card).join('')}` : ''}</div></section>`
+    const emptyText = syncStatus === 'idle'
+      ? '点击「加载会议」才会同步腾讯会议，打开页面不会自动请求'
+      : syncStatus === 'loading'
+        ? '正在从腾讯会议同步…'
+        : syncStatus === 'error'
+          ? '同步失败，可点击「重试同步」'
+          : '今天没有已同步会议'
+    const list = today.length
+      ? `<h3>今天 · ${today.length} 场</h3>${today.map(card).join('')}`
+      : `<p class="meeting-hub-empty">${escapeHtml(emptyText)}</p>`
+    const upcomingMarkup = upcoming.some(item => !today.includes(item))
+      ? `<h3>即将参加</h3>${upcoming.filter(item => !today.includes(item)).map(card).join('')}`
+      : ''
+    return `<section class="meeting-hub" aria-label="腾讯会议"><div class="meeting-hub-head"><div><h2>腾讯会议</h2><small>${escapeHtml(connectionStatus)}${lastSyncedAt ? ` · 更新于 ${escapeHtml(new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit' }).format(new Date(lastSyncedAt)))}` : ''}</small>${syncError ? `<p class="meeting-hub-error">${escapeHtml(syncError)}</p>` : ''}</div><div class="meeting-hub-controls">${connections.length > 1 ? `<select aria-label="腾讯会议账号" data-meeting-connection>${options}</select>` : ''}<button data-meeting-sync ${syncStatus === 'loading' ? 'disabled' : ''}>${escapeHtml(syncButtonLabel)}</button></div></div><div class="meeting-hub-list">${list}${upcomingMarkup}</div></section>`
   }
 
   const showDialog = (title, body, actions) => new Promise(resolve => {
@@ -70,7 +138,7 @@ export function createMeetingHub({ root, api, getPlans, render, refreshPlans, me
     }
   }
   const maybeShowSummary = async () => {
-    if (closed || summaryOpen) return
+    if (closed || summaryOpen || syncStatus === 'idle') return
     const summary = getTodaySummary(merged(), reminderState)
     if (!summary.shouldShow) return
     summaryOpen = true
@@ -82,7 +150,7 @@ export function createMeetingHub({ root, api, getPlans, render, refreshPlans, me
     await saveState(next)
   }
   const maybeShowDueReminder = async () => {
-    if (closed || reminderOpen || summaryOpen) return
+    if (closed || reminderOpen || summaryOpen || syncStatus === 'idle') return
     const due = getDueMeetingReminders(merged(), reminderState)[0]
     if (!due) return
     const date = localDateKey()
@@ -109,7 +177,7 @@ export function createMeetingHub({ root, api, getPlans, render, refreshPlans, me
       const today = localDateKey(), from = `${today}T00:00:00+08:00`, to = `${dateAtOffset(today, 7)}T00:00:00+08:00`
       const result = await meetingClient.listMeetings({ from, to, connectionId: selectedConnection })
       meetings = result.meetings || []; syncStatus = 'ready'; lastSyncedAt = new Date().toISOString()
-    })().catch(error => { syncStatus = 'error'; syncError = error?.message || '连接器暂不可用' }).finally(() => { syncing = null; render(); tickReminders() })
+    })().catch(error => { syncStatus = 'error'; syncError = formatSyncError(error) }).finally(() => { syncing = null; render(); tickReminders() })
     return syncing
   }
   const onClick = event => {
@@ -124,21 +192,25 @@ export function createMeetingHub({ root, api, getPlans, render, refreshPlans, me
     }
   }
   const onChange = event => {
-    if (event.target.matches('[data-meeting-connection]')) { selectedConnection = event.target.value; try { localStorage.setItem('yunying.tencentMeetingConnection', selectedConnection) } catch {}; sync() }
+    if (event.target.matches('[data-meeting-connection]')) {
+      selectedConnection = event.target.value
+      try { localStorage.setItem('yunying.tencentMeetingConnection', selectedConnection) } catch {}
+      if (syncStatus !== 'idle') sync()
+      else render()
+    }
   }
-  const onVisibility = () => { if (document.visibilityState === 'visible') { sync(); tickReminders() } }
+  const onVisibility = () => { if (document.visibilityState === 'visible') tickReminders() }
   const start = async () => {
     try { reminderState = await api.getMeetingReminderState?.() || reminderState } catch (error) { console.error('无法读取会议提醒状态', error) }
     root.addEventListener('click', onClick)
     root.addEventListener('change', onChange)
     document.addEventListener('visibilitychange', onVisibility)
-    syncTimer = setInterval(sync, 5 * 60_000)
     reminderTimer = setInterval(tickReminders, 30_000)
-    await sync()
+    render()
     await tickReminders()
   }
   const destroy = () => {
-    closed = true; clearInterval(syncTimer); clearInterval(reminderTimer)
+    closed = true; clearInterval(reminderTimer)
     root.removeEventListener('click', onClick); root.removeEventListener('change', onChange)
     document.removeEventListener('visibilitychange', onVisibility)
     for (const dialog of dialogs) { if (dialog.open) dialog.close(); dialog.remove() }

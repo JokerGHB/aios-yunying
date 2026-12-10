@@ -13,4 +13,7 @@ test('left article workbench exposes task progress and updates it on generation 
   assert.match(frontend, /generationProgress\.value\s*=\s*progressByStatus\[current\.status\]/)
   assert.match(frontend, /generationProgress\.setAttribute\('aria-valuetext', liveStatus\.textContent\)/)
   assert.match(frontend, /generationProgress\.hidden\s*=\s*\['failed', 'interrupted'\]\.includes\(current\.status\)/)
+  assert.match(frontend, /withRetry/)
+  assert.match(frontend, /setInterval\(pollDraft,2000\)/)
+  assert.match(frontend, /draft\.kind==='format'&&activeCandidate\?\.id===draft\.id/)
 })

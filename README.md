@@ -7,7 +7,8 @@
 - 运营日历、会议、可选字段和会议准备待办保存在 DSH 数据目录 `yunying/`。
 - AI 助理由 DSH 原生会话提供，可读写日历，并遵循本地打包的 `create-wechat-article` skill。
 - 公众号文章可编辑、自动保存、查看手机预览，并导出 skill 生成的交付文件。
-- 视频流水线可通过关联的 DSH AI 会话使用 `script-writing-studio` 生成脚本、分镜提示词和标签话题推荐；视频生成、发布管理和数据看板仍为演示数据。
+- 视频流水线可通过关联的 DSH AI 会话使用 `script-writing-studio` 生成脚本、分镜提示词和标签话题推荐；AI 成片仍为演示。
+- 发布管理与数据看板已接入工作台内置本地引擎（`services/`，与 `teacher/` 参考目录隔离）：短视频账号/队列持久化与运行时拉起、公众号 datacube 分析服务可按需启动；浏览器自动化真发仍依赖后续 upstream bootstrap。
 
 ## 开发验证
 
