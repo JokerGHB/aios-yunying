@@ -13,6 +13,10 @@ const timeLabel = meeting => {
   return new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(value))
 }
 const meetingUrl = meeting => meeting?.joinUrl || meeting?.meetingUrl || (/^https?:\/\//i.test(meeting?.location || '') ? meeting.location : '')
+export const tencentMeetingAppUrl = meetingCode => {
+  const code = String(meetingCode || '').trim()
+  return code ? `wemeet://page/invite?meeting_code=${encodeURIComponent(code)}` : ''
+}
 
 function extractJsonObjects(text) {
   const source = String(text || '')
@@ -84,7 +88,7 @@ export function createMeetingHub({ root, api, getPlans, render, refreshPlans, me
           : '未加载'
     const syncButtonLabel = syncStatus === 'loading' ? '同步中…' : syncStatus === 'idle' ? '加载会议' : syncStatus === 'error' ? '重试同步' : '刷新会议'
     const options = connections.map(connection => `<option value="${escapeHtml(connection.key)}" ${connection.key === selectedConnection ? 'selected' : ''}>${escapeHtml(connection.displayName || connection.name || connection.connectionName || connection.key)}</option>`).join('')
-    const card = meeting => `<article class="remote-meeting"><div><strong>${escapeHtml(meeting.title)}</strong><small>${escapeHtml(timeLabel(meeting))}${meeting.endAt ? ` - ${escapeHtml(timeLabel({ startAt: meeting.endAt }))}` : ''}${meeting.meetingCode ? ` · 会议号 ${escapeHtml(meeting.meetingCode)}` : ''}${meeting.status ? ` · ${escapeHtml(meeting.status)}` : ''}</small></div><div class="remote-meeting-actions">${meeting.joinUrl ? `<button data-meeting-join="${escapeHtml(meeting.id)}">进入会议</button>` : meeting.meetingCode ? `<button data-meeting-copy="${escapeHtml(meeting.id)}">复制会议号</button>` : '<button disabled title="连接器未提供入会链接或会议号">无法进入</button>'}${meeting.source === 'tencent' && !getPlans().some(plan => plan.meetingId && plan.meetingId === meeting.id) ? `<button data-meeting-add="${escapeHtml(meeting.id)}">加入日历</button>` : ''}</div></article>`
+    const card = meeting => `<article class="remote-meeting"><div><strong>${escapeHtml(meeting.title)}</strong><small>${escapeHtml(timeLabel(meeting))}${meeting.endAt ? ` - ${escapeHtml(timeLabel({ startAt: meeting.endAt }))}` : ''}${meeting.meetingCode ? ` · 会议号 ${escapeHtml(meeting.meetingCode)}` : ''}${meeting.status ? ` · ${escapeHtml(meeting.status)}` : ''}</small></div><div class="remote-meeting-actions">${meeting.joinUrl || meeting.meetingCode ? `<button data-meeting-join="${escapeHtml(meeting.id)}">打开腾讯会议</button>` : '<button disabled title="连接器未提供入会链接或会议号">无法进入</button>'}${meeting.meetingCode ? `<button data-meeting-copy="${escapeHtml(meeting.id)}">复制会议号</button>` : ''}${meeting.source === 'tencent' && !getPlans().some(plan => plan.meetingId && plan.meetingId === meeting.id) ? `<button data-meeting-add="${escapeHtml(meeting.id)}">加入日历</button>` : ''}</div></article>`
     const emptyText = syncStatus === 'idle'
       ? '点击「加载会议」才会同步腾讯会议，打开页面不会自动请求'
       : syncStatus === 'loading'
@@ -108,7 +112,7 @@ export function createMeetingHub({ root, api, getPlans, render, refreshPlans, me
     document.body.append(dialog); dialogs.add(dialog)
     dialog.addEventListener('click', event => {
       const join = event.target.closest('[data-summary-join]')
-      if (join) { event.preventDefault(); const meeting = merged().find(item => item.id === join.dataset.summaryJoin); if (meeting?.joinUrl) openJoinUrl(meeting.joinUrl) }
+      if (join) { event.preventDefault(); const meeting = merged().find(item => item.id === join.dataset.summaryJoin); if (meeting) openMeeting(meeting) }
       const copy = event.target.closest('[data-summary-copy]')
       if (copy) {
         event.preventDefault()
@@ -137,12 +141,25 @@ export function createMeetingHub({ root, api, getPlans, render, refreshPlans, me
       if (action === 'copy') await copyToClipboard(url, '会议链接')
     }
   }
+  const openMeeting = async meeting => {
+    const url = meetingUrl(meeting)
+    if (url) return openJoinUrl(url)
+    const appUrl = tencentMeetingAppUrl(meeting?.meetingCode)
+    if (!appUrl) return
+    let opened = false
+    try {
+      const popup = window.open(appUrl, '_blank')
+      opened = Boolean(popup)
+      if (popup) popup.opener = null
+    } catch {}
+    if (!opened) await copyToClipboard(meeting.meetingCode, '会议号')
+  }
   const maybeShowSummary = async () => {
     if (closed || summaryOpen || syncStatus === 'idle') return
     const summary = getTodaySummary(merged(), reminderState)
     if (!summary.shouldShow) return
     summaryOpen = true
-    const body = `<p>今天有 ${summary.meetings.length} 场会议</p><ul>${summary.meetings.map(meeting => `<li>${escapeHtml(timeLabel(meeting))} · ${escapeHtml(meeting.title || '会议')}${meeting.joinUrl ? ` <button type="button" data-summary-join="${escapeHtml(meeting.id)}">进入会议</button>` : meeting.meetingCode ? ` <button type="button" data-summary-copy="${escapeHtml(meeting.id)}">复制会议号</button>` : ''}</li>`).join('')}</ul>`
+    const body = `<p>今天有 ${summary.meetings.length} 场会议</p><ul>${summary.meetings.map(meeting => `<li>${escapeHtml(timeLabel(meeting))} · ${escapeHtml(meeting.title || '会议')}${meeting.joinUrl || meeting.meetingCode ? ` <button type="button" data-summary-join="${escapeHtml(meeting.id)}">打开腾讯会议</button>` : ''}</li>`).join('')}</ul>`
     const action = await showDialog('今日会议', body, '<button value="today-muted">今天不再提醒</button><button value="dismiss" class="primary">知道了</button>')
     summaryOpen = false
     let next = markSummaryShown(reminderState, summary.date)
@@ -157,8 +174,8 @@ export function createMeetingHub({ root, api, getPlans, render, refreshPlans, me
     reminderOpen = true
     await saveState(markReminderShown(reminderState, date, due.meetingId, due.kind))
     const title = due.kind === 'start' ? '会议开始' : due.kind === 'snooze' ? '会议提醒' : `会议将在 ${due.minutes} 分钟后开始`
-    const action = await showDialog(title, `<p>${escapeHtml(due.meeting.title || '会议')}</p><p>${escapeHtml(timeLabel(due.meeting))}${due.meeting.meetingCode ? ` · 会议号 ${escapeHtml(due.meeting.meetingCode)}` : ''}</p>`, `${due.meeting.joinUrl ? `<button value="join">进入会议</button>` : ''}<button value="snooze">稍后 10 分钟</button><button value="mute">今天不再提醒</button><button value="dismiss" class="primary">关闭</button>`)
-    if (action === 'join' && due.meeting.joinUrl) await openJoinUrl(due.meeting.joinUrl)
+    const action = await showDialog(title, `<p>${escapeHtml(due.meeting.title || '会议')}</p><p>${escapeHtml(timeLabel(due.meeting))}${due.meeting.meetingCode ? ` · 会议号 ${escapeHtml(due.meeting.meetingCode)}` : ''}</p>`, `${due.meeting.joinUrl || due.meeting.meetingCode ? `<button value="join">打开腾讯会议</button>` : ''}<button value="snooze">稍后 10 分钟</button><button value="mute">今天不再提醒</button><button value="dismiss" class="primary">关闭</button>`)
+    if (action === 'join' && (due.meeting.joinUrl || due.meeting.meetingCode)) await openMeeting(due.meeting)
     if (action === 'snooze') await saveState(snoozeMeetingReminder(reminderState, date, due.meetingId))
     if (action === 'mute') await saveState(muteMeetingForToday(reminderState, date, due.meetingId))
     reminderOpen = false
@@ -184,7 +201,7 @@ export function createMeetingHub({ root, api, getPlans, render, refreshPlans, me
     const target = event.target.closest('button')
     if (!target) return
     if (target.dataset.meetingSync !== undefined) sync()
-    if (target.dataset.meetingJoin) { const meeting = merged().find(item => item.id === target.dataset.meetingJoin); if (meeting?.joinUrl) openJoinUrl(meeting.joinUrl) }
+    if (target.dataset.meetingJoin) { const meeting = merged().find(item => item.id === target.dataset.meetingJoin); if (meeting) openMeeting(meeting) }
     if (target.dataset.meetingCopy) { const meeting = merged().find(item => item.id === target.dataset.meetingCopy); if (meeting?.meetingCode) void copyToClipboard(meeting.meetingCode, '会议号') }
     if (target.dataset.meetingAdd) {
       const meeting = meetings.find(item => item.id === target.dataset.meetingAdd)
@@ -215,5 +232,5 @@ export function createMeetingHub({ root, api, getPlans, render, refreshPlans, me
     document.removeEventListener('visibilitychange', onVisibility)
     for (const dialog of dialogs) { if (dialog.open) dialog.close(); dialog.remove() }
   }
-  return { markup: renderMarkup, start, destroy, refreshReminders: tickReminders, openMeeting: meeting => openJoinUrl(meetingUrl(meeting)), resolveMeetingCode: code => meetingClient.getMeetingByCode(code, { connectionId: selectedConnection }) }
+  return { markup: renderMarkup, start, destroy, refreshReminders: tickReminders, openMeeting, resolveMeetingCode: code => meetingClient.getMeetingByCode(code, { connectionId: selectedConnection }) }
 }

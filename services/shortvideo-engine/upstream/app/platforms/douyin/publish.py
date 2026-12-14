@@ -313,12 +313,15 @@ async def publish_douyin(mgr: BrowserManager, identity: Identity,
         # 成功判定 + 风控验证等待:抖音点发布后常弹「短信验证码/扫码」要本人操作,
         # 这时必须把弹出的窗口留给用户手动完成,故轮询等待、给足时间(默认最多 5 分钟)。
         ok = False
+        manage_redirect_seen = False
         deadline = max(int(timeout_seconds), 300)   # 秒;留足人工验证时间
         waited, verify_notified = 0, False
         while waited < deadline:
+            # Returning to the manage page only proves navigation completed. It
+            # does not prove Douyin accepted the upload, so keep waiting for an
+            # explicit success signal and preserve an uncertain result below.
             if "/content/manage" in page.url:
-                ok = True
-                break
+                manage_redirect_seen = True
             hit = await _visible_any(page, _SUCCESS_KW)
             if hit:
                 ok = True
@@ -338,6 +341,9 @@ async def publish_douyin(mgr: BrowserManager, identity: Identity,
         elif verify_notified:
             error = ("发布被抖音风控拦下,需人工验证(短信验证码/扫码),但在等待时间内未完成。"
                      "请在弹窗里完成验证后重试;若窗口已关,重新点「立即发布」再操作。")
+        elif manage_redirect_seen:
+            error = ("write_uncertain:已点击发布并返回作品管理页，但未取得明确成功提示；"
+                     "请到抖音创作者中心核对作品")
         else:
             png = await _dump(page, "unconfirmed")
             error = ("已点发布但未在页面确认到成功信号。请到抖音创作平台「作品管理」看是否已在列表"

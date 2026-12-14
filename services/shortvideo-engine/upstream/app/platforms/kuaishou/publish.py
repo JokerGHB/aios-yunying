@@ -34,7 +34,6 @@ _DESC_SEL = (
     'textarea[placeholder*="描述"]',
     'textarea',
 )
-_SUCCESS_KW = ("发布成功", "作品发布成功", "投稿成功", "提交成功", "审核中")
 _VERIFY_KW = ("安全验证", "扫码验证", "短信验证", "验证码", "拖动滑块", "身份验证")
 _DEBUG_DIR = Path("./data/debug")
 
@@ -44,14 +43,18 @@ def _log(message: str) -> None:
 
 
 def _published_work_url(payload) -> str:
-    """从发布成功回包中提取公开作品地址；字段缺失时由调用方回退管理页。"""
+    """从发布成功回包中提取公开作品地址。"""
     if isinstance(payload, dict):
-        for key in ("photoId", "photo_id", "photoIdStr", "photoID",
-                    "workId", "work_id"):
+        for key in ("photoId", "photo_id", "photoIdStr", "photo_id_str",
+                    "photoID", "workId", "work_id", "workIdStr"):
             value = str(payload.get(key) or "").strip()
-            if (not value.isdigit()
-                    and re.fullmatch(r"[0-9A-Za-z_-]{8,}", value)):
+            if re.fullmatch(r"[0-9A-Za-z_-]{8,}", value):
                 return f"https://www.kuaishou.com/short-video/{value}"
+        # Some creator responses expose the public URL instead of an ID.
+        for key in ("photoUrl", "photo_url", "workUrl", "work_url", "url"):
+            value = str(payload.get(key) or "").strip()
+            if re.match(r"https?://(?:www\.)?(?:kuaishou|v\.kuaishou)\.com/", value):
+                return value
         for value in payload.values():
             found = _published_work_url(value)
             if found:
@@ -251,12 +254,18 @@ async def publish_kuaishou(mgr: BrowserManager, identity: Identity,
     page = await ctx.new_page()
     ok, result_url, error = False, "", ""
     publish_response = {"seen": False, "ok": False, "message": "", "url": ""}
+    publish_clicked = False
 
     async def on_response(response):
-        if publish_response["seen"] or response.request.method != "POST":
+        if (not publish_clicked or publish_response["seen"]
+                or response.request.method != "POST"):
             return
         path = urlparse(response.url).path.lower()
-        if "/rest/cp/works/" not in path or "/publish" not in path:
+        # Endpoint names have changed between creator-platform versions
+        # (e.g. /rest/cp/works/publish and /rest/cp/works). Match the
+        # publish request by its stable API namespace and operation name.
+        if "/rest/cp/works" not in path or not any(
+                word in path for word in ("publish", "create")):
             return
         if any(word in path for word in ("config", "snapshot", "tips")):
             return
@@ -265,7 +274,10 @@ async def publish_kuaishou(mgr: BrowserManager, identity: Identity,
         except Exception:
             return
         publish_response["seen"] = True
-        publish_response["ok"] = payload.get("result") in (1, "1")
+        result = payload.get("result")
+        if result is None and isinstance(payload.get("data"), dict):
+            result = payload["data"].get("result")
+        publish_response["ok"] = result in (1, "1", True)
         publish_response["message"] = str(
             payload.get("message") or payload.get("error_msg")
             or payload.get("errorMsg") or "")
@@ -321,26 +333,22 @@ async def publish_kuaishou(mgr: BrowserManager, identity: Identity,
             await _dump(page, "no-publish-button")
             return False, "", "未找到可用的“发布”按钮(已保存 data/debug 诊断快照)"
         await button.scroll_into_view_if_needed(timeout=3000)
+        publish_clicked = True
         await button.click(timeout=5000)
         _log("已点击发布，等待平台确认")
 
         waited = 0
         while waited < max(int(timeout_seconds), 180):
-            url_lower = page.url.lower()
             if publish_response["seen"]:
-                if publish_response["ok"]:
+                if publish_response["ok"] and publish_response["url"]:
                     ok = True
                     break
-                error = ("快手拒绝发布:"
-                         + (publish_response["message"] or "未知原因"))
-                break
-            if any(part in url_lower for part in (
-                    "/article/manage", "/content/manage", "/article/list")):
-                ok = True
-                break
-            success = await _visible_text(page, _SUCCESS_KW)
-            if success:
-                ok = True
+                if not publish_response["ok"]:
+                    error = ("快手拒绝发布:"
+                             + (publish_response["message"] or "未知原因"))
+                else:
+                    error = ("write_uncertain:快手接口返回成功，但未取得作品 ID；"
+                             "请到创作者中心核对作品")
                 break
             verification = await _visible_text(page, _VERIFY_KW)
             if verification:
@@ -349,18 +357,11 @@ async def publish_kuaishou(mgr: BrowserManager, identity: Identity,
             waited += 1
 
         if ok:
-            # 发布回包有 photoId 时直达作品；否则打开作品管理页。不能保存当前
-            # /article/publish/video，否则“查看”只会重新回到上传页。
-            current_url = str(page.url or "")
-            current_path = urlparse(current_url).path.lower()
-            if "/short-video/" in current_path or any(part in current_path for part in (
-                    "/article/manage", "/content/manage", "/article/list")):
-                result_url = current_url
-            else:
-                result_url = publish_response["url"] or MANAGE_URL
+            result_url = publish_response["url"]
         if not ok and not error:
             png = await _dump(page, "unconfirmed")
-            error = ("已点击发布但未收到成功回包；请查看快手窗口是否要求验证码/声明/封面。"
+            error = ("write_uncertain:已点击发布但未收到含作品 ID 的成功回包；"
+                     "请查看快手窗口是否要求验证码/声明/封面并核对作品。"
                      f"诊断截图: {png or 'data/debug'}")
     except Exception as exc:
         try:

@@ -1,6 +1,6 @@
 {
   "name": "dsh-yunying-workbench",
-  "version": "0.1.39",
+  "version": "0.1.45",
   "description": "DSH 内容运营工作台",
   "repository": { "type": "git", "url": "https://github.com/aios/dsh-yunying-workbench" },
   "type": "module",

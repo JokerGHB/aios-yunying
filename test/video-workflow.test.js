@@ -48,3 +48,19 @@ test('demo pages do not render the simulation notice banner', () => {
   assert.doesNotMatch(source, /class="demo-label"/)
   assert.doesNotMatch(source, /演示数据：视频生成、发布及统计均为模拟/)
 })
+
+test('authorization controls stay inside the visible page and survive a page reload', () => {
+  const source = readFileSync(new URL('../app/demo.html', import.meta.url), 'utf8')
+  assert.match(source, /panel\.dataset\.authPanel = ''/)
+  assert.match(source, /document\.querySelector\('\.page\.active \[data-auth-panel\]'\)/)
+  assert.match(source, /sessionStorage\.setItem\('workbench-platform-login'/)
+  assert.match(source, /renderAuthLoginPanel\(panel, plat, loginSession\.mode\)/)
+  assert.match(source, /authControl\('authCompleteBtn'\)/)
+})
+
+test('uncertain publish tasks offer a confirmed retry when the platform has no work', () => {
+  const source = readFileSync(new URL('../app/demo.html', import.meta.url), 'utf8')
+  assert.match(source, /未找到作品，重新发布/)
+  assert.match(source, /请先确认抖音作品管理中确实没有/)
+  assert.match(source, /wbApi\('publish\/retry'/)
+})

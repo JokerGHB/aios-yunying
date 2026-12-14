@@ -196,7 +196,9 @@ def _norm_xhs_work(it: dict) -> Optional[dict]:
 
 
 def _norm_ks_work(feed: dict) -> Optional[dict]:
-    photo = (feed.get("photo") or {}) if isinstance(feed, dict) else {}
+    # 新版 REST feed 可能直接返回 photo 字段，旧版则包在 feed.photo 中。
+    # 统一成 photo，避免成功拦截响应后因包装层变化丢掉整条作品。
+    photo = (feed.get("photo") or feed) if isinstance(feed, dict) else {}
     pid = str(_first(photo, "id", default="") or feed.get("id") or "")
     if not pid:
         return None
@@ -338,12 +340,14 @@ async def fetch_douyin_account_works_api(cookie: str, user_agent: str, uid: str,
 
 # ═══════════ 关注 / 粉丝(无公开接口:拦截该账号登录态打开的关注/粉丝页 XHR) ═══════════
 _NAME_KEYS = ("nickname", "nick_name", "user_name", "userName", "name", "nick", "nickName")
-_ID_KEYS = ("user_id", "userId", "uid", "id", "red_id", "kwaiId")
+_ID_KEYS = ("user_id", "userId", "uid", "id", "red_id", "kwaiId",
+            "user_id_str", "userIdStr", "encryptedUserId", "eid")
 # 「强用户特征」字段:webpack 模块清单 {id,name} 没有这些,用来把模块/无关对象剔掉
-_STRONG_ID_KEYS = ("user_id", "userId", "uid", "sec_uid", "secUid", "red_id", "kwaiId")
+_STRONG_ID_KEYS = ("user_id", "userId", "uid", "id", "sec_uid", "secUid", "red_id", "kwaiId")
 _AVATAR_KEYS = ("avatar", "avatar_thumb", "avatar_small", "avatar_larger",
                 "avatarUrl", "avatar_url", "headurl",
-                "head_url", "headUrl", "image", "images", "icon")
+                "head_url", "headUrl", "headerUrl", "header_url",
+                "image", "images", "icon")
 
 
 def _looks_like_user(d: dict) -> bool:
@@ -381,12 +385,29 @@ def _harvest_user_lists(node, out: List[dict], depth: int = 0):
     if depth > 8:
         return
     if isinstance(node, list):
-        users = [x for x in node if _looks_like_user(x)]
+        # 快手接口在不同版本中会返回两种形态：直接用户数组，或
+        # [{user: {...}}, ...] / [{userInfo: {...}}, ...] 包装数组。
+        # 统一解包后再判断，避免接口有数据但被当成“未取得列表”。
+        unwrapped = []
+        for item in node:
+            if isinstance(item, dict):
+                nested = next((item[k] for k in
+                               ("user", "userInfo", "userProfile", "profile")
+                               if isinstance(item.get(k), dict)), None)
+                unwrapped.append(nested or item)
+            else:
+                unwrapped.append(item)
+        users = [x for x in unwrapped if _looks_like_user(x)]
         if len(users) >= 1 and len(users) >= len(node) * 0.5:
             out.extend(users)
-        for x in node:
+        for x in unwrapped:
             _harvest_user_lists(x, out, depth + 1)
     elif isinstance(node, dict):
+        # 快手“我的关注”GraphQL 返回 data.likeData.feeds，
+        # 用户对象嵌在每条 feed 的 author 字段中，而不是用户数组里。
+        author = node.get("author")
+        if isinstance(author, dict) and _looks_like_user(author):
+            out.append(author)
         for v in node.values():
             _harvest_user_lists(v, out, depth + 1)
 
@@ -661,7 +682,7 @@ async def fetch_follows(mgr: BrowserManager, identity, platform: str, uid: str,
                 d = data.get("data") or {}
                 if isinstance(d, dict) and any(
                         k in d for k in ("visionProfileUserList", "visionFollowUserList",
-                                         "fols", "userList")):
+                                         "fols", "userList", "likeData")):
                     return True
         return False
 
@@ -900,7 +921,10 @@ _DM_URL_HINTS = ("/v1/message/", "/v1/stranger/", "get_conversation_list",
                  "/v2/conversation/get_info_list", "/v1/message/send",
                  "/api/im/web/chat", "/api/im/web/session", "/api/im/web/conversation",
                  "/api/im/web/msg", "/api/im/web/v3/chats",
-                 "/api/im/web/messages/history")
+                 "/api/im/web/messages/history",
+                 # Kuaishou PC IM endpoints vary by web client version.
+                 "/api/im/", "/api/chat/", "conversationlist",
+                 "conversation/list", "message/list", "chatlist", "chat/list")
 
 # 「私信面板真的打开了」的信号:只认会话/消息数据接口。
 # 不含 im/strategy/config、im/resources/*、im/user/active/* 等 —— 它们随便哪个页面加载都会发,
@@ -909,7 +933,9 @@ _IM_BOOTSTRAP_SIGNALS = ("/v1/message/", "/v1/stranger/", "get_message_by_init",
                          "get_conversation_list", "/imapi/", "/v2/conversation/",
                          "/aweme/v1/web/im/user/info", "/api/im/web/chat",
                          "/api/im/web/session", "/api/im/web/msg",
-                         "/api/im/web/v3/chats", "/api/im/web/messages/history")
+                         "/api/im/web/v3/chats", "/api/im/web/messages/history",
+                         "/api/im/", "/api/chat/", "conversationlist",
+                         "chatlist", "message/list")
 
 # 抖音顶栏「消息」是 <div>(无 href),React onClick 绑在祖先上。
 # ⚠️ 向上找可点祖先只用来判定「这一项可点」,坐标必须取文本元素自身的中心 ——
@@ -976,7 +1002,9 @@ def _norm_conv(d: dict) -> Optional[dict]:
     # ── imapi/protobuf 分支:抖音 v2/conversation/get_info_list 解出的会话只有
     #    conversation_id / conversation_short_id / conversation_type / ticket,
     #    没有内嵌 user 对象。此时从 conv_id 拆 peer_uid,昵称/头像留空待二次水合。
-    _conv_id = str(d.get("conversation_id") or d.get("conversationId") or "")
+    _conv_id = str(d.get("conversation_id") or d.get("conversationId")
+                   or d.get("conv_id") or d.get("convId") or d.get("chat_id")
+                   or d.get("chatId") or d.get("session_id") or d.get("sessionId") or "")
     if _conv_id and int(d.get("conversation_type") or 0) == 1 \
             and not (d.get("user") or d.get("fromUser") or d.get("peer")):
         peer = _peer_uid_from_conv_id(_conv_id)
@@ -993,7 +1021,8 @@ def _norm_conv(d: dict) -> Optional[dict]:
                 "conv_short_id": str(d.get("conversation_short_id") or ""),
                 "ticket": str(d.get("ticket") or ""),
             }
-    peer = d.get("user") or d.get("fromUser") or d.get("toUser") or d.get("peer") or d
+    peer = (d.get("user") or d.get("fromUser") or d.get("toUser") or d.get("peer")
+            or d.get("targetUser") or d.get("chatUser") or d.get("userInfo") or d)
     if not isinstance(peer, dict):
         return None
     # peer 必须像用户(有头像或强 id),否则是 JS 模块/无关对象({id,name})
@@ -1001,21 +1030,25 @@ def _norm_conv(d: dict) -> Optional[dict]:
         return None
     # 且整条记录要有「会话特征」:会话 id 或最近消息字段(纯用户对象不算会话)
     has_conv_marker = any(d.get(k) for k in (
-        "conversation_id", "conversationId", "conv_id", "last_message",
-        "lastMessage", "last_msg", "unread", "unreadCount"))
+        "conversation_id", "conversationId", "conv_id", "convId", "chat_id",
+        "chatId", "session_id", "sessionId", "last_message", "lastMessage",
+        "last_msg", "lastMsg", "lastMessageContent", "unread", "unreadCount"))
     nickname = ""
     for k in _NAME_KEYS:
         if peer.get(k):
             nickname = str(peer[k]); break
     conv_id = str(d.get("conversation_id") or d.get("conversationId")
-                  or d.get("conv_id") or d.get("id") or "")
+                  or d.get("conv_id") or d.get("convId") or d.get("chat_id")
+                  or d.get("chatId") or d.get("session_id") or d.get("sessionId")
+                  or d.get("id") or "")
     peer_uid = ""
     for k in _ID_KEYS:
         if peer.get(k):
             peer_uid = str(peer[k]); break
     if not nickname or not (conv_id or peer_uid) or not has_conv_marker:
         return None
-    last = d.get("last_message") or d.get("lastMessage") or {}
+    last = (d.get("last_message") or d.get("lastMessage") or d.get("last_msg")
+            or d.get("lastMsg") or {})
     # 抖音 last_message.content 可能是 JSON 串({text}),用统一解析
     last_text = _dm_last_text(last.get("content") or last.get("text") or "") \
         if isinstance(last, dict) else _dm_last_text(last)
@@ -1025,9 +1058,9 @@ def _norm_conv(d: dict) -> Optional[dict]:
         "peer_sec_uid": str(peer.get("sec_uid") or ""),
         "peer_nickname": nickname,
         "peer_avatar": _avatar_of(peer),
-        "last_text": last_text,
-        "last_time": int(d.get("last_time") or d.get("updateTime") or 0),
-        "unread_count": int(d.get("unread") or d.get("unreadCount") or 0),
+        "last_text": last_text or _dm_last_text(d.get("lastMessageContent") or d.get("last_content") or ""),
+        "last_time": int(d.get("last_time") or d.get("lastTime") or d.get("updateTime") or 0),
+        "unread_count": int(d.get("unread") or d.get("unreadCount") or d.get("unread_count") or 0),
     }
 
 
@@ -1286,8 +1319,13 @@ async def fetch_dm_conversations(mgr: BrowserManager, identity, platform: str,
                 "/api/im/web/msg")
     # 私信入口候选(图标/抽屉,改版时改这里)
     _DM_ENTRY = ['[data-e2e="im-entry"]', '[data-e2e="message-entry"]',
-                 'a[href*="message"]', 'a[href*="/im"]', '[class*="im-entry"]',
-                 '[class*="message"]', 'text=私信', 'text=消息']
+                 '[aria-label*="消息"]', '[aria-label*="私信"]',
+                 '[title*="消息"]', '[title*="私信"]',
+                 'a[href*="message"]', 'a[href*="messages"]',
+                 'a[href*="/im"]', 'a[href*="chat"]',
+                 'a[href*="conversation"]', '[class*="im-entry"]',
+                 '[class*="message"]', '[class*="chat"]',
+                 '[class*="conversation"]', 'text=私信', 'text=消息']
 
     page.on("response", on_response)
     # 私信入口可能 window.open 到新标签页(pcim_saas 是独立微应用)。不监听的话:
@@ -1450,6 +1488,23 @@ async def fetch_dm_conversations(mgr: BrowserManager, identity, platform: str,
                         continue
             print(f"[dm] {platform} entry clicked_by="
                   f"{clicked_by or 'NONE(IM未起来)'} im_hit={im_hit[0]}")
+            # 快手新版首页可能不渲染消息入口，但消息模块仍可通过独立路由加载。
+            # 仅在首页入口未命中时尝试，避免改变正常首页交互。
+            if platform == "kuaishou" and not im_hit[0] and not collected:
+                for direct_url in (
+                        "https://www.kuaishou.com/message",
+                        "https://www.kuaishou.com/messages",
+                        "https://www.kuaishou.com/chat",
+                        "https://www.kuaishou.com/im"):
+                    try:
+                        await page.goto(direct_url, wait_until="domcontentloaded",
+                                        timeout=15000)
+                        await page.wait_for_timeout(3500)
+                        if im_hit[0] or collected:
+                            print(f"[dm] kuaishou direct route hit={page.url}")
+                            break
+                    except Exception as exc:
+                        print(f"[dm] kuaishou direct route failed={direct_url}: {exc!r}")
         # 小红书是 SPA:/im 直开不稳定；只用可见站内入口触发前端路由。
         if platform == "xhs":
             await mgr.xhs_interaction.pause(0.25, 0.55)
@@ -1587,6 +1642,8 @@ async def fetch_dm_conversations(mgr: BrowserManager, identity, platform: str,
         if platform == "xhs" and im_visible is False:
             error = ("小红书网页端未开放私信(entry visible=false),仅手机 App 可用;"
                      "无法在网页端同步或收发。")
+        elif platform == "kuaishou":
+            error = "快手页面已打开，但未识别到会话列表响应；请确认快手网页端私信可用，或查看服务日志中的 [dm-sample] 接口样本"
         else:
             error = error or "未拦截到会话(私信接口未知,需标定/或登录态失效)"
     return list(collected.values()), ("" if collected else error)

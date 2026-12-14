@@ -250,13 +250,17 @@ export function createRuntimeManager({ root }) {
   async function proxy(key, method, path, body, search = '', opts = {}) {
     const engine = await startEngine(key)
     const url = `http://127.0.0.1:${engine.port}${path}${search || ''}`
-    const timeoutMs = Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : (/run-now|monitor\/scan|account-works\/sync|account-social\/sync/.test(path) ? 120_000 : 30_000)
+    const timeoutMs = Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : (/account-works\/sync|account-social\/sync|\/login\/.*\/complete/.test(path) ? 240_000 : /run-now|monitor\/scan|account-social\/sync/.test(path) ? 120_000 : 30_000)
     const init = {
       method,
       headers: { accept: 'application/json' },
       signal: AbortSignal.timeout(timeoutMs),
     }
-    if (body !== undefined && method !== 'GET' && method !== 'HEAD') {
+    if (opts.stream) {
+      init.headers = { ...init.headers, ...(opts.headers || {}) }
+      init.body = body
+      init.duplex = 'half'
+    } else if (body !== undefined && method !== 'GET' && method !== 'HEAD') {
       init.headers['content-type'] = 'application/json; charset=utf-8'
       init.body = JSON.stringify(body ?? {})
     }

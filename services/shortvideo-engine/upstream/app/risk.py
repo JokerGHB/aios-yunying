@@ -144,7 +144,15 @@ def classify_platform_error(
         "登录态已失效", "登录已失效", "未登录", "logged_out", "login expired",
         "session expired", "cookie expired",
     )
-    if any(marker in text for marker in auth_markers):
+    # A diagnostic may mention that a page *could* be logged out while the
+    # actual session is still valid (for example when publish confirmation is
+    # delayed).  The generic localized "not logged in" marker is therefore
+    # insufficient evidence on its own; require an explicit session-expiry
+    # marker before invalidating the account.
+    generic_not_logged_in = auth_markers[2]
+    explicit_auth_markers = tuple(
+        marker for marker in auth_markers if marker != generic_not_logged_in)
+    if any(marker in text for marker in explicit_auth_markers):
         return RiskCategory.AUTH, "auth_expired"
 
     network_markers = (

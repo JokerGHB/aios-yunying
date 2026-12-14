@@ -393,29 +393,41 @@ async def _visible_success(page: Any) -> bool:
 
 async def _confirm_published_title(page: Any, title: str, interaction: Any,
                                    *, attempts: int = 40) -> bool:
-    """Confirm the submitted note is present in creator note management."""
+    """Wait for note rendering; only refresh sparsely for delayed indexing."""
     title = str(title or "").strip()
     if not title:
         return False
     try:
-        await page.goto(
-            PUBLISH_MANAGER_URL,
-            wait_until="domcontentloaded",
-            timeout=40_000,
-        )
+        current = urlsplit(str(getattr(page, "url", "") or ""))
+        target = urlsplit(PUBLISH_MANAGER_URL)
+        if (current.hostname, current.path.rstrip("/")) != (
+                target.hostname, target.path.rstrip("/")):
+            await page.goto(
+                PUBLISH_MANAGER_URL,
+                wait_until="domcontentloaded",
+                timeout=40_000,
+            )
     except Exception:
         return False
     for index in range(max(1, attempts)):
         try:
-            match = page.get_by_text(title, exact=True).first
-            if await match.count() and await match.is_visible():
-                return True
+            if page.is_closed():
+                return False
+            matches = page.get_by_text(title, exact=True)
+            for match_index in range(await matches.count()):
+                if await matches.nth(match_index).is_visible():
+                    return True
         except Exception:
             pass
         if index + 1 < attempts:
-            await interaction.pause(0.45, 0.8)
-            with suppress(Exception):
-                await page.reload(wait_until="domcontentloaded", timeout=40_000)
+            await interaction.pause(1.0, 1.2)
+            # DOMContentLoaded precedes the SPA's list request/render. Reloading
+            # on every poll interrupts that work and visibly flashes the page.
+            # Allow at least 15 seconds to render, with at most two refreshes.
+            if index + 1 in (15, 30):
+                with suppress(Exception):
+                    await page.reload(
+                        wait_until="domcontentloaded", timeout=40_000)
     return False
 
 

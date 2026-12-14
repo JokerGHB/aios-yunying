@@ -1,0 +1,165 @@
+import { spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { mkdir, open, readFile, rename, unlink } from 'node:fs/promises'
+import { delimiter, join, resolve } from 'node:path'
+import { homedir } from 'node:os'
+
+export function runtimeDirectory(env = process.env, platform = process.platform) {
+  if (env.YUNYI_SHORTVIDEO_RUNTIME_DIR) return resolve(env.YUNYI_SHORTVIDEO_RUNTIME_DIR)
+  const base = platform === 'win32'
+    ? env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local')
+    : env.XDG_CACHE_HOME || join(homedir(), '.cache')
+  return join(base, 'Yunyi', 'sv', 'v1')
+}
+
+export function systemChromeAvailable(env = process.env, platform = process.platform) {
+  const candidates = platform === 'win32'
+    ? [env['PROGRAMFILES(X86)'], env.PROGRAMFILES, env.LOCALAPPDATA].filter(Boolean)
+        .map((base) => join(base, 'Google', 'Chrome', 'Application', 'chrome.exe'))
+    : ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome']
+  const pathCandidates = (env.PATH || '').split(delimiter).map((dir) => join(dir, platform === 'win32' ? 'chrome.exe' : 'google-chrome'))
+  return [...candidates, ...pathCandidates].some((path) => existsSync(path))
+}
+
+export function runtimeError(label, detail) {
+  let hint = ''
+  if (/WinError 206|ENAMETOOLONG|filename.*too long/i.test(detail)) {
+    hint = '路径过长，请通过 YUNYI_SHORTVIDEO_RUNTIME_DIR 设置更短的环境目录。'
+  } else if (/ENOENT|No module named venv|No module named ensurepip/i.test(detail)) {
+    hint = '请检查 Python 是否已安装且包含 venv 和 ensurepip。'
+  } else if (/EACCES|EPERM|PermissionError|Access is denied/i.test(detail)) {
+    hint = '环境目录不可写，请检查目录权限。'
+  } else if (/ENOTFOUND|ETIMEDOUT|CERTIFICATE_VERIFY_FAILED|connection|network|proxy|download/i.test(detail)) {
+    hint = '请检查网络、代理或证书配置后重试。'
+  }
+  return new Error(`${label}：${hint}${detail}`)
+}
+
+export function runCommand(command, args, options) {
+  return new Promise((resolveResult, reject) => {
+    const child = spawn(command, args, {
+      ...options, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    let output = ''
+    const capture = (chunk) => { output = (output + String(chunk)).slice(-12000) }
+    child.stdout?.on('data', capture)
+    child.stderr?.on('data', capture)
+    child.on('error', reject)
+    child.on('close', (code, signal) => code === 0
+      ? resolveResult(output)
+      : reject(new Error(output.trim() || `退出码 ${code}，信号 ${signal || '无'}`)))
+  })
+}
+
+// The lock is outside venv so rebuilding an incomplete environment never removes it.
+// A live owner is never evicted just because a browser download takes a long time.
+async function acquireLock(root) {
+  const path = join(root, 'bootstrap.lock')
+  const started = Date.now()
+  while (true) {
+    let handle
+    try {
+      handle = await open(path, 'wx')
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error
+      try {
+        const { pid } = JSON.parse(await readFile(path, 'utf8'))
+        if (Number.isInteger(pid) && pid > 0) {
+          try { process.kill(pid, 0) } catch (error) {
+            if (error.code === 'ESRCH') {
+              // Recheck the owner before removing a lock left by a crashed process.
+              const current = JSON.parse(await readFile(path, 'utf8'))
+              if (current.pid === pid) await unlink(path)
+            }
+          }
+        }
+      } catch (error) { if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error }
+      if (Date.now() - started > 10 * 60 * 1000) throw new Error('另一个工作台正在初始化 Python 环境，请稍后重试')
+      await new Promise((done) => setTimeout(done, 200))
+      continue
+    }
+    try { await handle.writeFile(JSON.stringify({ pid: process.pid })) } catch (error) {
+      await handle.close()
+      await unlink(path)
+      throw error
+    }
+    return async () => { await handle.close(); await unlink(path) }
+  }
+}
+
+const CHECK_PYTHON = 'import sys; assert sys.prefix != sys.base_prefix, "Python is not running in a virtual environment"'
+const CHECK_DEPS = `import os, subprocess
+import curl_cffi
+from importlib.metadata import version
+from patchright.sync_api import sync_playwright
+from patchright._impl._driver import compute_driver_executable
+assert version('patchright') == '1.61.2', 'Patchright version mismatch'
+assert tuple(map(int, version('curl_cffi').split('.')[:2])) >= (0, 15), 'curl_cffi version mismatch'
+driver, cli = compute_driver_executable()
+assert os.path.isfile(cli), 'Patchright CLI missing'
+subprocess.run([str(driver), '--version'], check=True)
+`
+const CHECK_BROWSER = `import os
+from patchright.sync_api import sync_playwright
+with sync_playwright() as p:
+    assert os.path.isfile(p.chromium.executable_path), 'Chromium missing'
+`
+export const CREATORHUB_CHECK_DEPS = `${CHECK_DEPS.replace('from patchright.sync_api import sync_playwright', '')}\nimport fastapi, sqlmodel, yaml, multipart, PIL, cv2`
+
+export function createPythonRuntime({
+  root = runtimeDirectory(), platform = process.platform, env = process.env,
+  requirements, run = runCommand, checkDeps = CHECK_DEPS,
+  requireBundledBrowser = true,
+} = {}) {
+  root = resolve(root)
+  const venv = join(root, 'venv')
+  const python = platform === 'win32' ? join(venv, 'Scripts', 'python.exe') : join(venv, 'bin', 'python')
+  const environment = {
+    ...env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8',
+    PLAYWRIGHT_BROWSERS_PATH: join(root, 'browsers'),
+  }
+  // Do not inherit a host application's Python installation or virtualenv overrides.
+  delete environment.PYTHONHOME
+  delete environment.PYTHONPATH
+  let pending
+  const execute = async (command, args, label) => {
+    // CreatorHub can use an installed system Chrome; only the Douyin bridge needs bundled Chromium.
+    if (requireBundledBrowser === false && args.includes('install') && args.includes('chromium')) return ''
+    try { return await run(command, args, { cwd: root, env: environment }) } catch (error) {
+      throw runtimeError(label, error.message)
+    }
+  }
+  const check = async (args) => {
+    try { await execute(python, ['-I', ...args], '检查 Python 环境失败'); return true } catch { return false }
+  }
+  async function bootstrap() {
+    await mkdir(root, { recursive: true })
+    const unlock = await acquireLock(root)
+    try {
+      if (!await check(['-c', CHECK_PYTHON])) {
+        // Preserve a broken environment for diagnosis; account data lives elsewhere.
+        try { await rename(venv, join(root, `broken-${Date.now()}`)) } catch (error) {
+          if (error.code !== 'ENOENT') throw error
+        }
+        await execute(platform === 'win32' ? 'python' : 'python3', ['-m', 'venv', venv], '创建 Python 虚拟环境失败')
+        await execute(python, ['-I', '-c', CHECK_PYTHON], '验证 Python 虚拟环境失败')
+      }
+      if (!await check(['-m', 'pip', '--version'])) {
+        await execute(python, ['-I', '-m', 'ensurepip', '--upgrade'], '自动修复 pip 失败')
+        await execute(python, ['-I', '-m', 'pip', '--version'], '验证 pip 失败')
+      }
+      if (!await check(['-c', checkDeps])) {
+        await execute(python, ['-I', '-m', 'pip', 'install', '--force-reinstall', '-r', requirements], '安装 Python 依赖失败')
+        await execute(python, ['-I', '-m', 'patchright', 'install', 'chromium'], '安装 Chromium 失败')
+        await execute(python, ['-I', '-c', checkDeps], '验证 Python 依赖和浏览器失败')
+      }
+    } finally { await unlock() }
+  }
+  return {
+    root, python, env: environment,
+    ensure() {
+      if (!pending) pending = bootstrap().finally(() => { pending = null })
+      return pending
+    },
+  }
+}

@@ -3343,9 +3343,6 @@ class MonitorEngine:
                 return {"ok": False, "error": f"任务状态为 {t.status}"}
             if t.scheduled_at and not t.scheduled_at_is_utc:
                 return {"ok": False, "error": "请先编辑并确认预约时区，再执行发布"}
-            deferred = self._task_deferral(t)
-            if deferred:
-                return deferred
             acc = s.get(DouyinAccount, t.account_id) if t.account_id else None
             if not acc:
                 t.status = "failed"
@@ -3356,6 +3353,18 @@ class MonitorEngine:
                 self._defer_row(t, "账号登录态已失效，等待重新登录", fallback_seconds=900)
                 s.add(t); s.commit()
                 return {"ok": False, "error": "account_invalid"}
+            # A successful re-login restores the account, but older tasks can
+            # still carry the auth failure cooldown written before that login.
+            # Clear that stale block before checking deferral so an immediate
+            # retry actually reaches the publisher.
+            if (getattr(t, "blocked_signal", "") == "auth_required"
+                    or "登录态已失效" in (t.error or "")
+                    or "重新登录" in (t.error or "")):
+                self._clear_row_block(t)
+                s.add(t); s.commit()
+            deferred = self._task_deferral(t)
+            if deferred:
+                return deferred
             if self._proxy_bad(acc):
                 self._defer_row(t, "账号代理当前不可用", fallback_seconds=300)
                 s.add(t); s.commit()

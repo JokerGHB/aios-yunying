@@ -14,6 +14,7 @@
 """
 from __future__ import annotations
 
+import json
 from typing import Dict, List, Optional, Set, Tuple
 
 from .identity import Identity
@@ -33,6 +34,7 @@ POST_LIST_URLS = (POST_VIDEO_LIST_URL, POST_IMAGE_LIST_URL)
 AUTH_API = "mmfinderassistant-bin/auth/"          # get_auth_info / auth_data
 POST_LIST_API = "mmfinderassistant-bin/post/post_list"
 STAT_API = "mmfinderassistant-bin/statistic/post_list"
+WORKS_APIS = (POST_LIST_API, STAT_API)
 COMMENT_API = "mmfinderassistant-bin/comment/"
 
 
@@ -52,14 +54,77 @@ def _dig_data(data: dict) -> dict:
     return d if isinstance(d, dict) else data
 
 
+async def _response_json(resp):
+    """Read Creator Center responses with a text fallback for nonstandard JSON."""
+    try:
+        return await resp.json(), ""
+    except Exception as first_error:
+        raw = ""
+        try:
+            raw = await resp.text()
+            cleaned = raw.lstrip("\ufeff\r\n \t")
+            if cleaned.startswith(")]}'"):
+                cleaned = cleaned.split("\n", 1)[1] if "\n" in cleaned else ""
+            return json.loads(cleaned), f"json_fallback:{type(first_error).__name__}"
+        except Exception as second_error:
+            content_type = ""
+            try:
+                content_type = str((await resp.all_headers()).get("content-type", ""))
+            except Exception:
+                pass
+            sample = ""
+            try:
+                sample = (raw if isinstance(raw, str) else "")[:160].replace("\r", " ").replace("\n", " ")
+            except Exception:
+                pass
+            return None, (f"json_failed:{type(first_error).__name__}/{type(second_error).__name__} "
+                          f"status={resp.status} content_type={content_type!r} "
+                          f"body_len={len(raw) if isinstance(raw, str) else 0} sample={sample!r}")
+
+
 def _dig_posts(data: dict) -> list:
-    """从 post_list 响应里挖出作品数组(list / post_list / object_list 兜底)。"""
+    """从视频号响应中找作品数组。
+
+    接口在不同账号/版本下会把列表包在 data、result、postList 等多层
+    对象中，不能只依赖一个固定字段名。
+    """
     d = _dig_data(data)
-    for key in ("list", "post_list", "object_list", "objectList", "feeds", "posts"):
-        v = d.get(key)
-        if isinstance(v, list):
-            return v
-    return []
+    names = {"list", "post_list", "postList", "object_list", "objectList",
+             "feeds", "posts", "items", "itemsList", "contentList",
+             "finderObjectList", "finder_object_list"}
+
+    def walk(value, depth=0, allow_generic_id=False):
+        if depth > 7:
+            return []
+        if isinstance(value, list):
+            # Prefer arrays whose entries look like finder objects. This avoids
+            # accidentally treating pagination/label arrays as works.
+            if any(isinstance(item, dict) and (
+                    any(key in item for key in (
+                        "objectId", "object_id", "finderObjectId", "exportId",
+                        "export_id", "object"))
+                    or (allow_generic_id and "id" in item))
+                   for item in value):
+                return value
+            for item in value:
+                found = walk(item, depth + 1, allow_generic_id)
+                if found:
+                    return found
+            return []
+        if not isinstance(value, dict):
+            return []
+        for key, child in value.items():
+            if key in names and isinstance(child, list):
+                found = walk(child, depth + 1, True)
+                if found:
+                    return found
+        for child in value.values():
+            found = walk(child, depth + 1)
+            if found:
+                return found
+        return []
+
+    return walk(d)
 
 
 def _dig_comments(data: dict) -> list:
@@ -72,7 +137,11 @@ def _dig_comments(data: dict) -> list:
 
 
 def _obj_id(it: dict) -> str:
-    return str(_rf(it, "objectId", "exportId", "id", default="") or "")
+    nested = _rf(it, "object", "finderObject", "post", default=None)
+    if isinstance(nested, dict):
+        it = {**nested, **it}
+    return str(_rf(it, "objectId", "object_id", "finderObjectId", "finder_object_id",
+                   "exportId", "export_id", "id", default="") or "")
 
 
 async def fetch_channels_self_profile(mgr: BrowserManager, identity: Identity,
@@ -138,7 +207,8 @@ async def fetch_channels_self_profile(mgr: BrowserManager, identity: Identity,
 
 async def fetch_channels_works(mgr: BrowserManager, identity: Identity,
                                known_ids: Set[str], max_scrolls: int = 8,
-                               settle_ms: int = 1800, block_media: bool = True
+                               settle_ms: int = 1800, block_media: bool = True,
+                               diagnostics: Optional[dict] = None
                                ) -> Tuple[List[dict], Optional[dict], str]:
     """依次打开视频号助手的视频/图文管理页，拦截 post/post_list 收集作品。
     返回 (新作品列表, author(视频号无独立 author,返回 None), error)。"""
@@ -146,24 +216,34 @@ async def fetch_channels_works(mgr: BrowserManager, identity: Identity,
     error = ""
     api_seen: list = []
     sample: list = []
-    post_response_count = 0
+    works_response_count = 0
     post_totals: list = []
     post_errors: list = []
+    works_api_seen: list = []
+    route_counts = {}
+    route_totals = {}
+    current_route = ""
     page = await mgr.new_page(identity, block_media)
 
     async def on_response(resp):
-        nonlocal post_response_count
+        nonlocal works_response_count
         url = resp.url
-        if "mmfinderassistant-bin" in url and len(api_seen) < 40:
+        lowered_url = url.lower()
+        is_finder_api = "mmfinderassistant-bin" in lowered_url
+        if is_finder_api and len(api_seen) < 80:
             p = url.split("?")[0].split("mmfinderassistant-bin")[-1]
             api_seen.append(f"{resp.status} {p}")
-        if POST_LIST_API not in url and STAT_API not in url:
+        api_path = next((api for api in WORKS_APIS if api in lowered_url), None)
+        if not api_path:
             return
-        post_response_count += 1
-        try:
-            data = await resp.json()
-        except Exception as e:
-            post_errors.append(f"json:{type(e).__name__}")
+        works_response_count += 1
+        if len(works_api_seen) < 30:
+            works_api_seen.append(f"{resp.status} {url.split('?')[0]}")
+        data, read_error = await _response_json(resp)
+        if read_error.startswith("json_failed:"):
+            post_errors.append(read_error)
+            return
+        if data is None:
             return
         d = _dig_data(data)
         total = _rf(d, "totalCount", "total_count", default=None)
@@ -172,7 +252,19 @@ async def fetch_channels_works(mgr: BrowserManager, identity: Identity,
         err_code = _rf(data, "errCode", "err_code", default=0)
         if err_code not in (0, "0", None, ""):
             post_errors.append(str(err_code))
+            return
         posts = _dig_posts(data)
+        # Endpoint names have changed across Creator Center releases. Inspect
+        # every first-party API response and accept only rows with work IDs.
+        if posts:
+            route_counts.setdefault(current_route, set()).update(
+                _obj_id(it) for it in posts
+                if isinstance(it, dict) and _obj_id(it))
+            try:
+                if total is not None:
+                    route_totals[current_route] = int(total)
+            except (ValueError, TypeError):
+                pass
         for it in posts:
             if not isinstance(it, dict):
                 continue
@@ -188,16 +280,56 @@ async def fetch_channels_works(mgr: BrowserManager, identity: Identity,
                 sample.append(str(it)[:1200])
 
     page.on("response", on_response)
+
+    async def inspect_page() -> str:
+        try:
+            return await page.evaluate("""() => JSON.stringify({
+              title: document.title,
+              url: location.href,
+              text: (document.body?.innerText || '').slice(0, 1800),
+              links: [...document.querySelectorAll('a')].map(a => ({text:(a.innerText||a.getAttribute('aria-label')||'').trim(),href:a.href})).filter(a=>a.text||/post|manage|content/i.test(a.href)).slice(0,50),
+              buttons: [...document.querySelectorAll('button,[role=button]')].map(a => (a.innerText||a.getAttribute('aria-label')||'').trim()).filter(Boolean).slice(0,50),
+              frames: [...document.querySelectorAll('iframe')].map(f=>({title:f.title,src:f.src})).slice(0,20)
+            })""")
+        except Exception as exc:
+            return f"inspect_failed:{type(exc).__name__}"
+
+    async def open_works_page(image: bool) -> str:
+        """Enter the SPA's work manager through its UI before using a URL fallback."""
+        labels = ("图文", "作品", "内容", "管理") if image else ("视频", "作品", "内容", "管理")
+        for root in [page, *page.frames]:
+            for label in labels:
+                try:
+                    loc = root.get_by_text(label, exact=False).first
+                    if await loc.is_visible(timeout=500):
+                        before = works_response_count
+                        await loc.click(timeout=1800)
+                        for _ in range(16):
+                            await page.wait_for_timeout(500)
+                            if works_response_count > before or "/post/" in page.url or "finderNewLifePostList" in page.url:
+                                break
+                        if works_response_count > before or "/post/" in page.url or "finderNewLifePostList" in page.url:
+                            return page.url
+                except Exception:
+                    continue
+        return ""
+
     final_url = ""
     final_urls: list = []
     navigation_errors: list = []
     try:
         # 视频和图文是两套列表。即使第一套已经遇到 known_ids，也必须继续打开
         # 第二套，否则“只有图文”的账号会被误判为没有作品。
-        for list_url in POST_LIST_URLS:
+        await page.goto(PLATFORM_URL, wait_until="domcontentloaded", timeout=30000)
+        await page.wait_for_timeout(settle_ms)
+        page_inspection = await inspect_page()
+        for index, list_url in enumerate(POST_LIST_URLS):
+            current_route = list_url
             try:
-                await page.goto(list_url, wait_until="domcontentloaded", timeout=30000)
-                await page.wait_for_timeout(settle_ms)
+                opened_url = await open_works_page(index == 1)
+                if not opened_url:
+                    await page.goto(list_url, wait_until="domcontentloaded", timeout=30000)
+                    await page.wait_for_timeout(settle_ms)
                 stagnant = 0
                 for _ in range(max_scrolls):
                     before = len(collected)
@@ -219,13 +351,18 @@ async def fetch_channels_works(mgr: BrowserManager, identity: Identity,
                 continue
 
         if not collected:
+            print(f"[channels_works] page_inspection={page_inspection}")
             if any("/login" in u or "login.html" in u for u in final_urls):
                 error = "logged_out:登录态失效,请重新登录"
-            elif (post_response_count and post_totals
+            elif (works_response_count and post_totals
                   and all(str(n) in ("0", "0.0") for n in post_totals)):
                 error = "当前账号没有已发布的视频或图文作品"
-            elif post_response_count:
-                error = "作品接口已响应但未解析到作品数据(见 channels_works 日志)"
+            elif any("/platform" in u and "/post/" not in u for u in final_urls):
+                error = "视频号助手作品管理页被重定向回首页；请检查当前账号的创作者助手会话和作品管理权限"
+            elif works_response_count:
+                error = "作品列表接口已响应，但响应中没有可识别的作品 ID；请查看作品接口诊断日志"
+            elif api_seen:
+                error = "已访问视频号助手，但未触发作品列表接口；作品管理页面路由可能已变化"
             elif navigation_errors:
                 error = "打开作品页失败: " + "; ".join(navigation_errors)
             else:
@@ -238,13 +375,31 @@ async def fetch_channels_works(mgr: BrowserManager, identity: Identity,
 
     if not collected:
         print(f"[channels_works] final_urls={final_urls or [final_url]} "
-              f"post_responses={post_response_count} totals={post_totals} "
-              f"post_errors={post_errors} "
-              f"api_seen({len(api_seen)})={api_seen[:40]}")
+              f"works_responses={works_response_count} totals={post_totals} "
+              f"works_errors={post_errors} works_api_seen={works_api_seen} "
+              f"api_seen({len(api_seen)})={api_seen[:80]}")
     elif sample:
         print(f"[channels_works] sample={sample[0]}")
 
     new_items = [it for oid, it in collected.items() if oid not in known_ids]
+    if diagnostics is not None:
+        complete = not navigation_errors and not post_errors and all(
+            route in route_totals and route in route_counts
+            and len(route_counts[route]) >= route_totals[route]
+            for route in POST_LIST_URLS)
+        diagnostics.update(
+            complete=complete,
+            totalCount=(sum(route_totals.values())
+                        if len(route_totals) == len(POST_LIST_URLS) else None),
+            routes={route: {"read": len(route_counts.get(route, set())),
+                            "total": route_totals.get(route)}
+                    for route in POST_LIST_URLS},
+            finalUrls=final_urls,
+            worksApiSeen=works_api_seen,
+            apiSeen=api_seen,
+        )
+        if complete and not collected:
+            error = ""
     return new_items, None, error
 
 

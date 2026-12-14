@@ -9,10 +9,17 @@ import { createServer } from 'node:http'
 import { createServer as createNetServer } from 'node:net'
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { mkdir, readFile, writeFile, rename } from 'node:fs/promises'
+import { appendFile, mkdir, readFile, writeFile, rename, open, unlink } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync } from 'node:fs'
+import { createPythonRuntime, CREATORHUB_CHECK_DEPS, systemChromeAvailable } from './python-runtime.mjs'
 import { fileURLToPath } from 'node:url'
+import { mergeChannelsSync, channelsSummary } from './channels-dashboard.mjs'
+import { mergeDouyinSync, douyinSummary } from './douyin-dashboard.mjs'
+import { mergeKuaishouSync, kuaishouSummary } from './kuaishou-dashboard.mjs'
+import { mergeXiaohongshuSync, xiaohongshuSummary } from './xiaohongshu-dashboard.mjs'
+import { creatorHubSocialPlan } from './platform-social.mjs'
+import { matchCreatorHubAccount } from './creatorhub-account-match.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const HOST = process.env.HOST || '127.0.0.1'
@@ -32,6 +39,9 @@ const FILES = {
   monitors: join(DATA_DIR, 'monitor-targets.json'),
   monitorContents: join(DATA_DIR, 'monitor-contents.json'),
   monitorComments: join(DATA_DIR, 'monitor-comments.json'),
+  hiddenPublishTasks: join(DATA_DIR, 'hidden-publish-tasks.json'),
+  publishDefaults: join(DATA_DIR, 'publish-defaults.json'),
+  publishBatches: join(DATA_DIR, 'publish-batches.json'),
 }
 
 const MONITOR_INTERVAL_MS = {
@@ -72,17 +82,224 @@ function openExternal(url) {
 }
 
 const PLATFORMS = new Set(['douyin', 'xiaohongshu', 'xhs', 'kuaishou', 'shipinhao'])
+// Video publishing may include upload, platform transcoding, and a delayed
+// confirmation page. Keep the bridge request alive long enough for that flow.
+const PUBLISH_RUN_TIMEOUT_MS = 10 * 60 * 1000
 const DOUYIN_BRIDGE_HOST = process.env.DOUYIN_BRIDGE_HOST || '127.0.0.1'
 let douyinBridge = null
 let douyinBridgeBoot = null
+let creatorHub = null
+let creatorHubBoot = null
+const runningChannelsSync = new Set()
+let channelsPersistence = Promise.resolve()
+const runningKuaishouSync = new Set()
+let kuaishouPersistence = Promise.resolve()
+const runningXhsSync = new Set()
+let xhsPersistence = Promise.resolve()
+// CreatorHub-backed platforms do not have the Douyin bridge's monitor loop.
+// Keep their account work/profile snapshots fresh in the same local service.
+const ACCOUNT_SYNC_INTERVAL_MS = 10 * 60 * 1000
+const ACCOUNT_SYNC_RETRY_MS = 2 * 60 * 1000
+const runningAccountSync = new Set()
+const accountSyncNextAt = new Map()
 
-function pythonBin() {
-  const venvPy = process.platform === 'win32'
-    ? join(HERE, '.venv', 'Scripts', 'python.exe')
-    : join(HERE, '.venv', 'bin', 'python')
-  if (existsSync(venvPy)) return venvPy
-  return process.platform === 'win32' ? 'python' : 'python3'
+async function syncChannelsAccount(account) {
+  if (!account.engineAccountId) throw Object.assign(new Error('旧视频号账号没有有效会话，请重新扫码登录'), { status: 400 })
+  if (runningChannelsSync.has(account.id)) throw Object.assign(new Error('该视频号正在同步，请稍候'), { status: 409 })
+  runningChannelsSync.add(account.id)
+  try {
+    const remote = await creatorHubFetch('POST', `/api/accounts/${account.engineAccountId}/dashboard-sync`, undefined, 230_000)
+    const persist = channelsPersistence.catch(() => {}).then(async () => {
+      const accounts = await load(FILES.accounts, [])
+      const next = mergeChannelsSync(accounts, await load(FILES.works, []), await load(FILES.snapshots, []), accounts.find(a => a.id === account.id) || account, remote)
+      await save(FILES.works, next.works)
+      await save(FILES.snapshots, next.snapshots)
+      await save(FILES.accounts, next.accounts)
+      return { ok: true, synced: remote.works.length, complete: remote.complete,
+        message: `已同步 ${remote.works.length} 条作品${remote.complete ? '（已确认全量）' : '（部分采集，账号总数以后台为准）'}` }
+    })
+    channelsPersistence = persist
+    return await persist
+  } catch (error) {
+    const persist = channelsPersistence.catch(() => {}).then(async () => {
+      const accounts = await load(FILES.accounts, [])
+      const target = accounts.find(a => a.id === account.id)
+      if (target) { target.syncError = error.message; await save(FILES.accounts, accounts) }
+    })
+    channelsPersistence = persist
+    await persist
+    throw error
+  } finally { runningChannelsSync.delete(account.id) }
 }
+
+async function resolveCreatorHubAccountId(account, platform) {
+  const upstreamPlatform = platform === 'xiaohongshu' ? 'xhs' : platform
+  const remote = await creatorHubFetch('GET', `/api/accounts?platform=${upstreamPlatform}`)
+  const candidates = (Array.isArray(remote) ? remote : []).filter(item => normalizePlatform(item.platform) === platform)
+  const matched = matchCreatorHubAccount(candidates, account)
+  const storedAccounts = await load(FILES.accounts, [])
+  const stored = storedAccounts.find(item => item.id === account.id)
+  if (!matched) {
+    const message = '采集会话中找不到对应平台账号，请重新授权登录'
+    Object.assign(account, { ready: false, status: 'invalid', syncError: message })
+    if (stored) { Object.assign(stored, account); await save(FILES.accounts, storedAccounts) }
+    throw Object.assign(new Error(message), { status: 400, code: 'NO_ENGINE_ACCOUNT' })
+  }
+  Object.assign(account, { engineAccountId: matched.id, engineUid: matched.sec_uid || '', ready: true, status: 'connected' })
+  if (stored) { Object.assign(stored, account); await save(FILES.accounts, storedAccounts) }
+  return String(matched.id)
+}
+
+async function syncKuaishouAccount(account) {
+  const engineAccountId = await resolveCreatorHubAccountId(account, 'kuaishou')
+  if (!engineAccountId) throw Object.assign(new Error('该快手账号尚未绑定采集会话，请重新登录接入'), { status: 400, code: 'NO_ENGINE_ACCOUNT' })
+  if (runningKuaishouSync.has(account.id)) throw Object.assign(new Error('该快手账号正在同步，请稍候'), { status: 409 })
+  runningKuaishouSync.add(account.id)
+  try {
+    const engineId = encodeURIComponent(engineAccountId)
+    const sync = await creatorHubFetch('POST', `/api/accounts/${engineId}/works/sync`, undefined, 230_000)
+    await creatorHubFetch('POST', `/api/accounts/${engineId}/refresh-profile`, undefined, 25_000).catch(() => null)
+    if (sync?.skipped) {
+      throw new Error(`快手作品同步被暂缓：${sync.reason || '采集风控限制'}，请稍后重试`)
+    }
+    const [remoteWorks, remoteAccounts] = await Promise.all([
+      creatorHubFetch('GET', `/api/account-works?account_id=${engineId}&limit=500`),
+      creatorHubFetch('GET', '/api/accounts?platform=kuaishou'),
+    ])
+    const profile = (Array.isArray(remoteAccounts) ? remoteAccounts : []).find(item => String(item.id) === String(engineAccountId))
+    if (!profile) throw new Error('快手账号资料读取失败，保留上次数据')
+    if (!remoteWorks.length && Number(sync?.fetched || 0) === 0) {
+      throw new Error('快手作品接口未返回作品，已保留上次数据；请检查登录态或快手网页端是否能打开“我的作品”')
+    }
+    const remote = {
+      ok: true,
+      profile: {
+        nickname: profile.nickname,
+        followerCount: profile.follower_count,
+        followingCount: profile.following_count,
+        awemeCount: profile.aweme_count,
+      },
+      works: Array.isArray(remoteWorks) ? remoteWorks : [],
+      fetched: sync.fetched,
+    }
+    const persist = kuaishouPersistence.catch(() => {}).then(async () => {
+      const accounts = await load(FILES.accounts, [])
+      const target = accounts.find(item => item.id === account.id) || account
+      const merged = mergeKuaishouSync(accounts, await load(FILES.works, []), await load(FILES.snapshots, []), target, remote)
+      await save(FILES.works, merged.works)
+      await save(FILES.snapshots, merged.snapshots)
+      await save(FILES.accounts, merged.accounts)
+      return { ok: true, synced: remote.fetched ?? remote.works.length, account: merged.account,
+        message: `已同步 ${remote.fetched ?? remote.works.length} 条快手作品` }
+    })
+    kuaishouPersistence = persist
+    return await persist
+  } catch (error) {
+    const persist = kuaishouPersistence.catch(() => {}).then(async () => {
+      const accounts = await load(FILES.accounts, [])
+      const target = accounts.find(item => item.id === account.id)
+      if (target) { target.syncError = error.message; await save(FILES.accounts, accounts) }
+    })
+    kuaishouPersistence = persist
+    await persist
+    throw error
+  } finally { runningKuaishouSync.delete(account.id) }
+}
+
+async function syncXiaohongshuAccount(account) {
+  const engineAccountId = await resolveCreatorHubAccountId(account, 'xiaohongshu')
+  if (!engineAccountId) throw Object.assign(new Error('该小红书账号尚未绑定采集会话，请重新登录接入'), { status: 400, code: 'NO_ENGINE_ACCOUNT' })
+  if (runningXhsSync.has(account.id)) throw Object.assign(new Error('该小红书账号正在同步，请稍候'), { status: 409 })
+  runningXhsSync.add(account.id)
+  try {
+    const engineId = encodeURIComponent(engineAccountId)
+    const sync = await creatorHubFetch('POST', `/api/accounts/${engineId}/works/sync`, undefined, 230_000)
+    await creatorHubFetch('POST', `/api/accounts/${engineId}/refresh-profile`, undefined, 25_000).catch(() => null)
+    const [remoteWorks, remoteAccounts] = await Promise.all([
+      creatorHubFetch('GET', `/api/account-works?account_id=${engineId}&limit=500`),
+      creatorHubFetch('GET', '/api/accounts?platform=xhs'),
+    ])
+    const profile = (Array.isArray(remoteAccounts) ? remoteAccounts : []).find(item => String(item.id) === String(engineAccountId))
+    if (!profile) throw new Error('小红书账号资料读取失败，保留上次数据')
+    const remote = {
+      ok: true,
+      profile: { nickname: profile.nickname, followerCount: profile.follower_count, awemeCount: profile.aweme_count },
+      works: Array.isArray(remoteWorks) ? remoteWorks : [],
+      fetched: sync.fetched,
+    }
+    const persist = xhsPersistence.catch(() => {}).then(async () => {
+      const accounts = await load(FILES.accounts, [])
+      const target = accounts.find(item => item.id === account.id) || account
+      target.engineAccountId = engineAccountId
+      target.ready = true
+      target.hasCookie = true
+      const merged = mergeXiaohongshuSync(accounts, await load(FILES.works, []), await load(FILES.snapshots, []), target, remote)
+      await save(FILES.works, merged.works)
+      await save(FILES.snapshots, merged.snapshots)
+      await save(FILES.accounts, merged.accounts)
+      return { ok: true, synced: remote.fetched ?? remote.works.length, account: merged.account,
+        message: `已同步 ${remote.fetched ?? remote.works.length} 篇小红书笔记` }
+    })
+    xhsPersistence = persist
+    return await persist
+  } catch (error) {
+    const persist = xhsPersistence.catch(() => {}).then(async () => {
+      const accounts = await load(FILES.accounts, [])
+      const target = accounts.find(item => item.id === account.id)
+      if (target) { target.syncError = error.message; await save(FILES.accounts, accounts) }
+    })
+    xhsPersistence = persist
+    await persist
+    throw error
+  } finally { runningXhsSync.delete(account.id) }
+}
+
+function accountSyncDue(account, now = Date.now()) {
+  // CreatorHub accounts can be persisted before their remote id is resolved
+  // (for example when the first sync is interrupted). Keep connected accounts
+  // eligible so the next tick can resolve the session and recover automatically.
+  const platform = normalizePlatform(account?.platform)
+  const creatorHubAccount = ['xiaohongshu', 'kuaishou', 'shipinhao'].includes(platform)
+  if ((!account?.engineAccountId && !creatorHubAccount) || account.ready === false || account.status === 'invalid') return false
+  if (creatorHubAccount && account.status && account.status !== 'connected') return false
+  const scheduled = accountSyncNextAt.get(account.id)
+  if (scheduled && scheduled > now) return false
+  const last = Date.parse(account.lastSyncedAt || '')
+  return !Number.isFinite(last) || now - last >= ACCOUNT_SYNC_INTERVAL_MS
+}
+
+async function tickAccountSync() {
+  const now = Date.now()
+  const accounts = await load(FILES.accounts, [])
+  const due = accounts
+    .filter((account) => ['xiaohongshu', 'kuaishou', 'shipinhao'].includes(normalizePlatform(account.platform)))
+    .filter((account) => accountSyncDue(account, now))
+    .filter((account) => !runningAccountSync.has(account.id))
+    .sort((a, b) => Date.parse(a.lastSyncedAt || 0) - Date.parse(b.lastSyncedAt || 0))
+    .slice(0, 1)
+  for (const account of due) {
+    runningAccountSync.add(account.id)
+    accountSyncNextAt.set(account.id, now + ACCOUNT_SYNC_RETRY_MS)
+    try {
+      const platform = normalizePlatform(account.platform)
+      if (platform === 'shipinhao') await syncChannelsAccount(account)
+      else if (platform === 'kuaishou') await syncKuaishouAccount(account)
+      else await syncXiaohongshuAccount(account)
+      accountSyncNextAt.set(account.id, Date.now() + ACCOUNT_SYNC_INTERVAL_MS)
+    } catch (_) {
+      // The platform sync functions persist the diagnostic error. A short
+      // retry keeps transient outages from being presented as a login expiry.
+      accountSyncNextAt.set(account.id, Date.now() + ACCOUNT_SYNC_RETRY_MS)
+    } finally {
+      runningAccountSync.delete(account.id)
+    }
+  }
+}
+
+const pythonRuntime = createPythonRuntime({ requirements: join(HERE, 'requirements-min.txt') })
+const creatorHubRuntime = createPythonRuntime({ requirements: join(HERE, 'upstream', 'requirements.txt'), checkDeps: CREATORHUB_CHECK_DEPS, requireBundledBrowser: !systemChromeAvailable() })
+const CREATORHUB_DIR = join(DATA_DIR, 'creatorhub')
+const CREATORHUB_CONFIG = join(CREATORHUB_DIR, 'config.json')
 
 function freePort() {
   return new Promise((resolve, reject) => {
@@ -93,67 +310,6 @@ function freePort() {
     })
     server.on('error', reject)
   })
-}
-
-function patchrightDriverOk() {
-  if (process.platform === 'win32') {
-    return existsSync(join(HERE, '.venv', 'Lib', 'site-packages', 'patchright', 'driver', 'node.exe'))
-  }
-  const libRoot = join(HERE, '.venv', 'lib')
-  if (!existsSync(libRoot)) return false
-  for (const name of readdirSync(libRoot)) {
-    const candidate = join(libRoot, name, 'site-packages', 'patchright', 'driver', 'node')
-    if (existsSync(candidate)) return true
-  }
-  return false
-}
-
-async function ensurePythonDeps() {
-  const marker = join(HERE, '.venv', '.min-deps-ok')
-  if (existsSync(marker) && patchrightDriverOk()) return
-  const venvPy = process.platform === 'win32'
-    ? join(HERE, '.venv', 'Scripts', 'python.exe')
-    : join(HERE, '.venv', 'bin', 'python')
-  if (!existsSync(venvPy)) {
-    await new Promise((resolve, reject) => {
-      const child = spawn(process.platform === 'win32' ? 'python' : 'python3', ['-m', 'venv', join(HERE, '.venv')], {
-        cwd: HERE,
-        stdio: ['ignore', 'pipe', 'pipe'],
-        windowsHide: true,
-      })
-      child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`创建 Python venv 失败 (${code})`))))
-      child.on('error', reject)
-    })
-  }
-  await new Promise((resolve, reject) => {
-    const pip = process.platform === 'win32'
-      ? join(HERE, '.venv', 'Scripts', 'pip.exe')
-      : join(HERE, '.venv', 'bin', 'pip')
-    const child = spawn(pip, ['install', '-q', '--force-reinstall', 'patchright', 'curl_cffi'], {
-      cwd: HERE,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      windowsHide: true,
-    })
-    let err = ''
-    child.stderr?.on('data', (chunk) => { err += String(chunk) })
-    child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`安装 Python 依赖失败: ${err || code}`))))
-    child.on('error', reject)
-  })
-  await new Promise((resolve, reject) => {
-    const child = spawn(pythonBin(), ['-m', 'patchright', 'install', 'chromium'], {
-      cwd: HERE,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      windowsHide: true,
-    })
-    let err = ''
-    child.stderr?.on('data', (chunk) => { err += String(chunk) })
-    child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`安装 Chromium 失败: ${err || code}`))))
-    child.on('error', reject)
-  })
-  if (!patchrightDriverOk()) {
-    throw new Error('Patchright 驱动未就绪（缺少 driver/node），请重装 shortvideo-engine 依赖')
-  }
-  await writeFile(marker, new Date().toISOString())
 }
 
 async function waitDouyinHealth(port, timeoutMs = 15000) {
@@ -186,12 +342,12 @@ async function ensureDouyinBridge() {
   }
   if (douyinBridgeBoot) return douyinBridgeBoot
   douyinBridgeBoot = (async () => {
-    await ensurePythonDeps()
+    await pythonRuntime.ensure()
     const port = await freePort()
     let bootLog = ''
-    const child = spawn(pythonBin(), [join(HERE, 'douyin_bridge.py'), '--host', DOUYIN_BRIDGE_HOST, '--port', String(port)], {
+    const child = spawn(pythonRuntime.python, [join(HERE, 'douyin_bridge.py'), '--host', DOUYIN_BRIDGE_HOST, '--port', String(port)], {
       cwd: HERE,
-      env: { ...process.env },
+      env: pythonRuntime.env,
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
     })
@@ -249,38 +405,193 @@ async function douyinBridgeFetch(method, path, body, timeoutMs = 60_000) {
   return data
 }
 
-async function persistDouyinSync(account, sync) {
-  const worksAll = await load(FILES.works, [])
-  const snapshots = await load(FILES.snapshots, [])
-  const nextWorks = worksAll.filter((item) => item.accountId !== account.id)
-  for (const work of sync.works || []) {
-    nextWorks.push({ ...work, accountId: account.id, platform: 'douyin' })
+async function ensureCreatorHub() {
+  if (creatorHub?.child && !creatorHub.child.killed && creatorHub.port) {
+    try {
+      const response = await fetch(`http://127.0.0.1:${creatorHub.port}/health`, { signal: AbortSignal.timeout(1500) })
+      if (response.ok) return creatorHub
+    } catch { /* restart below */ }
+    try { creatorHub.child.kill('SIGTERM') } catch { /* ignore */ }
+    creatorHub = null
   }
-  snapshots.push({
-    ...(sync.snapshot || {}),
-    accountId: account.id,
+  if (creatorHubBoot) return creatorHubBoot
+  creatorHubBoot = (async () => {
+    await creatorHubRuntime.ensure()
+    await mkdir(join(CREATORHUB_DIR, 'profiles'), { recursive: true })
+    await mkdir(join(CREATORHUB_DIR, 'uploads'), { recursive: true })
+    const config = {
+      server: { host: '127.0.0.1', port: 0 },
+      engine: { profiles_dir: join(CREATORHUB_DIR, 'profiles'), media_dir: join(CREATORHUB_DIR, 'media') },
+      storage: { db_path: join(CREATORHUB_DIR, 'creatorhub.db') },
+    }
+    await mkdir(join(CREATORHUB_DIR, 'media'), { recursive: true })
+    await writeFile(CREATORHUB_CONFIG, JSON.stringify(config), 'utf8')
+    await new Promise((resolve, reject) => {
+      const migration = spawn(creatorHubRuntime.python, [join(HERE, 'migrate_creatorhub.py'),
+        join(HERE, 'upstream', 'data', 'creatorhub.db'), config.storage.db_path], {
+        env: creatorHubRuntime.env, stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true,
+      })
+      let error = ''
+      migration.stderr.on('data', chunk => { error += String(chunk) })
+      migration.on('error', reject)
+      migration.on('exit', code => code === 0 ? resolve() : reject(new Error(`采集数据库迁移失败：${error}`)))
+    })
+    const port = await freePort()
+    let bootLog = ''
+    const child = spawn(creatorHubRuntime.python, ['-u', '-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', String(port)], {
+      cwd: join(HERE, 'upstream'),
+      env: { ...creatorHubRuntime.env, CREATORHUB_CONFIG_PATH: CREATORHUB_CONFIG },
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
+    })
+    const logDir = join(CREATORHUB_DIR, 'logs')
+    const logFile = join(logDir, 'creatorhub.log')
+    await mkdir(logDir, { recursive: true })
+    const captureLog = (chunk) => {
+      const text = String(chunk || '')
+      bootLog = (bootLog + text).slice(-6000)
+      void appendFile(logFile, text, 'utf8').catch(() => {})
+    }
+    child.stdout?.on('data', captureLog)
+    child.stderr?.on('data', captureLog)
+    creatorHub = { child, port }
+    child.on('exit', () => { if (creatorHub?.child === child) creatorHub = null })
+    try {
+      const started = Date.now()
+      let lastError
+      while (Date.now() - started < 30_000) {
+        try {
+          const response = await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(1500) })
+          if (response.ok) return creatorHub
+          lastError = new Error(`HTTP ${response.status}`)
+        } catch (error) { lastError = error }
+        await new Promise((resolve) => setTimeout(resolve, 250))
+      }
+      throw new Error(lastError?.message || 'CreatorHub 启动超时')
+    } catch (error) {
+      try { child.kill('SIGTERM') } catch { /* ignore */ }
+      creatorHub = null
+      throw new Error(`CreatorHub 启动失败：${error.message}${bootLog ? ` (${bootLog.trim().slice(-1800)})` : ''}`)
+    }
+  })()
+  try { return await creatorHubBoot } finally { creatorHubBoot = null }
+}
+
+async function creatorHubFetch(method, path, body, timeoutMs = 30_000) {
+  // Optional externally managed local CreatorHub (also used by integration tests).
+  if (process.env.YUNYI_CREATORHUB_URL) {
+    const base = new URL(process.env.YUNYI_CREATORHUB_URL)
+    if (base.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname)) throw new Error('CreatorHub 必须使用本机 HTTP 地址')
+    const response = await fetch(new URL(path, base), {
+      method, headers: { 'content-type': 'application/json' },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(timeoutMs),
+    })
+    const data = await response.json()
+    if (!response.ok) throw Object.assign(new Error(data.detail || data.error || `CreatorHub 请求失败 (${response.status})`), { status: response.status })
+    return data
+  }
+  const service = await ensureCreatorHub()
+  const init = { method, headers: { accept: 'application/json' }, signal: AbortSignal.timeout(timeoutMs) }
+  if (body !== undefined) {
+    init.headers['content-type'] = 'application/json; charset=utf-8'
+    init.body = JSON.stringify(body)
+  }
+  const response = await fetch(`http://127.0.0.1:${service.port}${path}`, init)
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) throw Object.assign(new Error(data.detail || data.error || `CreatorHub 请求失败 (${response.status})`), { status: response.status, code: data.code || 'CREATORHUB' })
+  return data
+}
+
+function mapCreatorHubAccount(account) {
+  const ready = account.status === 'active' && account.has_creator === true
+  return {
+    id: `shipinhao-${account.id}`, engineAccountId: account.id,
+    platform: 'shipinhao', name: account.nickname || '视频号账号',
+    status: ready ? 'connected' : 'invalid',
+    ready, hasCookie: ready,
+    syncError: ready ? '' : '视频号登录态已失效，请重新扫码授权',
+    loginStyle: 'browser-window', connectedAt: account.created_at || '',
+  }
+}
+
+function mapCreatorHubTask(task) {
+  return {
+    id: task.id, platform: normalizePlatform(task.platform || 'shipinhao'), accountId: task.account_id,
+    accountName: task.account_name || '', mediaType: task.media_type,
+    title: task.title, desc: task.desc, topics: String(task.topics || '').split(/[,，#\s]+/).filter(Boolean),
+    scheduledAt: task.scheduled_at, createdAt: task.created_at,
+    status: task.status, error: task.error || task.blocked_reason || '',
+    resultUrl: task.result_url || '',
+  }
+}
+
+function mapCreatorHubPublishTask(task, accounts) {
+  const mapped = mapCreatorHubTask(task)
+  const account = accounts.find(item => normalizePlatform(item.platform) === mapped.platform
+    && String(item.engineAccountId || '') === String(task.account_id))
+  return {
+    ...mapped,
+    accountId: account?.id || task.account_id,
+    accountName: task.account_name || account?.name || '',
+    mediaPaths: task.media_paths || [],
+    visibility: task.visibility || 'public',
+    allowSave: task.allow_save !== false,
+    blockedReason: task.blocked_reason || '',
+    nextAllowedAt: task.next_allowed_at || null,
+    topics: String(task.topics || '').split(/[,，#\s]+/).filter(Boolean),
+  }
+}
+
+async function attachDouyinPublishAccount(account, refresh = false) {
+  if (account.engineAccountId && !refresh) {
+    const remote = await creatorHubFetch('GET', '/api/accounts?platform=douyin')
+    const found = (Array.isArray(remote) ? remote : []).find(item => String(item.id) === String(account.engineAccountId)
+      && item.platform === 'douyin' && (account.engineUid ? String(item.sec_uid) === String(account.engineUid) : item.nickname === account.name))
+    if (found) return String(found.id)
+    throw Object.assign(new Error('发布账号映射已失效，请重新扫码授权后再发布'), { status: 400, code: 'NO_CREATOR_LOGIN' })
+  }
+  if (!account.cookie) throw Object.assign(new Error('该抖音账号没有可用于发布的登录态，请重新扫码登录'), { status: 400, code: 'NO_CREATOR_LOGIN' })
+  const linked = await creatorHubFetch('POST', '/api/login/cookie', {
+    account_id: account.engineAccountId || undefined,
+    cookie: account.cookie,
+    nickname: account.name,
     platform: 'douyin',
-  })
-  await save(FILES.works, nextWorks)
-  await save(FILES.snapshots, snapshots.slice(-200))
+  }, 30_000)
+  account.engineAccountId = linked.account_id
+  account.ready = true
+  account.hasCookie = true
   const accounts = await load(FILES.accounts, [])
-  const target = accounts.find((item) => item.id === account.id)
-  if (target) {
-    target.name = sync.profile?.nickname || target.name
-    target.secUid = sync.profile?.secUid || target.secUid
-    target.uniqueId = sync.profile?.uniqueId || target.uniqueId
-    target.avatar = sync.profile?.avatar || target.avatar
-    target.followerCount = sync.profile?.followerCount ?? target.followerCount
-    target.awemeCount = sync.profile?.awemeCount ?? target.awemeCount
-    target.lastSyncedAt = new Date().toISOString()
-    target.status = 'connected'
+  const stored = accounts.find(item => item.id === account.id)
+  if (stored) {
+    stored.engineAccountId = linked.account_id
+    stored.ready = true
+    stored.hasCookie = true
     await save(FILES.accounts, accounts)
   }
+  return String(linked.account_id)
+}
+
+async function persistDouyinSync(account, sync) {
+  const works = await load(FILES.works, [])
+  const snapshots = await load(FILES.snapshots, [])
+  const accounts = await load(FILES.accounts, [])
+  const target = accounts.find((item) => item.id === account.id) || account
+  const now = new Date().toISOString()
+  const merged = mergeDouyinSync(accounts, works, snapshots, target, sync, now)
+  const updated = merged.accounts.find((item) => item.id === account.id)
+  Object.assign(updated, {
+    secUid: sync.profile?.secUid || updated.secUid,
+    uniqueId: sync.profile?.uniqueId || updated.uniqueId,
+    avatar: sync.profile?.avatar || updated.avatar,
+  })
+  await save(FILES.works, merged.works)
+  await save(FILES.snapshots, merged.snapshots)
+  await save(FILES.accounts, merged.accounts)
   return {
     ok: true,
-    synced: sync.synced || 0,
+    synced: sync.synced ?? merged.synced,
     works: sync.works || [],
-    snapshot: sync.snapshot,
+    snapshot: merged.snapshot,
     profile: sync.profile,
     message: sync.message,
   }
@@ -323,9 +634,96 @@ async function readBody(req) {
   }
 }
 
+async function saveMultipartUpload(req) {
+  const type = String(req.headers['content-type'] || '')
+  const boundary = /multipart\/form-data\s*;\s*boundary=(?:"([^"]+)"|([^;]+))/i.exec(type)
+  if (!boundary) throw Object.assign(new Error('上传请求缺少有效的 multipart boundary'), { status: 400 })
+  const marker = Buffer.from(`\r\n--${(boundary[1] || boundary[2]).trim()}`)
+  const headerEnd = Buffer.from('\r\n\r\n')
+  const maxBytes = 1024 * 1024 * 1024
+  let buffer = Buffer.alloc(0)
+  let state = 'headers'
+  let bytes = 0
+  let filename = ''
+  let file = null
+  let dest = ''
+  const write = async (chunk) => {
+    if (!chunk.length) return
+    bytes += chunk.length
+    if (bytes > maxBytes) throw Object.assign(new Error('视频文件超过 1 GB 限制'), { status: 413, code: 'MEDIA_TOO_LARGE' })
+    let offset = 0
+    while (offset < chunk.length) {
+      const result = await file.write(chunk, offset)
+      offset += result.bytesWritten
+    }
+  }
+  try {
+    for await (const chunk of req) {
+      buffer = Buffer.concat([buffer, chunk])
+      while (true) {
+        if (state === 'headers') {
+          const start = buffer.indexOf(Buffer.from('\r\n'))
+          if (start < 0) {
+            if (buffer.length > 4096) throw Object.assign(new Error('multipart 起始边界无效'), { status: 400 })
+            break
+          }
+          const first = buffer.subarray(0, start).toString('ascii')
+          if (first !== `--${(boundary[1] || boundary[2]).trim()}`) throw Object.assign(new Error('multipart 起始边界无效'), { status: 400 })
+          buffer = buffer.subarray(start + 2)
+          state = 'part-headers'
+        } else if (state === 'part-headers') {
+          const end = buffer.indexOf(headerEnd)
+          if (end < 0) {
+            if (buffer.length > 16 * 1024) throw Object.assign(new Error('multipart 文件头过大'), { status: 400 })
+            break
+          }
+          const headers = buffer.subarray(0, end).toString('utf8')
+          const disposition = /content-disposition:\s*form-data;[^\r\n]*\bname="file"[^\r\n]*\bfilename="([^"]*)"/i.exec(headers)
+          if (!disposition) throw Object.assign(new Error('multipart 请求中缺少 file 文件'), { status: 400 })
+          filename = disposition[1].split(/[\\/]/).pop() || 'upload.bin'
+          const safeName = filename.replace(/[^\w.\-\u4e00-\u9fff]/g, '_')
+          dest = join(DATA_DIR, 'uploads', `${randomUUID()}-${safeName}`)
+          await mkdir(dirname(dest), { recursive: true })
+          file = await open(dest, 'w')
+          buffer = buffer.subarray(end + headerEnd.length)
+          state = 'file-data'
+        } else if (state === 'file-data') {
+          const end = buffer.indexOf(marker)
+          if (end >= 0) {
+            await write(buffer.subarray(0, end))
+            buffer = buffer.subarray(end + marker.length)
+            state = 'complete'
+            break
+          }
+          const retain = marker.length + 4
+          if (buffer.length > retain) {
+            const count = buffer.length - retain
+            await write(buffer.subarray(0, count))
+            buffer = buffer.subarray(count)
+          }
+          break
+        } else break
+      }
+      if (state === 'complete') break
+    }
+    if (state === 'complete') {
+      for await (const _chunk of req) {}
+    }
+    if (state !== 'complete' || !file || bytes === 0) throw Object.assign(new Error('上传文件不完整或为空'), { status: 400 })
+    await file.close()
+    file = null
+    return { files: [{ path: dest, name: filename }] }
+  } catch (error) {
+    if (file) await file.close().catch(() => {})
+    if (dest) await unlink(dest).catch(() => {})
+    throw error
+  }
+}
+
 function normalizePlatform(value) {
   const raw = String(value || 'douyin').toLowerCase()
   if (raw === 'xhs') return 'xiaohongshu'
+  if (raw === 'ks') return 'kuaishou'
   return raw
 }
 
@@ -356,6 +754,50 @@ function queueStats(tasks) {
     else if (counts[task.status] != null) counts[task.status] += 1
   }
   return counts
+}
+
+const BATCH_PLATFORMS = ['douyin', 'shipinhao', 'xiaohongshu', 'kuaishou']
+async function getPublishDefaults() {
+  const value = await load(FILES.publishDefaults, {})
+  return value && typeof value === 'object' ? value : {}
+}
+function accountReadyForPublish(account, platform) {
+  if (!account || normalizePlatform(account.platform) !== platform) return false
+  if (platform === 'douyin') return Boolean(account.cookie || account.hasCookie || account.ready)
+  return Boolean(account.ready && account.status === 'connected')
+}
+async function runPublishBatch(batchId) {
+  const batches = await load(FILES.publishBatches, [])
+  const batch = batches.find(item => item.id === batchId)
+  if (!batch || batch.status === 'completed' || batch.status === 'canceled') return batch
+  batch.status = 'running'; batch.startedAt ||= new Date().toISOString()
+  await save(FILES.publishBatches, batches)
+  for (const child of [...batch.children].sort((a, b) => a.sortOrder - b.sortOrder)) {
+    if (child.status === 'published' || child.status === 'skipped' || child.status === 'blocked') continue
+    child.status = 'publishing'; child.startedAt = new Date().toISOString()
+    await save(FILES.publishBatches, batches)
+    try {
+      const response = await fetch(`http://${HOST}:${PORT}/api/publish`, {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ...batch.payload, platform: child.platform, accountId: child.accountId }),
+        signal: AbortSignal.timeout(PUBLISH_RUN_TIMEOUT_MS),
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw Object.assign(new Error(data.error || `发布失败 (${response.status})`), { code: data.code })
+      child.status = data.status === 'failed' ? 'failed' : 'published'
+      child.taskId = data.id; child.error = data.error || data.blockedReason || ''
+    } catch (error) {
+      child.status = 'failed'; child.error = error.message || String(error)
+      batch.status = 'partial_failed'; batch.finishedAt = new Date().toISOString()
+      await save(FILES.publishBatches, batches)
+      return batch
+    }
+    await save(FILES.publishBatches, batches)
+  }
+  batch.status = batch.children.every(item => ['published', 'skipped'].includes(item.status)) ? 'completed' : 'partial_failed'
+  batch.finishedAt = new Date().toISOString()
+  await save(FILES.publishBatches, batches)
+  return batch
 }
 
 function parseRecentCount(value) {
@@ -436,6 +878,7 @@ async function persistMonitorScan(monitor, remote) {
     target.resolvedSecUid = remote.resolved?.secUid || target.resolvedSecUid || ''
     target.resolvedAwemeId = remote.resolved?.awemeId || target.resolvedAwemeId || ''
     target.lastScanAt = now
+    target.lastAttemptAt = now
     target.lastError = ''
     if (target.type === 'comment') {
       target.workCount = comments.filter((item) => item.monitorId === target.id).length
@@ -526,7 +969,9 @@ async function runMonitorNow(monitorId, { force = true } = {}) {
     const target = list.find((item) => item.id === monitorId)
     if (target) {
       target.lastError = error.message || String(error)
-      target.lastScanAt = new Date().toISOString()
+      // Keep lastScanAt as the last successful scan. Failed attempts use a
+      // separate timestamp so the scheduler retries at the configured interval.
+      target.lastAttemptAt = new Date().toISOString()
       await save(FILES.monitors, list)
     }
     throw error
@@ -538,7 +983,7 @@ async function runMonitorNow(monitorId, { force = true } = {}) {
 function intervalDue(monitor, now = Date.now()) {
   if (monitor.status === '已暂停') return false
   const span = MONITOR_INTERVAL_MS[monitor.interval] || MONITOR_INTERVAL_MS['每 10 分钟']
-  const last = Date.parse(monitor.lastScanAt || 0)
+  const last = Date.parse(monitor.lastAttemptAt || monitor.lastScanAt || 0)
   if (!Number.isFinite(last) || !last) return true
   return now - last >= span
 }
@@ -570,12 +1015,41 @@ async function handle(req, res, url) {
   }
 
   if (req.method === 'GET' && path === '/api/accounts') {
+    const requested = normalizePlatform(url.searchParams.get('platform') || '')
     const accounts = await load(FILES.accounts, [])
-    const decorated = accounts.map((item) => ({
+    let remoteChannels = null
+    let remoteXhs = null
+    if (!requested || requested === 'shipinhao') {
+      try { remoteChannels = await creatorHubFetch('GET', '/api/accounts?platform=shipinhao') } catch (_) {}
+    }
+    if (!requested || requested === 'xiaohongshu') {
+      try { remoteXhs = await creatorHubFetch('GET', '/api/accounts?platform=xhs') } catch (_) {}
+    }
+    const decorated = accounts.map((item) => {
+      const remote = normalizePlatform(item.platform) === 'shipinhao' && Array.isArray(remoteChannels)
+        ? remoteChannels.find((candidate) => String(candidate.id) === String(item.engineAccountId))
+        : null
+      const xhsRemote = normalizePlatform(item.platform) === 'xiaohongshu' && Array.isArray(remoteXhs)
+        ? remoteXhs.find((candidate) => String(candidate.id) === String(item.engineAccountId))
+        : null
+      const channelReady = remote
+        ? remote.status === 'active' && remote.has_creator === true
+        : Boolean(item.engineAccountId && item.ready)
+      const xhsReady = xhsRemote
+        ? xhsRemote.status === 'active' && Boolean(xhsRemote.has_read_login || xhsRemote.has_creator)
+        : Boolean(item.engineAccountId && item.ready)
+      return {
       ...item,
-      ready: normalizePlatform(item.platform) === 'douyin' ? Boolean(item.cookie) : true,
+      status: remote && normalizePlatform(item.platform) === 'shipinhao' && !channelReady ? 'invalid'
+        : xhsRemote && !xhsReady ? 'invalid' : item.status,
+      ready: normalizePlatform(item.platform) === 'douyin' ? Boolean(item.cookie)
+        : normalizePlatform(item.platform) === 'xiaohongshu' ? xhsReady
+        : ['shipinhao', 'kuaishou'].includes(normalizePlatform(item.platform)) ? channelReady : true,
       hasCookie: Boolean(item.cookie),
-    }))
+      syncError: remote && !channelReady ? '视频号登录态已失效，请重新扫码授权'
+        : xhsRemote && !xhsReady ? '小红书登录态已失效，请重新扫码授权' : (item.syncError || ''),
+      }
+    })
     const rawPlatform = url.searchParams.get('platform')
     const filtered = !rawPlatform
       ? decorated
@@ -614,6 +1088,24 @@ async function handle(req, res, url) {
     const mode = body.mode === 'creator' ? 'creator' : 'qr'
     if (!LOGIN_URLS[platform]) {
       return json(res, 400, { error: '不支持的平台', code: 'UNSUPPORTED_PLATFORM' })
+    }
+
+    if (platform === 'shipinhao' || platform === 'kuaishou' || platform === 'xiaohongshu') {
+      const enginePlatform = platform === 'xiaohongshu' ? 'xhs' : platform
+      const path = platform === 'shipinhao' ? '/api/login/shipinhao/start'
+        : platform === 'kuaishou'
+          ? (mode === 'creator' ? '/api/login/kuaishou-creator/start' : '/api/login/kuaishou/start')
+          : (mode === 'creator' ? '/api/login/xhs-creator/start' : '/api/login/xhs/start')
+      const started = await creatorHubFetch('POST', path, undefined, 15_000)
+      const session = {
+        id: randomUUID(), platform: enginePlatform, mode, status: 'waiting', loginStyle: 'browser-window',
+        creatorHubTaskId: started.task_id, loginUrl: '', opened: true,
+        startedAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+        message: started.hint || (platform === 'shipinhao' ? '已打开视频号助手窗口，请用微信扫码登录。' : platform === 'kuaishou' ? '已打开快手登录窗口，请完成扫码登录。' : '已打开小红书登录窗口，请完成扫码登录。'),
+      }
+      const sessions = await load(FILES.logins, [])
+      sessions.unshift(session); await save(FILES.logins, sessions.slice(0, 50))
+      return json(res, 200, session)
     }
 
     // 抖音扫码：走真二维码，拿到 Cookie 后才能同步作品/粉丝
@@ -689,6 +1181,28 @@ async function handle(req, res, url) {
         await save(FILES.logins, sessions)
       }
     }
+    if (['shipinhao', 'kuaishou', 'xhs'].includes(session.platform) && session.creatorHubTaskId && session.status === 'waiting') {
+      try {
+        const polled = await creatorHubFetch('GET', `/api/login/browser/poll?task_id=${encodeURIComponent(session.creatorHubTaskId)}`, undefined, 10_000)
+        session.bridgeStatus = polled.status
+        session.message = polled.hint || polled.message || session.message
+        if (polled.status === 'confirmed') { session.status = 'confirmed'; session.engineAccountId = polled.account_id; session.message = session.platform === 'shipinhao' ? '扫码成功，可以接入视频号账号' : session.platform === 'kuaishou' ? '登录成功，可以接入快手账号' : '登录成功，可以接入小红书账号' }
+        else if (['expired', 'error'].includes(polled.status)) session.status = polled.status
+        await save(FILES.logins, sessions)
+      } catch (error) {
+        // Upstream removes terminal tasks after polling. Do not leave the
+        // dashboard polling a dead QR session forever.
+        const detail = String(error?.message || error || '')
+        if (/task\s*(不存在|涓嶅瓨鍦)|404|LOGIN_NOT_FOUND/i.test(detail)) {
+          session.status = 'expired'
+          session.bridgeStatus = 'expired'
+          session.message = '登录会话已失效，请重新授权'
+        } else {
+          session.message = `小红书登录状态检查失败：${detail}`
+        }
+        await save(FILES.logins, sessions)
+      }
+    }
     return json(res, 200, session)
   }
 
@@ -699,6 +1213,44 @@ async function handle(req, res, url) {
     const session = sessions.find((item) => item.id === id)
     if (!session) return json(res, 404, { error: '登录会话不存在', code: 'LOGIN_NOT_FOUND' })
     if (session.status === 'expired') return json(res, 400, { error: '登录已过期，请重新发起', code: 'LOGIN_EXPIRED' })
+
+    if (['shipinhao', 'kuaishou', 'xhs'].includes(session.platform)) {
+      if (session.status !== 'confirmed') return json(res, 400, { error: session.platform === 'shipinhao' ? '请先在视频号助手中完成微信扫码' : session.platform === 'kuaishou' ? '请先在快手登录窗口完成扫码' : '请先在小红书登录窗口完成扫码', code: 'LOGIN_NOT_CONFIRMED' })
+      const remote = await creatorHubFetch('GET', `/api/accounts?platform=${session.platform}`)
+      const latest = (Array.isArray(remote) ? remote : []).find(a => a.id === session.engineAccountId)
+      if (!latest?.id) return json(res, 400, { error: `${session.platform} 登录成功但未找到账号记录，请重试`, code: 'ACCOUNT_NOT_FOUND' })
+      const account = session.platform === 'shipinhao'
+        ? mapCreatorHubAccount(latest)
+        : session.platform === 'kuaishou'
+          ? {
+          id: `kuaishou-${latest.id}`, engineAccountId: latest.id, engineUid: latest.sec_uid || '', platform: 'kuaishou',
+          name: latest.nickname || '快手账号', status: 'connected', ready: Boolean(latest.has_creator),
+          hasCookie: Boolean(latest.has_creator), loginStyle: 'browser-window',
+          followerCount: latest.follower_count ?? null, followingCount: latest.following_count ?? null,
+          awemeCount: latest.aweme_count ?? null, connectedAt: new Date().toISOString(),
+        }
+          : {
+            id: `xhs-${latest.id}`, engineAccountId: latest.id, engineUid: latest.sec_uid || '', platform: 'xiaohongshu',
+            name: latest.nickname || '小红书账号',
+            status: latest.status === 'active' ? 'connected' : 'invalid',
+            // Normal XHS login has the main-site read session but may not
+            // have creator cookies. Read readiness accepts either state.
+            ready: latest.status === 'active' && Boolean(latest.has_read_login || latest.has_creator),
+            hasCookie: Boolean(latest.has_read_login || latest.has_creator), loginStyle: 'browser-window',
+            followerCount: latest.follower_count ?? null, awemeCount: latest.aweme_count ?? null,
+            connectedAt: new Date().toISOString(),
+          }
+      const accounts = await load(FILES.accounts, [])
+      const existing = accounts.find((item) => item.id === account.id)
+      const merged = existing ? { ...existing, ...account, connectedAt: new Date().toISOString() } : { ...account, connectedAt: new Date().toISOString() }
+      await save(FILES.accounts, [merged, ...accounts.filter((item) => item.id !== account.id)])
+      session.status = 'completed'; session.accountId = account.id; session.completedAt = new Date().toISOString()
+      await save(FILES.logins, sessions)
+      let sync = null
+      try { sync = session.platform === 'shipinhao' ? await syncChannelsAccount(merged) : session.platform === 'kuaishou' ? await syncKuaishouAccount(merged) : await syncXiaohongshuAccount(merged) }
+      catch (error) { sync = { ok: false, error: error.message, message: `账号已接入，首次同步未完成：${error.message}` } }
+      return json(res, 200, { session, account: merged, sync })
+    }
 
     // 抖音真扫码：若还在 waiting，先再 poll 一次
     if (session.platform === 'douyin' && session.bridgeSessionId && !session.cookie) {
@@ -759,6 +1311,13 @@ async function handle(req, res, url) {
     let sync = null
     if (account.platform === 'douyin' && account.cookie) {
       try {
+        await attachDouyinPublishAccount(account, true)
+        account.publishSetupError = ''
+      } catch (error) {
+        account.publishSetupError = error.message
+      }
+      await save(FILES.accounts, accounts)
+      try {
         const remote = await douyinBridgeFetch('POST', '/api/sync', {
           cookie: account.cookie,
           accountId: account.id,
@@ -817,58 +1376,202 @@ async function handle(req, res, url) {
     return json(res, 200, { ok: true })
   }
 
+  if (req.method === 'POST' && path === '/api/publish/upload') {
+    return json(res, 200, await saveMultipartUpload(req))
+  }
+
+  if (req.method === 'POST' && path === '/api/publish/upload-base64') {
+    const body = await readBody(req)
+    const encoded = String(body.fileBase64 || '')
+    if (!encoded || encoded.length > 400 * 1024 * 1024) return json(res, 400, { error: '素材为空或超过 300MB 限制', code: 'INVALID_MEDIA' })
+    const clean = encoded.includes(',') ? encoded.slice(encoded.indexOf(',') + 1) : encoded
+    const name = String(body.fileName || 'upload.mp4').replace(/[^\w.\-\u4e00-\u9fff]/g, '_')
+    const dest = join(DATA_DIR, 'uploads', `${randomUUID()}-${name}`)
+    await mkdir(dirname(dest), { recursive: true })
+    await writeFile(dest, Buffer.from(clean, 'base64'))
+    return json(res, 200, { files: [{ path: dest, name: body.fileName || name }] })
+  }
+
+  if (path === '/api/publish/defaults') {
+    if (req.method === 'GET') return json(res, 200, await getPublishDefaults())
+    if (req.method === 'PUT' || req.method === 'POST') {
+      const body = await readBody(req)
+      const platform = normalizePlatform(body.platform)
+      if (!BATCH_PLATFORMS.includes(platform) || !body.accountId) return json(res, 400, { error: '平台或默认账号无效', code: 'INVALID_DEFAULT' })
+      const accounts = await load(FILES.accounts, [])
+      const account = accounts.find(item => String(item.id) === String(body.accountId) && accountReadyForPublish(item, platform))
+      if (!account) return json(res, 400, { error: '默认账号不存在或尚未授权', code: 'INVALID_DEFAULT_ACCOUNT' })
+      const defaults = await getPublishDefaults(); defaults[platform] = account.id
+      await save(FILES.publishDefaults, defaults)
+      return json(res, 200, defaults)
+    }
+  }
+
+  if (path === '/api/publish/batches') {
+    const batches = await load(FILES.publishBatches, [])
+    if (req.method === 'GET') return json(res, 200, batches.slice().reverse())
+    if (req.method === 'POST') {
+      const body = await readBody(req)
+      const accounts = await load(FILES.accounts, [])
+      const defaults = await getPublishDefaults()
+      const requested = Array.isArray(body.platforms) ? body.platforms : BATCH_PLATFORMS
+      const platforms = [...new Set(requested.map(item => normalizePlatform(typeof item === 'string' ? item : item.platform)).filter(p => BATCH_PLATFORMS.includes(p)))]
+      if (!platforms.length) return json(res, 400, { error: '请至少选择一个发布平台', code: 'NO_PLATFORMS' })
+      const order = Array.isArray(body.platformOrder) ? body.platformOrder.map(normalizePlatform) : platforms
+      const ordered = [...new Set([...order, ...platforms])].filter(p => platforms.includes(p))
+      const children = ordered.map((platform, index) => {
+        const requestedItem = (Array.isArray(body.platforms) ? body.platforms : []).find(item => normalizePlatform(typeof item === 'string' ? item : item.platform) === platform)
+        const accountId = typeof requestedItem === 'object' && requestedItem.accountId ? requestedItem.accountId : defaults[platform]
+        const account = accounts.find(item => String(item.id) === String(accountId) && accountReadyForPublish(item, platform))
+        return { id: randomUUID(), platform, accountId: account?.id || accountId || '', accountName: account?.name || '', sortOrder: index + 1, status: account ? 'pending' : 'blocked', error: account ? '' : '请先设置或授权默认账号' }
+      })
+      const mediaPaths = Array.isArray(body.mediaPaths) ? body.mediaPaths : []
+      if (!mediaPaths.length) return json(res, 400, { error: '请先选择视频素材', code: 'NO_MEDIA' })
+      const batch = { id: `batch-${randomUUID()}`, status: 'queued', mode: body.mode === 'parallel' ? 'parallel' : 'serial', createdAt: new Date().toISOString(), title: String(body.title || ''), payload: { ...body, mediaPaths }, children }
+      batches.push(batch); await save(FILES.publishBatches, batches)
+      if (body.autoRun !== false && children.some(item => item.status === 'pending')) runPublishBatch(batch.id).catch(() => {})
+      return json(res, 200, batch)
+    }
+  }
+
+  const batchRun = /^\/api\/publish\/batches\/([^/]+)\/run$/.exec(path)
+  if (req.method === 'POST' && batchRun) {
+    const id = decodeURIComponent(batchRun[1]); const batch = (await load(FILES.publishBatches, [])).find(item => item.id === id)
+    if (!batch) return json(res, 404, { error: '批次不存在' })
+    runPublishBatch(id).catch(() => {}); return json(res, 202, { ...batch, status: 'running' })
+  }
+  if (req.method === 'GET' && /^\/api\/publish\/batches\/[^/]+$/.test(path)) {
+    const id = decodeURIComponent(path.split('/').pop()); const batch = (await load(FILES.publishBatches, [])).find(item => item.id === id)
+    return batch ? json(res, 200, batch) : json(res, 404, { error: '批次不存在' })
+  }
+
   if (path === '/api/publish') {
     const tasks = await load(FILES.tasks, [])
     if (req.method === 'GET') {
       const rawPlatform = url.searchParams.get('platform')
-      if (!rawPlatform) return json(res, 200, tasks)
-      const platform = normalizePlatform(rawPlatform)
-      return json(res, 200, tasks.filter((item) => normalizePlatform(item.platform) === platform))
+      const accounts = await load(FILES.accounts, [])
+      const hasCreatorHubAccounts = accounts.some(item => item.engineAccountId)
+      let remoteTasks = []
+      if (normalizePlatform(rawPlatform || '') === 'shipinhao' || hasCreatorHubAccounts) {
+        const remote = await creatorHubFetch('GET', `/api/publish${rawPlatform ? `?platform=${encodeURIComponent(normalizePlatform(rawPlatform) === 'xiaohongshu' ? 'xhs' : normalizePlatform(rawPlatform))}` : ''}`)
+        const hidden = new Set((await load(FILES.hiddenPublishTasks, [])).map(String))
+        remoteTasks = (Array.isArray(remote) ? remote : [])
+          .filter(task => !hidden.has(String(task.id)))
+          .map(task => mapCreatorHubPublishTask(task, accounts))
+      }
+      const remoteIds = new Set(remoteTasks.map(task => String(task.id)))
+      const localTasks = tasks.filter(task => task.status !== 'canceled' && !task.creatorHubTaskId && !remoteIds.has(String(task.id)))
+      const combined = [...remoteTasks, ...localTasks]
+      return json(res, 200, rawPlatform
+        ? combined.filter(item => normalizePlatform(item.platform) === normalizePlatform(rawPlatform))
+        : combined)
     }
     if (req.method === 'POST') {
-      const body = await readBody(req)
+      const input = await readBody(req)
+      const body = { ...input, accountId: input.account_id ?? input.accountId, mediaType: input.media_type ?? input.mediaType, mediaPaths: input.media_paths ?? input.mediaPaths, allowSave: input.allow_save ?? input.allowSave, scheduledAt: input.scheduled_at ?? input.scheduledAt }
       const platform = normalizePlatform(body.platform || 'douyin')
-      const task = {
-        id: randomUUID(),
-        platform,
-        accountId: body.accountId || null,
-        mediaType: body.mediaType || 'video',
-        title: String(body.title || '').slice(0, 80),
-        desc: String(body.desc || body.body || '').slice(0, 5000),
-        topics: Array.isArray(body.topics) ? body.topics : String(body.topics || '').split(/[,#\s]+/).filter(Boolean),
-        mediaPaths: Array.isArray(body.mediaPaths) ? body.mediaPaths : [],
-        visibility: body.visibility || 'public',
-        allowSave: body.allowSave !== false,
-        scheduledAt: body.scheduledAt || null,
-        status: 'pending',
-        blockedReason: '',
-        resultUrl: '',
-        error: '',
-        sourceVideoTaskId: body.videoTaskId || null,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
+      if (platform === 'shipinhao') {
+        const accounts = await creatorHubFetch('GET', '/api/accounts?platform=shipinhao')
+        const accountId = String(body.accountId || '').replace(/^shipinhao-/, '')
+        const account = (Array.isArray(accounts) ? accounts : []).find((item) => String(item.id) === accountId)
+          || (Array.isArray(accounts) ? accounts.find((item) => item.status === 'active' && item.has_creator) : null)
+        if (!account?.id || !account.has_creator) return json(res, 400, { error: '请先完成视频号登录', code: 'NO_CREATOR_LOGIN' })
+        const paths = Array.isArray(body.mediaPaths) ? body.mediaPaths : []
+        if (!paths.length) return json(res, 400, { error: '请先选择视频素材', code: 'NO_MEDIA' })
+        const remote = await creatorHubFetch('POST', '/api/publish', {
+          account_id: Number(account.id), media_type: body.mediaType || 'video', title: String(body.title || '').slice(0, 20),
+          desc: String(body.desc || '').slice(0, 5000), topics: Array.isArray(body.topics) ? body.topics.join(',' ) : String(body.topics || ''),
+          location: String(body.location || ''), media_paths: paths, visibility: body.visibility || 'public',
+          allow_save: body.allowSave !== false, scheduled_at: body.scheduledAt || null,
+        }, 30_000)
+        return json(res, 200, { ...mapCreatorHubTask({ ...remote, platform: 'shipinhao', account_name: account.nickname }), accountId: `shipinhao-${account.id}` })
       }
-      tasks.unshift(task)
-      await save(FILES.tasks, tasks)
-      return json(res, 200, task)
+      const platformAccount = (await load(FILES.accounts, [])).find(item => String(item.id) === String(body.accountId) && normalizePlatform(item.platform) === platform)
+      if (!platformAccount && ['douyin', 'xiaohongshu', 'kuaishou'].includes(platform)) return json(res, 400, { error: '请选择有效的已授权发布账号', code: 'NO_ACCOUNT' })
+      if (platform !== 'shipinhao' && platformAccount && ['douyin', 'xiaohongshu', 'kuaishou'].includes(platform)) {
+        let accountId = platformAccount.engineAccountId
+        if (platform === 'douyin') accountId = await attachDouyinPublishAccount(platformAccount)
+        else accountId = await resolveCreatorHubAccountId(platformAccount, platform)
+        if (!accountId) return json(res, 400, { error: '发布账号尚未关联 CreatorHub 登录态，请重新登录后再创建任务', code: 'NO_CREATOR_LOGIN' })
+        const paths = Array.isArray(body.mediaPaths) ? body.mediaPaths : []
+        if (!paths.length) return json(res, 400, { error: '请先选择视频素材', code: 'NO_MEDIA' })
+        const remote = await creatorHubFetch('POST', '/api/publish', {
+          account_id: Number(accountId), media_type: body.mediaType || 'video',
+          title: String(body.title || '').slice(0, platform === 'douyin' ? 30 : 80),
+          desc: String(body.desc || body.body || '').slice(0, 5000),
+          topics: Array.isArray(body.topics) ? body.topics.join(',') : String(body.topics || ''),
+          media_paths: paths, visibility: body.visibility || 'public', allow_save: body.allowSave !== false,
+          scheduled_at: body.scheduledAt || null,
+        }, 30_000)
+        return json(res, 200, mapCreatorHubPublishTask({ ...remote, platform }, await load(FILES.accounts, [])))
+      }
+      return json(res, 400, { error: '不支持的平台或发布账号无效', code: 'UNSUPPORTED_PLATFORM' })
+
     }
   }
 
-  if (req.method === 'POST' && /^\/api\/publish\/[^/]+\/run$/.test(path)) {
+  const publishTaskMatch = /^\/api\/publish\/([^/]+)$/.exec(path)
+  if (req.method === 'PUT' && publishTaskMatch) {
+    const id = decodeURIComponent(publishTaskMatch[1])
+    if (!/^\d+$/.test(id)) return json(res, 409, { error: '该旧任务尚未关联真实发布引擎，请重新创建发布任务', code: 'TASK_NOT_LINKED' })
+    const body = await readBody(req)
+    const updates = { ...body }
+    if (updates.account_id) {
+      const accounts = await load(FILES.accounts, [])
+      const account = accounts.find(item => String(item.id) === String(updates.account_id))
+      if (!account) return json(res, 400, { error: '找不到所选发布账号', code: 'NO_ACCOUNT' })
+      updates.account_id = Number(account.engineAccountId || (account.platform === 'douyin' ? await attachDouyinPublishAccount(account) : await resolveCreatorHubAccountId(account, account.platform)))
+      if (!updates.account_id) return json(res, 400, { error: '发布账号尚未关联 CreatorHub 登录态，请重新登录', code: 'NO_CREATOR_LOGIN' })
+    }
+    const remote = await creatorHubFetch('PUT', `/api/publish/${encodeURIComponent(id)}`, updates)
+    return json(res, 200, mapCreatorHubPublishTask(remote, await load(FILES.accounts, [])))
+  }
+
+  if (req.method === 'POST' && /^\/api\/publish\/[^/]+\/(run|run-now)$/.test(path)) {
     const id = path.split('/')[3]
-    const tasks = await load(FILES.tasks, [])
-    const task = tasks.find((item) => item.id === id)
-    if (!task) return json(res, 404, { error: '任务不存在', code: 'NOT_FOUND' })
-    // 本地桥：无浏览器自动化时标记为 uncertain，避免假装已发成功
-    task.status = 'uncertain'
-    task.error = '短视频浏览器发布引擎尚未完成 bootstrap；任务已入队，请稍后在 upstream 就绪后重试或到平台核对。'
-    task.updatedAt = new Date().toISOString()
-    await save(FILES.tasks, tasks)
-    return json(res, 200, task)
+    if (id && /^\d+$/.test(id)) {
+      const result = await creatorHubFetch('POST', `/api/publish/${id}/run-now`, undefined, PUBLISH_RUN_TIMEOUT_MS)
+      return json(res, 200, result)
+    }
+    return json(res, 409, { error: '该旧任务没有真实发布引擎映射，不能立即发布；请重新创建任务', code: 'TASK_NOT_LINKED' })
+  }
+
+  if (req.method === 'POST' && /^\/api\/publish\/[^/]+\/confirm$/.test(path)) {
+    const id = path.split('/')[3]
+    if (id && /^\d+$/.test(id)) {
+      const result = await creatorHubFetch('POST', `/api/publish/${id}/confirm`)
+      return json(res, 200, mapCreatorHubPublishTask(result, await load(FILES.accounts, [])))
+    }
+    return json(res, 409, { error: '该任务没有真实发布引擎映射，无法确认' })
+  }
+
+  if (req.method === 'POST' && /^\/api\/publish\/[^/]+\/retry$/.test(path)) {
+    const id = path.split('/')[3]
+    if (id && /^\d+$/.test(id)) {
+      const result = await creatorHubFetch('POST', `/api/publish/${id}/retry`)
+      return json(res, 200, mapCreatorHubPublishTask(result, await load(FILES.accounts, [])))
+    }
+    return json(res, 409, { error: '该任务没有真实发布引擎映射，无法重新发布' })
   }
 
   if (req.method === 'POST' && /^\/api\/publish\/[^/]+\/cancel$/.test(path)) {
     const id = path.split('/')[3]
+    if (id && /^\d+$/.test(id)) {
+      try {
+        const result = await creatorHubFetch('DELETE', `/api/publish/${id}`)
+        return json(res, 200, result)
+      } catch (error) {
+        // Older CreatorHub builds, or already-removed tasks, return 404. Keep
+        // the workbench usable by hiding that stale remote row locally.
+        if (error?.status !== 404) throw error
+        const hidden = await load(FILES.hiddenPublishTasks, [])
+        if (!hidden.some(item => String(item) === String(id))) {
+          hidden.push(String(id))
+          await save(FILES.hiddenPublishTasks, hidden.slice(-1000))
+        }
+        return json(res, 200, { ok: true, id: Number(id), deleted: false, hidden: true })
+      }
+    }
     const tasks = await load(FILES.tasks, [])
     const task = tasks.find((item) => item.id === id)
     if (!task) return json(res, 404, { error: '任务不存在' })
@@ -879,7 +1582,11 @@ async function handle(req, res, url) {
   }
 
   if (req.method === 'GET' && path === '/api/task-queue') {
-    const tasks = await load(FILES.tasks, [])
+    const accounts = await load(FILES.accounts, [])
+    const localTasks = (await load(FILES.tasks, [])).filter(task => task.status !== 'canceled')
+    const remoteTasks = accounts.some(account => account.engineAccountId)
+      ? (await creatorHubFetch('GET', '/api/publish')).map(task => mapCreatorHubPublishTask(task, accounts)) : []
+    const tasks = [...remoteTasks, ...localTasks]
     return json(res, 200, {
       items: tasks.map((task) => ({
         queue: 'publishes',
@@ -916,6 +1623,17 @@ async function handle(req, res, url) {
       return item.accountId === account.id
     })
     const latest = snapshots.at(-1) || null
+    if (platform === 'shipinhao') {
+      const social = account ? (await load(FILES.social, {}))[account.id] || {} : {}
+      const summary = channelsSummary(account, works, snapshots)
+      return json(res, 200, { platform, accounts: accounts.length, ...summary,
+        following: social.following?.length ?? summary.following,
+        messages: social.messages?.length ?? summary.messages,
+        fans: social.fans?.length ? social.fans.length : summary.fans })
+    }
+    if (platform === 'douyin') return json(res, 200, { platform, accounts: accounts.length, ...douyinSummary(account, works, snapshots) })
+    if (platform === 'kuaishou') return json(res, 200, { platform, accounts: accounts.length, ...kuaishouSummary(account, works, snapshots) })
+    if (platform === 'xiaohongshu') return json(res, 200, { platform, accounts: accounts.length, ...xiaohongshuSummary(account, works, snapshots) })
     const bars = Array.from({ length: 7 }, () => 0)
     const commentBars = Array.from({ length: 7 }, () => 0)
     const now = Date.now()
@@ -935,7 +1653,7 @@ async function handle(req, res, url) {
       accounts: accounts.length,
       accountId: account?.id || '',
       accountName: account?.name || '',
-      works: latest?.awemeCount ?? account?.awemeCount ?? works.length ?? 0,
+      works: Math.max(works.length, latest?.awemeCount ?? 0, account?.awemeCount ?? 0),
       fans: latest?.followerCount ?? account?.followerCount ?? 0,
       following: account?.followingCount ?? 0,
       messages: account?.messageCount ?? 0,
@@ -951,6 +1669,7 @@ async function handle(req, res, url) {
         String(work.diggCount ?? 0),
         String(work.commentCount ?? 0),
       ]),
+      workItems: sortedWorks.slice(0, 20),
     })
   }
 
@@ -973,6 +1692,9 @@ async function handle(req, res, url) {
     if (!account) {
       return json(res, 400, { error: '没有可同步的已授权账号', code: 'NO_ACCOUNT' })
     }
+    if (normalizePlatform(account.platform) === 'shipinhao') return json(res, 200, await syncChannelsAccount(account))
+    if (normalizePlatform(account.platform) === 'kuaishou') return json(res, 200, await syncKuaishouAccount(account))
+    if (normalizePlatform(account.platform) === 'xiaohongshu') return json(res, 200, await syncXiaohongshuAccount(account))
     if (normalizePlatform(account.platform) !== 'douyin') {
       return json(res, 200, {
         ok: true,
@@ -1012,12 +1734,55 @@ async function handle(req, res, url) {
     const accounts = await load(FILES.accounts, [])
     const account = body.accountId
       ? accounts.find((item) => item.id === body.accountId)
-      : pickAccount(accounts.filter((item) => normalizePlatform(item.platform) === 'douyin' && item.cookie), {
+      : pickAccount(accounts.filter((item) => ['douyin', 'kuaishou', 'xiaohongshu', 'shipinhao'].includes(normalizePlatform(item.platform))), {
         accountName: body.accountName || '',
       })
     if (!account) return json(res, 400, { error: '没有可同步的已授权账号', code: 'NO_ACCOUNT' })
-    if (!account.cookie) return json(res, 400, { error: '该抖音账号没有可用登录态，请重新扫码登录', code: 'NO_COOKIE' })
+    const platform = normalizePlatform(account.platform)
     const kinds = Array.isArray(body.kinds) ? body.kinds : ['fans', 'following', 'messages']
+    const socialPlan = creatorHubSocialPlan(platform, kinds)
+    if (socialPlan) {
+      if (!socialPlan.supported) {
+        return json(res, 200, {
+          ok: false, supported: false, accountId: account.id,
+          code: socialPlan.code || 'UNSUPPORTED_SOCIAL_DATA',
+          message: socialPlan.message,
+        })
+      }
+      const engineAccountId = await resolveCreatorHubAccountId(account, platform)
+      if (!engineAccountId) return json(res, 400, { error: `该${platform === 'kuaishou' ? '快手' : '小红书'}账号没有可用登录态，请重新授权登录`, code: 'NO_ENGINE_ACCOUNT' })
+      const all = await load(FILES.social, {})
+      const previous = all[account.id] || { fans: [], following: [], messages: [] }
+      if (platform === 'kuaishou' && kinds.includes('messages')) {
+        const sync = await creatorHubFetch('POST', `/api/accounts/${encodeURIComponent(engineAccountId)}/dm/sync`, undefined, 230_000)
+        if (sync.ok !== true) throw new Error(sync.reason || sync.error || '快手私信同步失败')
+        const conversations = await creatorHubFetch('GET', `/api/dm/conversations?account_id=${encodeURIComponent(engineAccountId)}&limit=200`, undefined, 30_000)
+        const messages = (Array.isArray(conversations) ? conversations : []).map(item => ({
+          id: item.id, conversationId: item.conv_id, nickname: item.peer_nickname || '会话',
+          avatar: item.peer_avatar || '', lastText: item.last_text || '',
+          unread: Number(item.unread_count || 0), updatedAt: item.last_time || 0,
+        }))
+        all[account.id] = { ...previous, messages, syncedAt: new Date().toISOString() }
+        await save(FILES.social, all)
+        return json(res, 200, { ok: true, accountId: account.id, ...all[account.id],
+          counts: { fans: previous.fans.length, following: previous.following.length, messages: messages.length },
+          message: `快手私信会话已同步 ${messages.length} 条` })
+      }
+      for (const { kind, direction } of socialPlan.directions) {
+        const sync = await creatorHubFetch('POST', `/api/accounts/${encodeURIComponent(engineAccountId)}/follows/sync?direction=${direction}`, undefined, 230_000)
+        if (sync.skipped || sync.ok !== true) throw new Error(sync.reason || '平台暂未完成关系同步，请稍后重试')
+        const remote = await creatorHubFetch('GET', `/api/follows?account_id=${encodeURIComponent(engineAccountId)}&direction=${direction}&page=1&page_size=200`, undefined, 30_000)
+        previous[kind] = Array.isArray(remote.items) ? remote.items : []
+      }
+      all[account.id] = { ...previous, syncedAt: new Date().toISOString() }
+      await save(FILES.social, all)
+      return json(res, 200, {
+        ok: true, accountId: account.id, ...all[account.id],
+        counts: { fans: all[account.id].fans.length, following: all[account.id].following.length, messages: 0 },
+        message: `${platform === 'kuaishou' ? '快手' : '小红书'}关系数据已同步`,
+      })
+    }
+    if (!account.cookie) return json(res, 400, { error: '该抖音账号没有可用登录态，请重新扫码登录', code: 'NO_COOKIE' })
     const remote = await douyinBridgeFetch('POST', '/api/social', {
       cookie: account.cookie,
       kinds,
@@ -1086,6 +1851,7 @@ async function handle(req, res, url) {
       status: '监控中',
       createdAt: new Date().toISOString(),
       lastScanAt: '',
+      lastAttemptAt: '',
       lastError: '',
       workCount: 0,
     }
@@ -1244,6 +2010,10 @@ const server = createServer(async (req, res) => {
 })
 
 server.listen(PORT, HOST, () => {
-  console.log(`[shortvideo-engine] http://${HOST}:${PORT} data=${DATA_DIR}`)
+  console.log(`[shortvideo-engine] http://${HOST}:${server.address().port} data=${DATA_DIR}`)
   setInterval(() => { tickMonitors().catch(() => {}) }, 60_000)
+  setInterval(() => { tickAccountSync().catch(() => {}) }, 60_000)
+  // Do not wait for the first interval after startup; recover connected
+  // CreatorHub accounts as soon as the engine is accepting requests.
+  tickAccountSync().catch(() => {})
 })

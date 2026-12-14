@@ -39,16 +39,23 @@ def _dig_rest_feeds(data: dict) -> list:
     """从 /rest/v/profile/feed 响应里挖出作品数组(feeds / list / data.feeds 兜底)。"""
     if not isinstance(data, dict):
         return []
-    for key in ("feeds", "list", "photos"):
-        v = data.get(key)
-        if isinstance(v, list):
-            return v
-    d = data.get("data") or {}
-    if isinstance(d, dict):
-        for key in ("feeds", "list", "photos"):
-            v = d.get(key)
-            if isinstance(v, list):
-                return v
+    # 快手的 REST 响应在不同版本中会把列表包在 data/result/payload 下，
+    # 不能只读取固定两层，否则接口有响应但作品会被误判为空。
+    queue = [data]
+    seen = set()
+    while queue:
+        node = queue.pop(0)
+        if not isinstance(node, dict) or id(node) in seen:
+            continue
+        seen.add(id(node))
+        for key in ("feeds", "list", "photos", "photoList", "items"):
+            value = node.get(key)
+            if isinstance(value, list):
+                return value
+        for key in ("data", "result", "payload", "response"):
+            child = node.get(key)
+            if isinstance(child, dict):
+                queue.append(child)
     return []
 
 
@@ -122,16 +129,17 @@ async def fetch_ks_videos(mgr: BrowserManager, identity: Identity, user_id: str,
                 return
             items = _dig_rest_feeds(data)
             for it in items:
-                photo = it.get("photo") if isinstance(it, dict) else None
+                # 新版接口直接返回 photo 对象，旧版才包在 {photo: ...} 中。
+                photo = (it.get("photo") or it) if isinstance(it, dict) else None
                 if not isinstance(photo, dict):
                     continue
-                pid = str(_rf(photo, "id", "photoId", "photo_id", default=""))
+                pid = str(_rf(photo, "id", "photoId", "photo_id", "photo_id_str", default=""))
                 if not pid:
                     continue
                 collected[pid] = it       # 整项带 photo,交 _norm_ks_work 统一归一
                 if not feed_sample:
                     feed_sample.append("photo=" + str(photo)[:1100])   # 核对 photo 字段名
-                if author is None and it.get("author"):
+                if author is None and isinstance(it, dict) and it.get("author"):
                     author = {"profile": it["author"]}
             return
         if GRAPHQL_API in resp.url:

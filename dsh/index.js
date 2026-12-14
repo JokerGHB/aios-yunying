@@ -57,6 +57,16 @@ export function apply(ctx, config) {
   const exclusive = (fn) => { const result = queue.then(fn); queue = result.catch(() => {}); return result }
   const handlePublishDashboard = async (kind, action, req) => {
     const url = new URL(req.url)
+    if (kind === 'publish' && action === 'upload' && req.method === 'POST') {
+      await runtime.ensure('shortvideo')
+      return await runtime.proxy('shortvideo', 'POST', '/api/publish/upload', req.body, '', {
+        stream: true,
+        // Large videos are forwarded as a stream; give slow connections enough time
+        // to finish without buffering the request in memory.
+        timeoutMs: 30 * 60 * 1000,
+        headers: { 'content-type': req.headers.get('content-type') || 'application/octet-stream' },
+      })
+    }
     const data = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) ? await req.json().catch(() => ({})) : {}
     if (kind === 'runtime') {
       if (action === 'status') return await runtime.status()
@@ -71,6 +81,10 @@ export function apply(ctx, config) {
       if (action === 'accounts') {
         if (req.method === 'GET') return await runtime.proxy('shortvideo', 'GET', '/api/accounts', undefined, url.search)
         if (req.method === 'POST') return await runtime.proxy('shortvideo', 'POST', '/api/accounts', data)
+      }
+      if (action === 'account-delete' && req.method === 'DELETE') {
+        if (!data.id) throw Object.assign(new Error('缺少账号 ID'), { status: 400 })
+        return await runtime.proxy('shortvideo', 'DELETE', `/api/accounts/${encodeURIComponent(data.id)}`)
       }
       if (action === 'login-start' && req.method === 'POST') {
         return await runtime.proxy('shortvideo', 'POST', '/api/login/start', data)
@@ -88,11 +102,21 @@ export function apply(ctx, config) {
         if (req.method === 'GET') return await runtime.proxy('shortvideo', 'GET', '/api/publish', undefined, url.search)
         if (req.method === 'POST') {
           const videoTask = data.videoTaskId ? await load(videoFile, null) : null
+          const videoTags = videoTask?.result?.tags || []
           const payload = {
-            ...data,
+            platform: data.platform,
+            account_id: data.account_id ?? data.accountId,
+            media_type: data.media_type ?? data.mediaType,
             title: data.title || videoTask?.result?.title || videoTask?.topic || '',
             desc: data.desc || data.body || videoTask?.result?.script || '',
-            topics: data.topics || videoTask?.result?.tags || [],
+            topics: Array.isArray(data.topics)
+              ? data.topics.join(',')
+              : data.topics || (Array.isArray(videoTags) ? videoTags.join(',') : videoTags),
+            visibility: data.visibility,
+            allow_save: data.allow_save ?? data.allowSave,
+            scheduled_at: data.scheduled_at ?? data.scheduledAt ?? null,
+            media_paths: data.media_paths ?? data.mediaPaths ?? [],
+            location: data.location || '',
             videoTaskId: data.videoTaskId || videoTask?.id || null,
           }
           const task = await runtime.proxy('shortvideo', 'POST', '/api/publish', payload)
@@ -111,10 +135,28 @@ export function apply(ctx, config) {
           await save(publishIndexFile, index.slice(0, 500))
           return task
         }
+        if (req.method === 'PUT' && data.id) {
+          const { id, ...updates } = data
+          return await runtime.proxy('shortvideo', 'PUT', `/api/publish/${encodeURIComponent(id)}`, updates)
+        }
+      }
+      if (action === 'defaults') {
+        if (req.method === 'GET') return await runtime.proxy('shortvideo', 'GET', '/api/publish/defaults')
+        if (req.method === 'POST' || req.method === 'PUT') return await runtime.proxy('shortvideo', req.method, '/api/publish/defaults', data)
+      }
+      if (action === 'batches') {
+        if (req.method === 'GET') return await runtime.proxy('shortvideo', 'GET', '/api/publish/batches', undefined, url.search)
+        if (req.method === 'POST') return await runtime.proxy('shortvideo', 'POST', '/api/publish/batches', data)
+      }
+      if (action === 'batch' && data.id) {
+        if (req.method === 'GET') return await runtime.proxy('shortvideo', 'GET', `/api/publish/batches/${encodeURIComponent(data.id)}`)
+        if (req.method === 'POST' && data.op === 'run') return await runtime.proxy('shortvideo', 'POST', `/api/publish/batches/${encodeURIComponent(data.id)}/run`, {})
       }
       if (action === 'queue') return await runtime.proxy('shortvideo', 'GET', '/api/task-queue')
-      if (action === 'run' && data.id) return await runtime.proxy('shortvideo', 'POST', `/api/publish/${encodeURIComponent(data.id)}/run`, {})
+      if (action === 'run' && data.id) return await runtime.proxy('shortvideo', 'POST', `/api/publish/${encodeURIComponent(data.id)}/run-now`, {}, '', { timeoutMs: 30 * 60 * 1000 })
       if (action === 'cancel' && data.id) return await runtime.proxy('shortvideo', 'POST', `/api/publish/${encodeURIComponent(data.id)}/cancel`, {})
+      if (action === 'confirm' && req.method === 'POST' && data.id) return await runtime.proxy('shortvideo', 'POST', `/api/publish/${encodeURIComponent(data.id)}/confirm`, {})
+      if (action === 'retry' && req.method === 'POST' && data.id) return await runtime.proxy('shortvideo', 'POST', `/api/publish/${encodeURIComponent(data.id)}/retry`, {})
       if (action === 'index') return await load(publishIndexFile, [])
       throw Object.assign(new Error('未知 publish 动作'), { status: 404 })
     }
@@ -715,7 +757,7 @@ export function apply(ctx, config) {
     const pdRoutes = [
       ['runtime', 'status'], ['runtime', 'ensure'],
       ['publish', 'accounts'], ['publish', 'login-start'], ['publish', 'login-status'], ['publish', 'login-complete'],
-      ['publish', 'tasks'], ['publish', 'queue'], ['publish', 'run'], ['publish', 'cancel'], ['publish', 'index'],
+      ['publish', 'upload'], ['publish', 'account-delete'], ['publish', 'tasks'], ['publish', 'queue'], ['publish', 'run'], ['publish', 'cancel'], ['publish', 'confirm'], ['publish', 'retry'], ['publish', 'index'], ['publish', 'defaults'], ['publish', 'batches'], ['publish', 'batch'],
       ['dashboard', 'shortvideo-overview'], ['dashboard', 'shortvideo-works'], ['dashboard', 'shortvideo-sync'], ['dashboard', 'shortvideo-social'], ['dashboard', 'shortvideo-monitors'], ['dashboard', 'shortvideo-monitor-contents'], ['dashboard', 'shortvideo-monitor-comments'], ['dashboard', 'shortvideo-export'], ['dashboard', 'shortvideo-health'],
       ['dashboard', 'gzh-status'], ['dashboard', 'gzh-overview'], ['dashboard', 'gzh-matrix'], ['dashboard', 'gzh-users'], ['dashboard', 'gzh-articles'],
       ['dashboard', 'gzh-messages'], ['dashboard', 'gzh-report'], ['dashboard', 'gzh-egress-ip'], ['dashboard', 'gzh-sync'], ['dashboard', 'gzh-demo'],
@@ -724,8 +766,8 @@ export function apply(ctx, config) {
     for (const [kind, action] of pdRoutes) {
       add({
         path: `${PREFIX}/${kind}/${action}`,
-        methods: ['GET', 'POST'],
-        requestBody: 'buffered',
+        methods: action === 'account-delete' ? ['DELETE'] : action === 'defaults' ? ['GET', 'POST', 'PUT'] : ['GET', 'POST'],
+        requestBody: kind === 'publish' && action === 'upload' ? 'streaming' : 'buffered',
         async fetch(req) {
           try {
             return json(await exclusive(() => handlePublishDashboard(kind, action, req)))

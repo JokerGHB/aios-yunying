@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import hashlib
 import os
 import re
@@ -1533,6 +1534,7 @@ class CookieIn(BaseModel):
     cookie: str
     nickname: str = ""
     platform: str = "douyin"            # douyin | xhs
+    account_id: int | None = None
 
 
 @app.post("/api/login/cookie")
@@ -1541,10 +1543,23 @@ async def login_cookie(body: CookieIn):
     platform = body.platform if body.platform in ("douyin", "xhs", "kuaishou") else "douyin"
     state = cookie_string_to_state(body.cookie, platform)
     with get_session() as s:
-        acc = DouyinAccount(
-            nickname=body.nickname or "Cookie账号", platform=platform,
-            identity_mode="native", cookie=body.cookie.strip(), storage_state=state)
-        s.add(acc); s.commit(); s.refresh(acc)
+        acc = s.get(DouyinAccount, body.account_id) if body.account_id else None
+        if body.account_id and not acc:
+            raise HTTPException(404, "账号映射已失效，请重新接入发布账号")
+        if acc:
+            if acc.platform != platform:
+                raise HTTPException(400, "账号平台不匹配")
+            acc.nickname = body.nickname or acc.nickname or "Cookie账号"
+            acc.cookie = body.cookie.strip()
+            acc.storage_state = state
+            acc.creator_storage_state = ""
+            acc.status = "active"
+        else:
+            acc = DouyinAccount(
+                nickname=body.nickname or "Cookie账号", platform=platform,
+                identity_mode="native", cookie=body.cookie.strip(), storage_state=state)
+            s.add(acc)
+        s.commit(); s.refresh(acc)
         # 分配画像(profile/UA/指纹/代理):Cookie 会在首次开持久 profile 时桥接注入
         ensure_identity(acc, cfg, session=s, assign_proxy=True)
         s.add(acc); s.commit(); s.refresh(acc)
@@ -3358,9 +3373,15 @@ async def sync_account_works(account_id: int):
             source = "browser_fallback"
         else:
             source = "browser"
-        return await fetch_account_works(browser, identity, platform, uid)
+        # Account sync is an incremental refresh; cap the browser scroll pass
+        # so one platform cannot block the workbench for several minutes.
+        return await fetch_account_works(browser, identity, platform, uid, max_scrolls=8)
 
-    items, err = await engine.guarded_read_pair(
+    # This endpoint is called only after an explicit user sync action. Respect
+    # hard risk holds, while allowing a deliberate refresh past normal read pacing.
+    read_guard = (engine.guarded_interactive_read_pair
+                  if platform == "kuaishou" else engine.guarded_read_pair)
+    items, err = await read_guard(
         account_id, OperationKind.READ_LIGHT, f"account-works:{account_id}",
         _fetch, empty_result=[])
     if err.startswith("risk_deferred:"):
@@ -3394,6 +3415,50 @@ async def sync_account_works(account_id: int):
             "source": source,
             "configured_mode": (transport["configured_mode"]
                                 if transport else "browser")}
+
+
+@app.post("/api/accounts/{account_id}/dashboard-sync")
+async def sync_channels_dashboard(account_id: int):
+    from .browser.channels_fetcher import fetch_channels_works, fetch_channels_self_profile
+    from .browser.channels_dashboard import dashboard_work, pick, number
+    if engine is None or browser is None:
+        raise HTTPException(503, "视频号采集服务尚未就绪")
+    with get_session() as s:
+        acc = s.get(DouyinAccount, account_id)
+        if not acc or acc.platform != "shipinhao":
+            raise HTTPException(404, "视频号账号不存在，请重新扫码")
+        if acc.status == "invalid" or not (acc.storage_state or acc.creator_storage_state):
+            raise HTTPException(400, "视频号登录态失效，请重新扫码")
+        identity = browser.identity_for(acc)
+        nickname = acc.nickname
+    metadata = {}
+    profile = {"nickname": nickname}
+
+    async def fetch():
+        raw_profile, profile_error = await fetch_channels_self_profile(browser, identity)
+        if profile_error == "logged_out":
+            return [], "logged_out:视频号登录态失效，请重新扫码"
+        data = pick(raw_profile, "finderUser", "finder", "finderInfo") or raw_profile
+        observed_name = pick(data, "nickname", "nickName")
+        if observed_name:
+            profile["nickname"] = observed_name
+        follower_count = number(pick(data, "fansCount", "fanCount", "followerCount", "follower_count"))
+        if follower_count is not None:
+            profile["followerCount"] = follower_count
+        items, _, error = await fetch_channels_works(browser, identity, set(), max_scrolls=5, settle_ms=900, diagnostics=metadata)
+        return items, error
+
+    # This endpoint is an explicit user action. Keep hard risk holds in place,
+    # but do not make a manual sync wait behind the normal adjacent-read pacing.
+    items, error = await engine.guarded_interactive_read_pair(
+        account_id, OperationKind.READ_LIGHT,
+        f"channels-dashboard:{account_id}", fetch, empty_result=[])
+    if error:
+        raise HTTPException(400, f"视频号同步未完成：{error}；保留上次成功数据")
+    if not items and not metadata.get("complete"):
+        raise HTTPException(400, "没有读到可确认的作品数据，请检查登录状态；保留上次成功数据")
+    works = [row for item in items if (row := dashboard_work(item))]
+    return {"ok": True, "works": works, "profile": profile, **metadata}
 
 
 # ─────────── 本账号数据分析(B4:粉丝/作品/互动趋势 + 单篇作品表)───────────
@@ -3665,7 +3730,10 @@ async def _sync_follows_impl(account_id: int, direction: str = "following",
         return browser_users, (browser_err or direct_err)
 
     if engine is not None:
-        users, err = await engine.guarded_read_pair(
+        # This endpoint is invoked directly by the user from the account page.
+        # Treat it as an interactive read so a recent background read does not
+        # leave the manual sync stuck behind the normal pacing interval.
+        users, err = await engine.guarded_interactive_read_pair(
             account_id, OperationKind.READ_HEAVY,
             f"follows-sync:{account_id}:{direction}",
             _fetch_follow_snapshot, empty_result=[])
@@ -9480,6 +9548,29 @@ async def publish_upload(files: list[UploadFile] = File(...)):
     return {"files": saved}
 
 
+@app.post("/api/publish/upload-base64")
+async def publish_upload_base64(request: Request):
+    """Accept a browser data URL through the workbench JSON proxy."""
+    body = await request.json()
+    file_name = Path(str(body.get("fileName") or "upload.bin")).name
+    encoded = str(body.get("fileBase64") or "")
+    if "," in encoded and encoded.lstrip().startswith("data:"):
+        encoded = encoded.split(",", 1)[1]
+    if not encoded:
+        raise HTTPException(400, "没有收到媒体文件")
+    try:
+        content = base64.b64decode(encoded, validate=True)
+    except (ValueError, base64.binascii.Error) as exc:
+        raise HTTPException(400, "媒体文件编码无效") from exc
+    if not content:
+        raise HTTPException(400, "媒体文件为空")
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    ext = Path(file_name).suffix or ".bin"
+    dest = UPLOAD_DIR / f"{_uuid.uuid4().hex}{ext}"
+    dest.write_bytes(content)
+    return {"files": [{"path": str(dest), "name": file_name}]}
+
+
 class PublishIn(BaseModel):
     account_id: int
     media_type: str = "images"            # images | video
@@ -9578,7 +9669,7 @@ async def add_publish(body: PublishIn, request: Request = None):
             vis = body.visibility if body.visibility in ("public", "friends", "private") else "public"
             t = PublishTask(
                 platform=acc.platform, account_id=body.account_id, media_type=body.media_type,
-                title=body.title.strip()[:20], desc=body.desc, topics=body.topics,
+                title=body.title.strip()[:30 if acc.platform == "douyin" else 20], desc=body.desc, topics=body.topics,
                 location=(body.location or "").strip()[:60],
                 visibility=vis, allow_save=bool(body.allow_save),
                 media_json=json.dumps(paths),
@@ -9606,7 +9697,7 @@ async def update_publish(tid: int, body: PublishUpdate):
                 raise HTTPException(400, "发布账号不存在、登录态失效或与任务平台不匹配")
             t.account_id = body.account_id
         if body.title is not None:
-            t.title = body.title.strip()[:20]
+            t.title = body.title.strip()[:30 if t.platform == "douyin" else 20]
         if body.desc is not None:
             t.desc = body.desc
         if body.topics is not None:
@@ -9642,10 +9733,99 @@ async def del_publish(tid: int):
     with get_session() as s:
         t = s.get(PublishTask, tid)
         if t:
-            if t.status in ("publishing", "uncertain"):
-                raise HTTPException(409, "任务正在执行或结果待核对，请先确认平台结果")
+            if t.status == "publishing":
+                raise HTTPException(409, "任务正在执行，请等待完成后再移除")
+            if t.status == "uncertain":
+                # Keep a small audit trail because deleting an uncertain task
+                # removes the only local pointer to a possibly submitted post.
+                audit_path = Path("./data/publish-removal-audit.jsonl")
+                audit_path.parent.mkdir(parents=True, exist_ok=True)
+                audit = {
+                    "task_id": t.id, "platform": t.platform,
+                    "account_id": t.account_id, "title": t.title,
+                    "status": t.status, "error": t.error,
+                    "removed_at": datetime.now(timezone.utc).isoformat(),
+                    "action": "user_removed_uncertain_task",
+                }
+                with audit_path.open("a", encoding="utf-8") as stream:
+                    stream.write(json.dumps(audit, ensure_ascii=False) + "\n")
             s.delete(t); s.commit()
     return {"ok": True}
+
+
+@app.post("/api/publish/{tid}/cancel")
+async def cancel_publish(tid: int):
+    """Remove a queued/uncertain publication without touching the platform."""
+    with get_session() as s:
+        t = s.get(PublishTask, tid)
+        if not t:
+            return {"ok": True, "id": tid, "deleted": False}
+        if t.status == "publishing":
+            raise HTTPException(409, "任务仍在执行，请等待执行结束后再删除")
+        if t.status == "uncertain":
+            audit_path = Path("./data/publish-removal-audit.jsonl")
+            audit_path.parent.mkdir(parents=True, exist_ok=True)
+            audit = {
+                "task_id": t.id, "platform": t.platform,
+                "account_id": t.account_id, "title": t.title,
+                "status": t.status, "error": t.error,
+                "removed_at": datetime.now(timezone.utc).isoformat(),
+                "action": "user_canceled_uncertain_task",
+            }
+            with audit_path.open("a", encoding="utf-8") as stream:
+                stream.write(json.dumps(audit, ensure_ascii=False) + "\n")
+        s.delete(t)
+        s.commit()
+    return {"ok": True, "id": tid, "deleted": True}
+
+
+@app.post("/api/publish/{tid}/confirm")
+async def confirm_publish(tid: int):
+    """Mark a platform-side result as verified without retrying the publish."""
+    with get_session() as s:
+        t = s.get(PublishTask, tid)
+        if not t:
+            raise HTTPException(404, "任务不存在")
+        # Kuaishou may return `done` without a stable result URL. The workbench
+        # presents that state as "result pending verification" so the user can
+        # confirm the platform-side result manually.
+        if t.status != "uncertain" and not (t.status == "done" and t.platform == "kuaishou"):
+            raise HTTPException(409, "只有结果待核对的任务可以确认")
+        t.status = "done"
+        t.done_at = datetime.utcnow()
+        t.error = "已人工核对平台作品"
+        t.blocked_reason = ""
+        t.blocked_signal = ""
+        t.blocked_operation = ""
+        t.blocked_at = None
+        t.next_allowed_at = None
+        s.add(t)
+        s.commit()
+        s.refresh(t)
+        return _publish_dict(t)
+
+
+@app.post("/api/publish/{tid}/retry")
+async def retry_uncertain_publish(tid: int):
+    """Return an explicitly unverified publish to the queue for a user retry."""
+    with get_session() as s:
+        t = s.get(PublishTask, tid)
+        if not t:
+            raise HTTPException(404, "任务不存在")
+        if t.status != "uncertain" and not (t.status == "done" and t.platform == "kuaishou" and (not t.result_url or t.result_url.rstrip("/").endswith("/article/manage/video"))):
+            raise HTTPException(409, "只有结果待核对的任务可以重新发布")
+        t.status = "pending"
+        t.error = "用户核对平台未找到作品后请求重新发布"
+        t.done_at = None
+        t.blocked_reason = ""
+        t.blocked_signal = ""
+        t.blocked_operation = ""
+        t.blocked_at = None
+        t.next_allowed_at = None
+        s.add(t)
+        s.commit()
+        s.refresh(t)
+        return _publish_dict(t)
 
 
 def _first_val(d: dict, *keys, default=""):

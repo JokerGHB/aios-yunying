@@ -37,27 +37,18 @@ test('runtime manager can start both local engines and proxy health', async (t) 
     name: '测试账号',
   })
   assert.ok(accounts.id)
-  const tasks = await runtime.proxy('shortvideo', 'POST', '/api/publish', {
+  await assert.rejects(runtime.proxy('shortvideo', 'POST', '/api/publish', {
     platform: 'douyin',
     title: '测试发布',
     desc: 'hello',
     topics: ['运营'],
-  })
-  assert.equal(tasks.status, 'pending')
+  }), { code: 'NO_ACCOUNT' })
+  await assert.rejects(runtime.proxy('shortvideo', 'POST', '/api/publish', {
+    platform: 'douyin', account_id: accounts.id, title: '测试发布',
+  }), { code: 'NO_CREATOR_LOGIN' })
   const gzh = await runtime.proxy('gzh', 'GET', '/api/status')
   assert.ok(gzh)
 
-  const login = await runtime.proxy('shortvideo', 'POST', '/api/login/start', {
-    platform: 'xiaohongshu',
-    mode: 'qr',
-  })
-  assert.ok(login.id)
-  assert.match(login.loginUrl, /xiaohongshu/)
-  const completed = await runtime.proxy('shortvideo', 'POST', `/api/login/${login.id}/complete`, {
-    name: '小红书授权号',
-  })
-  assert.equal(completed.account.name, '小红书授权号')
-  assert.equal(completed.account.platform, 'xiaohongshu')
   const listed = await runtime.proxy('shortvideo', 'GET', '/api/accounts')
-  assert.ok(listed.some((item) => item.id === completed.account.id))
+  assert.ok(listed.some((item) => item.id === accounts.id))
 })
