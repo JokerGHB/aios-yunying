@@ -25,15 +25,16 @@ export async function mountCalendar(root, api) {
     const initialDate = plan.id ? (plan.date || '') : selected
     const typeOptions = PLAN_CATEGORIES.map(({ type, label }) => `<option value="${type}">${label}</option>`).join('')
     const legacyUrl = /^https?:\/\//i.test(plan.location || '') ? plan.location : ''
-    dialog.innerHTML = `<form method="dialog"><h2>${plan.id ? '编辑计划' : '新增计划'}</h2><label>日期（可选）<input name="date" type="date" value="${esc(initialDate)}"></label><label>时间（可选）<input name="time" type="time" value="${esc(plan.time || '')}"></label><label>类型<select name="type">${typeOptions}</select></label><label>名称<input name="title" value="${esc(plan.title || '')}" required maxlength="200"></label><label>地点（可选）<input name="location" value="${esc(legacyUrl ? '' : plan.location || '')}" maxlength="300"></label><div class="meeting-fields"><label>会议链接（可选）<input name="meetingUrl" type="url" value="${esc(plan.meetingUrl || legacyUrl)}" maxlength="300" placeholder="https://meeting.tencent.com/..."></label><label>会议号（可选）<input name="meetingCode" value="${esc(plan.meetingCode || '')}" maxlength="80"></label><label>结束时间（可选）<input name="endTime" type="time" value="${esc(plan.endTime || '')}"></label></div><label>参与人（可选）<input name="participants" value="${esc(plan.participants || '')}" maxlength="300"></label><label>备注（可选）<textarea name="notes" maxlength="1000">${esc(plan.notes || '')}</textarea></label><div class="dialog-actions"><button value="cancel" formnovalidate>取消</button><button value="save" class="primary">保存</button></div></form>`
-    const form = dialog.querySelector('form'), type = dialog.querySelector('[name=type]'), fields = dialog.querySelector('.meeting-fields')
+    dialog.innerHTML = `<form method="dialog"><h2>${plan.id ? '编辑计划' : '新增计划'}</h2><label>日期（可选）<input name="date" type="date" value="${esc(initialDate)}"></label><label>时间（可选）<input name="time" type="time" value="${esc(plan.time || '')}"></label><label>类型<select name="type">${typeOptions}</select></label><label>名称<input name="title" value="${esc(plan.title || '')}" required maxlength="200"></label><label>地点（可选）<input name="location" value="${esc(legacyUrl ? '' : plan.location || '')}" maxlength="300"></label><div class="meeting-fields"><label>会议链接（必填，填写后才能打开）<input name="meetingUrl" type="url" value="${esc(plan.meetingUrl || legacyUrl)}" maxlength="300" placeholder="https://meeting.tencent.com/..." required></label><label>会议号（可选）<input name="meetingCode" value="${esc(plan.meetingCode || '')}" maxlength="80"></label><label>结束时间（可选）<input name="endTime" type="time" value="${esc(plan.endTime || '')}"></label></div><label>参与人（可选）<input name="participants" value="${esc(plan.participants || '')}" maxlength="300"></label><label>备注（可选）<textarea name="notes" maxlength="1000">${esc(plan.notes || '')}</textarea></label><div class="dialog-actions"><button value="cancel" formnovalidate>取消</button><button value="save" class="primary">保存</button></div></form>`
+    const form = dialog.querySelector('form'), type = dialog.querySelector('[name=type]'), fields = dialog.querySelector('.meeting-fields'), meetingUrlInput = dialog.querySelector('[name=meetingUrl]')
     type.value = plan.type || 'article'
-    const toggleFields = () => { fields.hidden = type.value !== 'meeting' }
+    const toggleFields = () => { fields.hidden = type.value !== 'meeting'; meetingUrlInput.required = type.value === 'meeting' }
     toggleFields(); type.addEventListener('change', toggleFields)
     root.append(dialog)
     dialog.addEventListener('close', () => {
       if (dialog.returnValue === 'save') {
         const data = Object.fromEntries(new FormData(form)); data.tasks = plan.tasks || []
+        if (data.type === 'meeting' && !data.meetingUrl.trim()) { dialog.remove(); alert('请先填写腾讯会议链接，提交后才能打开会议'); return }
         if (data.date) { selected = data.date; current = new Date(`${selected}T12:00:00`); api.setCalendarContext?.(selected).catch(() => {}) }
         if (data.type !== 'meeting') { delete data.meetingUrl; delete data.meetingCode; delete data.endTime }
         const save = async () => {
@@ -99,7 +100,7 @@ export async function mountCalendar(root, api) {
     if (target.dataset.addTask) { e.preventDefault(); const plan = plans.find(item => item.id === target.dataset.addTask); if (plan) promptTask(plan); return }
     if (target.dataset.editTask) { e.preventDefault(); const plan = plans.find(item => item.id === target.dataset.editTask), task = plan && meetingTasks(plan).find(item => item.id === target.dataset.taskId); if (plan && task) promptTask(plan, task); return }
     if (target.dataset.edit) edit(plans.find(plan => plan.id === target.dataset.edit))
-    if (target.dataset.localJoin) { const plan = plans.find(item => item.id === target.dataset.localJoin); if (plan && (meetingUrl(plan) || plan.meetingCode)) meetingHub?.openMeeting(plan) }
+    if (target.dataset.localJoin) { const plan = plans.find(item => item.id === target.dataset.localJoin); if (plan && meetingUrl(plan)) meetingHub?.openMeeting(plan); else if (plan) alert('请先编辑计划并填写腾讯会议链接') }
     if (target.dataset.localCopy) {
       const plan = plans.find(item => item.id === target.dataset.localCopy)
       if (plan?.meetingCode) Promise.resolve().then(() => navigator.clipboard.writeText(plan.meetingCode)).catch(() => window.prompt('请复制会议号', plan.meetingCode))

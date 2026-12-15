@@ -1020,6 +1020,10 @@
   #publishRoot .vp-phone-play{
     background:linear-gradient(135deg,#fff,#eef1fe);color:var(--plat);
   }
+  #publishRoot .vp-phone-media.has-video,
+  #publishRoot .vp-phone-media.has-image{padding:0;background:#10131a}
+  #publishRoot .vp-phone-media.has-video video,
+  #publishRoot .vp-phone-media.has-image img{display:block;width:100%;height:100%;object-fit:contain}
 
   /* 提示条 + AI 悬浮 */
   #publishRoot .vp-notice{
@@ -1040,6 +1044,61 @@
     color:#59637a;font-weight:700;padding:13px 14px;
   }
   #publishRoot .vp-table tbody tr:hover td{background:#f7f9ff}
+  /* 任务列表勾选框：用轻量的品牌样式替代浏览器原生方框 */
+  #publishRoot .vp-check{
+    appearance:none;
+    -webkit-appearance:none;
+    position:relative;
+    display:inline-grid;
+    place-content:center;
+    width:19px;
+    height:19px;
+    margin:0;
+    border:1.5px solid #c9d2e5;
+    border-radius:6px;
+    background:linear-gradient(180deg,#fff,#f7f9fd);
+    box-shadow:0 2px 5px rgba(56,72,110,.08), inset 0 1px 0 rgba(255,255,255,.9);
+    cursor:pointer;
+    vertical-align:middle;
+    transition:border-color .18s ease,background .18s ease,box-shadow .18s ease,transform .12s ease;
+  }
+  #publishRoot .vp-check::after{
+    content:'';
+    width:8px;
+    height:4px;
+    border-left:2px solid #fff;
+    border-bottom:2px solid #fff;
+    transform:rotate(-45deg) scale(0);
+    transform-origin:center;
+    transition:transform .16s ease;
+  }
+  #publishRoot .vp-check:hover{
+    border-color:var(--plat);
+    box-shadow:0 3px 8px color-mix(in srgb,var(--plat) 18%,transparent);
+    transform:translateY(-1px);
+  }
+  #publishRoot .vp-check:checked{
+    border-color:var(--plat);
+    background:linear-gradient(145deg,var(--plat),color-mix(in srgb,var(--plat) 72%,#4f7cff));
+    box-shadow:0 4px 10px color-mix(in srgb,var(--plat) 28%,transparent);
+  }
+  #publishRoot .vp-check:checked::after{transform:rotate(-45deg) scale(1)}
+  #publishRoot .vp-check:focus-visible{
+    outline:3px solid color-mix(in srgb,var(--plat) 24%,transparent);
+    outline-offset:2px;
+  }
+  #publishRoot .vp-check:indeterminate{
+    border-color:var(--plat);
+    background:linear-gradient(145deg,var(--plat),color-mix(in srgb,var(--plat) 72%,#4f7cff));
+  }
+  #publishRoot .vp-check:indeterminate::after{
+    width:8px;
+    height:2px;
+    border:0;
+    border-radius:2px;
+    background:#fff;
+    transform:none;
+  }
   #publishRoot .vp-q-tag{
     background:linear-gradient(135deg,var(--plat-soft),#fff);
     border:1px solid color-mix(in srgb,var(--plat) 18%,white);
@@ -1570,6 +1629,7 @@
   #publishRoot .vp-perm{padding:14px;background:#fafbfe;border:1px solid var(--border);border-radius:10px;margin-top:2px}.vp-perm-title{font-size:12px;font-weight:700;margin-bottom:12px}
   #publishRoot .vp-submit-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:6px}.vp-queued{font-size:11px;color:var(--green)}
   #publishRoot .vp-primary{border:0;color:#fff;cursor:pointer}
+  #publishRoot .vp-secondary{border:1px solid var(--plat);color:var(--plat);background:#fff;cursor:pointer;border-radius:9px;padding:10px 14px;font-weight:700}.vp-submit-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.vp-defaults{margin:0 0 18px;padding:14px 16px;border:1px solid var(--border);border-radius:12px;background:#fff}.vp-defaults-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.vp-defaults-title b{display:block;font-size:14px}.vp-defaults-title small{display:block;margin-top:3px;color:var(--text-sub);font-size:11px}.vp-default-row{display:grid;grid-template-columns:150px minmax(180px,1fr) auto;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--border);font-size:12px;font-weight:700}
   #publishRoot .vp-preview-card{display:flex;flex-direction:column}.vp-preview-body{display:flex;flex-direction:column;align-items:center;padding:28px 24px 24px;background:radial-gradient(ellipse at 50% 30%,var(--plat-soft),transparent 68%)}.vp-phone{position:relative;display:flex;flex-direction:column;width:270px;max-width:100%;min-height:520px;overflow:hidden;border:7px solid #24252c;border-radius:38px;background:#fff;color:#252936;box-shadow:0 22px 42px #26233724,0 0 0 2px #484851}.vp-phone:before{content:'';position:absolute;top:8px;left:50%;transform:translateX(-50%);width:70px;height:19px;background:#17181c;border-radius:20px;z-index:3}.vp-phone-top{display:flex;align-items:center;justify-content:space-between;flex-shrink:0;height:36px;padding:8px 19px 4px;background:var(--plat);color:#fff;font-size:9px;font-weight:600}.vp-phone-plat{position:relative;display:flex;align-items:center;justify-content:center;height:38px;padding:6px 30px;background:var(--plat);color:#fff;font-size:12px;font-weight:650}.vp-phone-plat:before{content:'‹';position:absolute;left:17px;font-size:28px;font-weight:300}.vp-phone-plat:after{content:'•••';position:absolute;right:18px;font-weight:700}.vp-phone-media{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;flex-shrink:0;height:205px;padding:28px 22px;overflow:hidden;background:radial-gradient(circle at 90% 5%,#ffffff78 0 23%,transparent 24%),linear-gradient(145deg,#f6edf3,#ecebfa);text-align:center;color:#9b91ac;font-size:10px;line-height:1.7}.vp-phone-media:before{content:'封面预览';position:absolute;left:14px;top:13px;padding:2px 7px;border-radius:10px;background:#ffffffb3;color:#a29aaa;font-size:8px}.vp-phone-content{display:flex;flex-direction:column;gap:10px;flex:1;min-height:155px;padding:17px 17px 18px;overflow-wrap:anywhere}.vp-phone-title{font-size:13px;line-height:1.65;font-weight:650;color:#20232c;white-space:pre-wrap}.vp-phone-author{display:flex;align-items:center;gap:6px;font-size:8px;color:#7a7d8c}.vp-phone-avatar{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--plat-soft);color:var(--plat);font-size:10px}.vp-phone-follow{padding:1px 8px;border:1px solid var(--plat);border-radius:10px;color:var(--plat);font-size:8px}.vp-phone-body{margin:0;font-size:10px;line-height:1.85;color:#737888;white-space:pre-wrap}.vp-phone-topics{display:flex;flex-wrap:wrap;gap:4px 7px;margin:0;color:#6279aa;font-size:9px}.vp-phone-actions{display:flex;justify-content:space-around;gap:8px;margin:0 17px;padding:9px 0 7px;border-top:1px solid #f0f0f5;color:#a0a5b2;font-size:16px}.vp-phone-actions small{font-size:8px}.vp-phone-foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;padding:4px 17px 16px;color:#9a9fae;font-size:8px}.vp-preview-note{max-width:285px;margin:20px 0 0;padding:0 8px;color:#959aaa;font-size:10px;line-height:1.8;text-align:center}
   #publishRoot .vp-notice{display:flex;gap:10px;padding:13px 16px;margin-top:16px;font-size:12px;line-height:1.6}.vp-notice-ico{font-size:17px}
   #publishRoot .vp-table{width:100%;border-collapse:collapse;font-size:12px}.vp-table th,.vp-table td{padding:11px 14px;border-bottom:1px solid var(--border);text-align:left}.vp-table th{font-size:11px}.vp-table-wrap{overflow:auto}.vp-queue-card{margin-top:16px}
@@ -2242,6 +2302,11 @@
         DASH_DATA[plat].accountId = result.account?.id || '';
       }
       await refreshLiveAccounts(true);
+      if (result.account?.platform && result.account?.id) {
+        vpDefaults[result.account.platform] = result.account.id;
+        vpBatchPlatforms.add(result.account.platform);
+        vpBatchPlatformsInitialized = true;
+      }
       if (typeof refreshPublishTasks === 'function') {
         try { await refreshPublishTasks(true); } catch (_) {}
       }
@@ -2632,7 +2697,7 @@
       toast('无法准备发布/看板运行时：' + error.message);
     }
     if (name === 'dash') dashRender();
-    if (name === 'publish') vpRender();
+    if (name === 'publish') { await vpLoadDefaults(); vpRender(); }
   }
   function switchPage(name) {
     document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
@@ -3259,8 +3324,10 @@
   const VP_KEYS = Object.keys(VP_PLATS);
   const VP_STATUS = {
     queue:     { label: '等待执行', bg: '#fff4e5', color: '#d97706' },
+    publishing:{ label: '提交中',   bg: '#eff6ff', color: '#2563eb' },
     published: { label: '已发布',   bg: '#e9faf1', color: '#059669' },
-    failed:    { label: '发布失败', bg: '#fdf0f0', color: '#ef4444' }
+    failed:    { label: '发布失败', bg: '#fdf0f0', color: '#ef4444' },
+    uncertain: { label: '平台待核对', bg: '#fff7ed', color: '#c2410c' }
   };
   const VP_STAT_CARDS = [
     { key: 'all',    label: '处理中 / 等待中', color: 'var(--plat)' },
@@ -3289,9 +3356,12 @@
   let vpStatusFilter = '';     // 任务状态下拉筛选
   let vpEditIdx = null;
   let vpDraft = {};            // 每个平台独立保存表单草稿
+  let vpDefaults = {};
+  let vpBatchPlatforms = new Set();
+  let vpBatchPlatformsInitialized = false;
 
   function vpGetDraft(k) {
-    if (!vpDraft[k]) vpDraft[k] = { account: '', type: '', title: '', body: '', time: '', visible: '公开', save: '不允许', topics: [], upload: -1, fileName: '', fileSize: 0, fileType: '', fileUrl: '' };
+    if (!vpDraft[k]) vpDraft[k] = { account: '', type: '', title: '', body: '', time: '', visible: '公开', save: '不允许', topics: [], upload: -1, fileName: '', fileSize: 0, fileType: '', fileUrl: '', file: null, files: [], fileUrls: [] };
     return vpDraft[k];
   }
   function vpFmtTime(s) { return s ? s.replace(/-/g, '/') + (s.length <= 16 ? ':00' : '') : '尽快发布'; }
@@ -3315,14 +3385,20 @@
   }
 
   function mapEngineTask(task) {
-    const status = task.status === 'failed' ? 'failed' : (task.status === 'done' ? 'published' : 'queue');
+    const rawStatus = String(task.status || '').toLowerCase();
+    const status = ['done', 'published', 'completed'].includes(rawStatus) ? 'published'
+      : rawStatus === 'uncertain' ? 'uncertain'
+        : ['failed', 'blocked', 'canceled', 'cancelled'].includes(rawStatus) || (task.blockedReason && rawStatus === 'pending') ? 'failed'
+          : ['publishing', 'running', 'submitting'].includes(rawStatus) ? 'publishing'
+            : 'queue';
     return vpmk({
       title: task.title || '未命名作品',
       type: task.mediaType === 'images' ? '图集' : '视频',
       time: (task.scheduledAt || task.createdAt || '').replace('T', ' ').replace(/-/g, '/').slice(0, 19) || '尽快发布',
       status,
       account: task.accountName || (accountsFor(normalizeVpPlat(task.platform))[0]?.name) || '已授权账号',
-      body: task.desc || task.error || '',
+      body: task.desc || '',
+      error: task.error || task.blockedReason || '',
       topics: Array.isArray(task.topics) ? task.topics.join('，') : '',
       schedule: task.scheduledAt || '',
       engineTaskId: task.id,
@@ -3336,15 +3412,81 @@
   }
   async function refreshPublishTasks(silent) {
     await ensureRuntime(true);
-    const tasks = await wbApi('publish/tasks');
+    const [tasksResult, batchesResult] = await Promise.allSettled([
+      wbApi('publish/tasks'), wbApi('publish/batches'),
+    ]);
+    if (tasksResult.status === 'rejected' && batchesResult.status === 'rejected') throw tasksResult.reason;
+    const tasks = tasksResult.status === 'fulfilled' ? tasksResult.value : [];
+    const batches = batchesResult.status === 'fulfilled' ? batchesResult.value : [];
     const next = { douyin: [], shipinhao: [], xiaohongshu: [], kuaishou: [] };
+    const taskIds = new Set();
     for (const task of Array.isArray(tasks) ? tasks : []) {
       const plat = normalizeVpPlat(task.platform);
       if (!next[plat]) continue;
       next[plat].push(mapEngineTask(task));
+      if (task.id != null) taskIds.add(String(task.id));
+    }
+    for (const batch of Array.isArray(batches) ? batches : []) {
+      for (const child of Array.isArray(batch.children) ? batch.children : []) {
+        const plat = normalizeVpPlat(child.platform);
+        if (!next[plat] || (child.taskId != null && taskIds.has(String(child.taskId)))) continue;
+        const childStatus = child.status === 'failed' || child.status === 'blocked' ? 'failed'
+          : child.status === 'uncertain' ? 'uncertain'
+            : ['publishing', 'submitted'].includes(child.status) ? 'publishing' : 'queue';
+        next[plat].push(vpmk({
+          title: child.title || batch.title || '一键发布作品', type: '视频',
+          time: (child.startedAt || batch.createdAt || '').replace('T', ' ').replace(/-/g, '/').slice(0, 19) || '尽快发布',
+          created: (batch.createdAt || '').replace('T', ' ').replace(/-/g, '/').slice(0, 16),
+          status: childStatus, account: child.accountName || '默认账号',
+          body: batch.payload?.desc || '',
+          error: child.error || (child.status === 'blocked' ? '未配置有效的默认账号' : ''),
+          topics: Array.isArray(batch.payload?.topics) ? batch.payload.topics.join('，') : '',
+          schedule: batch.payload?.scheduledAt || '', engineTaskId: child.taskId || '',
+          batchId: batch.id, source: '一键发布批次',
+        }));
+      }
     }
     vpRecords = next;
     return vpRecords;
+  }
+  async function vpLoadDefaults() {
+    try { vpDefaults = await wbApi('publish/defaults'); } catch (_) { vpDefaults = {}; }
+    if (!vpBatchPlatformsInitialized) {
+      vpBatchPlatforms = new Set(VP_KEYS.filter(platform => vpDefaults[platform]));
+      vpBatchPlatformsInitialized = true;
+    }
+  }
+  function vpDefaultPlatforms() {
+    return VP_KEYS.filter(platform => {
+      if (!vpBatchPlatforms.has(platform)) return false;
+      const accountId = vpDefaults[platform];
+      return accountId && accountsFor(platform).some(account => String(account.id) === String(accountId) && accountReady(account, platform));
+    });
+  }
+  function vpSetBatchPlatform(platform, checked) {
+    vpCollect();
+    if (checked) vpBatchPlatforms.add(platform); else vpBatchPlatforms.delete(platform);
+    vpRender();
+  }
+  function vpBatchButtonLabel() {
+    const count = vpDefaultPlatforms().length;
+    return count ? `🚀 一键发布 ${count} 个平台` : '🚀 请先设置默认账号';
+  }
+  function vpDefaultPanelHtml() {
+    const rows = VP_KEYS.map(platform => {
+      const p = VP_PLATS[platform];
+      const accounts = accountsFor(platform).filter(account => accountReady(account, platform));
+      const selected = String(vpDefaults[platform] || '');
+      const checked = vpBatchPlatforms.has(platform);
+      return `<div class="vp-default-row"><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" data-vp-action="batch-platform" data-platform="${platform}" ${checked ? 'checked' : ''}><span>${p.ico} ${p.name}</span></label><select id="vp-default-${platform}" class="vp-select"><option value="">请选择默认账号</option>${accounts.map(account => `<option value="${vpvEsc(account.id)}" ${String(account.id) === selected ? 'selected' : ''}>${vpvEsc(account.name)}</option>`).join('')}</select><button class="vp-btn-soft" data-vp-action="save-default" data-platform="${platform}">保存</button></div>`;
+    }).join('');
+    return `<section class="vp-defaults"><div class="vp-defaults-title"><div><b>选择发布平台与默认账号</b><small>勾选要发布的平台；未勾选的平台无需选择账号</small></div><button class="vp-btn-soft" data-vp-action="refresh-defaults">刷新</button></div>${rows}</section>`;
+  }
+  async function vpSaveDefault(platform) {
+    const accountId = document.getElementById('vp-default-' + platform)?.value || '';
+    if (!accountId) { toast('请选择已授权账号'); return; }
+    try { vpDefaults = await wbApi('publish/defaults', { method: 'PUT', body: JSON.stringify({ platform, accountId }) }); vpRender(); toast('默认账号已保存'); }
+    catch (error) { toast('默认账号保存失败：' + error.message); }
   }
 
   function vpRender() {
@@ -3384,7 +3526,7 @@
             <div class="vp-sub">${vpView === 'queue' ? '统一查看本机发布任务的排队、执行与阻塞状态。' : '准备素材与文案，创建立即或定时发布任务。'}</div>
           </div>
           <div class="vp-head-right">
-            <button class="vp-primary" onclick="vpSubmitAllPlatforms()">🚀 一键发布四平台</button>
+            <button class="vp-primary" onclick="vpSubmitAllPlatforms()" ${vpDefaultPlatforms().length ? '' : 'disabled'}>${vpBatchButtonLabel()}</button>
             <button class="vp-icon-btn" onclick="enterLiveModule('publish')" title="刷新">↻</button>
             <div class="vp-account-wrap" id="vpAccountWrap">
               <button class="vp-account-btn" onclick="vpToggleAccountMenu()" aria-haspopup="true" aria-expanded="false"><span class="vp-account-plus">＋</span> 添加账号 <span class="vp-account-chevron">⌄</span></button>
@@ -3397,6 +3539,7 @@
           </div>
         </div>
         <div class="vp-plats">${platCards}</div>
+        ${vpDefaultPanelHtml()}
         <div class="vp-switch-row">
           <div class="vp-switch">
             <button class="${vpView === 'publish' ? 'active' : ''}" onclick="vpSwitchView('publish')">✎ 发布</button>
@@ -3426,9 +3569,9 @@
               <div class="vp-field"><label>作品类型</label><select id="pfType" class="vp-input" onchange="vpSync()">${P.types.map(t => `<option>${t}</option>`).join('')}</select></div>
             </div>
             <div class="vp-field">
-              <label>选择视频文件（单个）</label>
-              <div class="vp-upload" id="pfUpload" role="button" tabindex="0" onclick="vpOpenFilePicker()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();vpOpenFilePicker()}" ondragover="vpDragOver(event)" ondragleave="vpDragLeave(event)" ondrop="vpDropFile(event)">
-                <input id="pfFile" type="file" accept="video/mp4,video/quicktime,image/*,.zip" hidden onchange="vpHandleFile(this.files[0])">
+              <label>选择视频文件（支持多选，按顺序发布）</label>
+      <div class="vp-upload" id="pfUpload" role="button" tabindex="0" data-vp-action="pick-file" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();vpOpenFilePicker()}" ondragover="vpDragOver(event)" ondragleave="vpDragLeave(event)" ondrop="vpDropFiles(event)">
+                <input id="pfFile" type="file" accept="video/mp4,video/quicktime,image/*,.zip" multiple hidden onchange="vpHandleFiles(this.files)">
                 <div class="vp-upload-ico" id="pfUploadIco">⇩</div>
                 <div class="vp-upload-main" id="pfUploadText">点击选择 或拖拽文件到此</div>
                 <div class="vp-upload-sub" id="pfUploadSub">支持 MP4 / MOV · 单个文件 · 点击或拖拽到此</div>
@@ -3455,7 +3598,7 @@
             </div>
             <div class="vp-submit-row">
               <span class="vp-queued" id="pfQueued">✓ 草稿自动保存</span>
-              <button class="vp-primary" onclick="vpSubmitAllPlatforms()">🚀 一键发布四平台</button>
+              <div class="vp-submit-actions"><button class="vp-secondary" data-vp-action="submit-current">发布到当前平台</button><button class="vp-primary" data-vp-action="submit-all" ${vpDefaultPlatforms().length ? '' : 'disabled'}>${vpBatchButtonLabel()}</button></div>
             </div>
           </div>
         </div>
@@ -3535,24 +3678,32 @@
     const pv = document.getElementById('pvTopics');
     if (pv) pv.innerHTML = topics.map(t => `<span>#${t}</span>`).join('');
   }
-  function vpOpenFilePicker() { document.getElementById('pfFile')?.click(); }
+  function vpOpenFilePicker() { const input = document.getElementById('pfFile'); if (input) { input.value = ''; input.click(); } }
   function vpDragOver(e) { e.preventDefault(); e.currentTarget.classList.add('dragging'); }
   function vpDragLeave(e) { e.currentTarget.classList.remove('dragging'); }
-  function vpDropFile(e) {
+  function vpDropFiles(e) {
     e.preventDefault(); e.currentTarget.classList.remove('dragging');
-    vpHandleFile(e.dataTransfer?.files?.[0]);
+    vpHandleFiles(e.dataTransfer?.files);
   }
-  function vpHandleFile(file) {
-    if (!file) return;
-    const allowed = /^(video\/(mp4|quicktime)|image\/|application\/zip$)/i.test(file.type) || /\.(mp4|mov|m4v|jpg|jpeg|png|webp|gif|zip)$/i.test(file.name);
-    if (!allowed) { toast('请选择 MP4、MOV、图片或 ZIP 文件'); return; }
+  function vpHandleFiles(fileList) {
+    const files = [...(fileList || [])];
+    if (!files.length) return;
+    const invalid = files.find(file => !(/^(video\/(mp4|quicktime)|image\/|application\/zip$)/i.test(file.type) || /\.(mp4|mov|m4v|jpg|jpeg|png|webp|gif|zip)$/i.test(file.name)));
+    if (invalid) { toast(`不支持的素材格式：${invalid.name}`); return; }
+    if (files.length > 1 && files.some(file => !(/^(video\/(mp4|quicktime))$/i.test(file.type) || /\.(mp4|mov|m4v)$/i.test(file.name)))) {
+      toast('多选发布目前仅支持同时选择 MP4 或 MOV 视频'); return;
+    }
     const d = vpGetDraft(vpPlat);
+    for (const url of d.fileUrls || []) URL.revokeObjectURL(url);
+    if (d.fileUrl) URL.revokeObjectURL(d.fileUrl);
     d.upload = -2;
-    d.fileName = file.name;
-    d.fileSize = file.size;
-    d.fileType = file.type || '';
-    d.file = file;
-    d.fileUrl = file.type.startsWith('video/') || file.type.startsWith('image/') ? URL.createObjectURL(file) : '';
+    d.files = files;
+    d.file = files[0];
+    d.fileName = files.length === 1 ? files[0].name : `${files.length} 个视频`;
+    d.fileSize = files.reduce((sum, file) => sum + file.size, 0);
+    d.fileType = files[0].type || '';
+    d.fileUrls = files.map(file => URL.createObjectURL(file));
+    d.fileUrl = d.fileUrls[0] || '';
     vpRenderUpload();
     vpSync();
   }
@@ -3565,20 +3716,85 @@
     document.getElementById('pfUploadText').textContent = has ? fileName : '点击选择 或拖拽文件到此';
     document.getElementById('pfUploadSub').textContent = has ? (i === -2 ? `已选择 · ${vpFileSize(d.fileSize)} · 点击可更换素材` : '演示素材 · 点击可更换素材') : '支持 MP4 / MOV · 单个文件 · 点击或拖拽到此';
     const media = document.getElementById('pvMedia');
-    if (media) media.innerHTML = has
-      ? `<div class="vp-phone-play">▶</div><span>${vpvEsc(fileName)}</span>`
-      : '<div class="vp-phone-placeholder">▧</div><span>选择素材后在这里预览</span>';
-    if (media && i === -2 && d.fileUrl && d.fileType.startsWith('image/')) media.style.background = `center / cover no-repeat url("${d.fileUrl}")`;
+    if (!media) return;
+    media.classList.remove('has-video', 'has-image');
+    media.style.background = '';
+    const isVideo = d.fileType.startsWith('video/') || /\.(mp4|mov|m4v)$/i.test(fileName || '');
+    const isImage = d.fileType.startsWith('image/') || /\.(jpg|jpeg|png|webp|gif)$/i.test(fileName || '');
+    if (i === -2 && d.fileUrl && isVideo) {
+      media.classList.add('has-video');
+      media.innerHTML = `<video src="${vpvEsc(d.fileUrl)}" controls playsinline preload="metadata" aria-label="${vpvEsc(fileName)}"></video>`;
+    } else if (i === -2 && d.fileUrl && isImage) {
+      media.classList.add('has-image');
+      media.innerHTML = `<img src="${vpvEsc(d.fileUrl)}" alt="${vpvEsc(fileName)}">`;
+    } else {
+      media.innerHTML = has
+        ? `<div class="vp-phone-play">▶</div><span>${vpvEsc(fileName)}</span>`
+        : '<div class="vp-phone-placeholder">▧</div><span>选择素材后在这里预览</span>';
+    }
   }
   function vpFileSize(n) { if (!n) return '文件已就绪'; return n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`; }
+  async function vpUploadBuffered(file, onProgress) {
+    if (!file || !file.size) throw new Error('视频文件为空');
+    const form = new FormData();
+    form.append('file', file, file.name || 'upload.mp4');
+    const uploadBox = document.getElementById('pfUploadText');
+    const uploadSub = document.getElementById('pfUploadSub');
+    const previousText = uploadBox?.textContent || '';
+    const previousSub = uploadSub?.textContent || '';
+    if (uploadBox) uploadBox.textContent = '正在上传视频…';
+    if (uploadSub) uploadSub.textContent = `0% · ${vpFileSize(file.size)}，请保持页面打开`;
+    try {
+      const uploaded = await new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', '/api/dsh-yunying-workbench/publish/upload', true);
+        xhr.withCredentials = true;
+        xhr.timeout = 30 * 60 * 1000;
+        xhr.responseType = 'json';
+        xhr.upload.onprogress = event => {
+          if (!event.lengthComputable || !uploadSub) return;
+          const percent = Math.round(event.loaded / event.total * 100);
+          uploadSub.textContent = `${percent}% · ${vpFileSize(file.size)}，正在写入本地引擎`;
+          onProgress?.(percent);
+        };
+        xhr.onerror = () => reject(new Error('视频上传网络连接失败'));
+        xhr.ontimeout = () => reject(new Error('视频上传超时，请重试'));
+        xhr.onload = () => {
+          const data = xhr.response || (() => { try { return JSON.parse(xhr.responseText || '{}'); } catch (_) { return {}; } })();
+          if (xhr.status < 200 || xhr.status >= 300) reject(new Error(data?.error || `上传失败 (${xhr.status})`));
+          else resolve(data);
+        };
+        xhr.send(form);
+      });
+      if (!uploaded?.files?.length) throw new Error('上传接口未返回文件路径');
+      return uploaded.files.map(item => item.path);
+    } catch (error) {
+      if (uploadBox) uploadBox.textContent = previousText;
+      if (uploadSub) uploadSub.textContent = previousSub;
+      throw error;
+    }
+  }
+  async function vpUploadVideos(files, onProgress) {
+    const paths = [];
+    for (let i = 0; i < files.length; i++) {
+      paths.push(...await vpUploadBuffered(files[i], percent => onProgress?.(Math.round(((i + percent / 100) / files.length) * 100))));
+    }
+    return paths;
+  }
   async function vpSubmit() {
     const g = id => document.getElementById(id), d = vpGetDraft(vpPlat), P = VP_PLATS[vpPlat];
+    vpCollect();
     const title = g('pfTitle').value.trim();
     if (!title) { toast('请先填写作品标题'); g('pfTitle').focus(); return; }
+    const files = d.files?.length ? d.files : (d.file ? [d.file] : []);
+    if (!files.length) { toast('请先选择 MP4 或 MOV 视频'); document.getElementById('pfUpload')?.focus(); return; }
+    const bodyText = g('pfBody').value;
+    const account = accountsFor(vpPlat).find(item => item.name === g('pfAccount').value) || accountsFor(vpPlat)[0];
+    const scheduledAt = g('pfTime').value || null;
     const local = vpmk({
       title: title, type: g('pfType').value, media: d.upload >= 0 || d.upload === -2 ? 1 : 0,
       time: g('pfTime').value ? vpFmtTime(g('pfTime').value.replace('T', ' ')) : '尽快发布',
-      status: 'queue', account: g('pfAccount').value, body: g('pfBody').value,
+      status: 'queue', account: g('pfAccount').value, body: bodyText,
       topics: d.topics.join('，'), schedule: g('pfTime').value.replace('T', ' '),
       visible: g('pfVisible').value, save: g('pfSave').value
     });
@@ -3586,18 +3802,41 @@
     vpDraft[vpPlat] = { account: g('pfAccount').value, type: g('pfType').value, title: '', body: '', time: '', visible: g('pfVisible').value, save: g('pfSave').value, topics: [], upload: -1, fileName: '', fileSize: 0, fileType: '', fileUrl: '' };
     vpView = 'queue'; vpStat = 'all'; vpStatusFilter = ''; vpSearch = ''; vpRender();
     try {
+      local.status = 'publishing';
+      local.body = '正在上传视频…';
+      vpRenderRows();
       await ensureRuntime(true);
+      const mediaPaths = await vpUploadVideos(files, percent => { local.body = `正在上传视频… ${percent}%`; vpRenderRows(); });
+      local.body = bodyText;
+      if (files.length > 1) {
+        const account = accountsFor(vpPlat).find(item => item.name === local.account) || accountsFor(vpPlat)[0];
+        const videos = mediaPaths.map((mediaPath, index) => ({
+          title: index === 0 ? title : `${title} ${index + 1}`,
+          desc: bodyText, topics: d.topics, mediaType: 'video', mediaPaths: [mediaPath],
+          visibility: local.visible === '公开' ? 'public' : (local.visible === '好友可见' ? 'friends' : 'private'),
+          allowSave: local.save !== '不允许', scheduledAt,
+        }));
+        const batch = await wbApi('publish/batches', { method: 'POST', body: JSON.stringify({
+          platforms: [{ platform: vpPlat, accountId: account?.id || '' }], platformOrder: [vpPlat],
+          mode: 'serial', title, videos, mediaPaths,
+        }) });
+        await refreshPublishTasks(true); vpRender();
+        toast(`已将 ${files.length} 个视频加入 ${P.name} 队列`);
+        return;
+      }
       const task = await wbApi('publish/tasks', {
         method: 'POST',
         body: JSON.stringify({
           platform: vpPlat,
+          accountId: account?.id || '',
           title: local.title,
-          desc: local.body,
+          desc: bodyText,
           topics: d.topics,
           mediaType: /图/.test(local.type) ? 'images' : 'video',
           visibility: local.visible === '公开' ? 'public' : (local.visible === '好友可见' ? 'friends' : 'private'),
           allowSave: local.save !== '不允许',
-          scheduledAt: g('pfTime').value || null,
+          scheduledAt,
+          mediaPaths,
         }),
       });
       local.engineTaskId = task.id;
@@ -3620,24 +3859,34 @@
     let stage = '准备运行时';
     try {
       await ensureRuntime(true);
-      stage = '上传视频';
-      const form = new FormData(); form.append('file', file, file.name);
-      const uploaded = await wbApi('publish/upload', { method: 'POST', body: form });
-      if (!uploaded?.files?.length) throw new Error('视频上传接口未返回文件路径');
       stage = '读取默认账号';
       const defaults = await wbApi('publish/defaults');
-      const platforms = ['douyin', 'shipinhao', 'xiaohongshu', 'kuaishou'].map(platform => ({ platform, accountId: defaults[platform] || '' }));
-      stage = '创建四平台批次';
+      vpDefaults = defaults || {};
+      const selectedPlatforms = vpDefaultPlatforms();
+      const missingPlatforms = VP_KEYS.filter(platform => vpBatchPlatforms.has(platform) && !selectedPlatforms.includes(platform));
+      if (missingPlatforms.length) { toast('请为已勾选的' + missingPlatforms.map(platform => VP_PLATS[platform].name).join('、') + '保存有效的默认账号，或取消勾选'); return; }
+      if (!selectedPlatforms.length) { vpRender(); toast('请先为至少一个平台设置有效的默认账号'); return; }
+      stage = '上传视频';
+      const files = d.files?.length ? d.files : [file];
+      const allPaths = [];
+      for (const item of files) allPaths.push(...await vpUploadBuffered(item));
+      const videos = allPaths.map((mediaPath, index) => ({
+          title: index === 0 ? title : `${title} ${index + 1}`,
+        desc: g('pfBody')?.value || '', topics: d.topics || [], mediaType: 'video', mediaPaths: [mediaPath],
+        visibility: g('pfVisible')?.value === '公开' ? 'public' : 'private', allowSave: g('pfSave')?.value === '允许', scheduledAt: g('pfTime')?.value || null,
+      }));
+      const platforms = selectedPlatforms.map(platform => ({ platform, accountId: defaults[platform] }));
+      stage = '创建多平台批次';
       const batch = await wbApi('publish/batches', { method: 'POST', body: JSON.stringify({
         platforms, platformOrder: platforms.map(item => item.platform), mode: 'serial', title,
-        desc: g('pfBody')?.value || '', topics: d.topics || [], mediaPaths: (uploaded.files || []).map(item => item.path),
+        desc: g('pfBody')?.value || '', topics: d.topics || [], mediaPaths: allPaths, videos,
         visibility: g('pfVisible')?.value === '公开' ? 'public' : 'private', allowSave: g('pfSave')?.value === '允许', scheduledAt: g('pfTime')?.value || null,
       }) });
       const blocked = (batch.children || []).filter(item => item.status === 'blocked').length;
-      // 批次创建后直接展示本地队列；不要再刷新旧的单平台任务接口，
-      // 否则某个平台引擎暂时不可用会把已经创建成功的批次误报为失败。
-      vpView = 'queue'; vpRender();
-      toast(blocked ? `已创建队列，但有 ${blocked} 个平台缺少默认账号` : '已创建四平台一键发布队列');
+      vpView = 'queue';
+      try { await refreshPublishTasks(true); } catch (_) {}
+      vpRender();
+      toast(blocked ? `已创建 ${selectedPlatforms.length} 个平台的任务，其中 ${blocked} 个平台账号无效` : `已创建 ${selectedPlatforms.length} 个平台的发布任务`);
     } catch (error) { toast(`一键发布失败（${stage}）：${error.message || error}`); }
   }
 
@@ -3645,8 +3894,8 @@
   function vpStatCount(key) {
     const rs = vpRecords[vpPlat];
     if (key === 'all') return rs.length;
-    if (key === 'queue') return rs.filter(r => r.status === 'queue').length;
-    if (key === 'failed') return rs.filter(r => r.status === 'failed').length;
+    if (key === 'queue') return rs.filter(r => ['queue', 'publishing'].includes(r.status)).length;
+    if (key === 'failed') return rs.filter(r => ['failed', 'uncertain'].includes(r.status)).length;
     return 0;
   }
   function vpStatCardsHtml() {
@@ -3669,8 +3918,8 @@
   function vpVisibleIndices() {
     const q = vpSearch.trim().toLowerCase();
     return vpRecords[vpPlat].map((r, i) => ({ r, i })).filter(({ r }) => {
-      if (vpStat === 'queue' && r.status !== 'queue') return false;
-      if (vpStat === 'failed' && r.status !== 'failed') return false;
+      if (vpStat === 'queue' && !['queue', 'publishing'].includes(r.status)) return false;
+      if (vpStat === 'failed' && !['failed', 'uncertain'].includes(r.status)) return false;
       if (vpStat === 'run' || vpStat === 'delay') return false;
       if (vpStatusFilter && r.status !== vpStatusFilter) return false;
       const st = VP_STATUS[r.status];
@@ -3687,7 +3936,7 @@
         <div class="vp-card-head">
           <div class="vp-head-ico soft">☰</div>
           <div class="vp-card-title">任务明细</div>
-          <button class="vp-ghost" style="margin-left:auto" onclick="toast('已导出记录（演示）')">↓ 导出记录</button>
+          <button class="vp-ghost" style="margin-left:auto" onclick="vpExportRecords()">↓ 导出记录</button>
         </div>
         <div class="vp-queue-body">
           <div class="vp-filters">
@@ -3698,6 +3947,7 @@
                 <option value="queue" ${vpStatusFilter === 'queue' ? 'selected' : ''}>等待执行</option>
                 <option value="published" ${vpStatusFilter === 'published' ? 'selected' : ''}>已发布</option>
                 <option value="failed" ${vpStatusFilter === 'failed' ? 'selected' : ''}>发布失败</option>
+                <option value="uncertain" ${vpStatusFilter === 'uncertain' ? 'selected' : ''}>平台待核对</option>
               </select>
             </div>
             <div class="vp-filter-field" style="flex:1;min-width:230px">
@@ -3705,7 +3955,7 @@
               <div class="vp-search"><i>⌕</i><input id="vpSearch" placeholder="搜索任务内容、账号、错误或风控原因" value="${vpvEsc(vpSearch)}" oninput="vpSearch=this.value;vpRenderRows()"></div>
             </div>
             <div class="vp-filter-actions">
-              <button class="vp-btn-soft vp-btn-icon" title="刷新" onclick="vpRender();toast('已刷新（演示）')">↻</button>
+              <button class="vp-btn-soft vp-btn-icon" title="刷新" onclick="vpRefreshQueue()">↻</button>
               <button class="vp-btn-soft danger" onclick="vpStopSelected()">⊘ 停止所选</button>
             </div>
           </div>
@@ -3737,9 +3987,8 @@
     if (!idxs.length) return `<tr><td colspan="8" class="vp-empty">${(vpStat === 'run' || vpStat === 'delay') ? '当前没有此类任务' : '没有匹配的任务'}</td></tr>`;
     return idxs.map(i => {
       const r = vpRecords[vpPlat][i], st = VP_STATUS[r.status];
-      const desc = r.status === 'failed' ? '该任务发布受阻，详情见右侧「阻塞 · 错误」列。'
-        : (r.body && r.body !== '（暂无正文）' ? r.body.replace(/\s*\n\s*/g, ' ') : `作品类型：${r.type} · 来源：${r.source}`);
-      const block = (r.status === 'failed' && r.body && r.body !== '（暂无正文）') ? r.body.replace(/\s*\n\s*/g, ' ') : '';
+      const desc = r.body && r.body !== '（暂无正文）' ? r.body.replace(/\s*\n\s*/g, ' ') : `作品类型：${r.type} · 来源：${r.source}`;
+      const block = r.error || (r.status === 'failed' ? '该任务发布受阻，请检查平台账号与发布状态。' : '');
       const blockCell = block ? '<div class="vp-block">' + vpvEsc(block) + '</div>' : '<div class="vp-block none">—</div>';
       return `<tr>
         <td><input type="checkbox" class="vp-check" data-vpcheck data-i="${i}" onclick="vpSyncCheckAll()"></td>
@@ -3750,9 +3999,9 @@
         <td><span class="vp-status" style="background:${st.bg};color:${st.color}">● ${st.label}</span></td>
         <td>${blockCell}</td>
         <td><div class="vp-row-actions">
-          <button class="vp-act" onclick="vpOpenEdit(${i})">编辑</button>
-          <button class="vp-act solid" onclick="vpPubNow(${i})">立即发布</button>
-          <button class="vp-act danger" onclick="vpDel(${i})">删除</button>
+          <button class="vp-act" data-vp-action="edit" data-index="${i}">编辑</button>
+          <button class="vp-act solid" data-vp-action="publish-now" data-index="${i}">立即发布</button>
+          <button class="vp-act danger" data-vp-action="delete" data-index="${i}">删除</button>
         </div></td>
       </tr>`;
     }).join('');
@@ -3765,6 +4014,10 @@
     if (c) c.textContent = vpVisibleIndices().length;
     vpSyncCheckAll();
   }
+  async function vpRefreshQueue() {
+    try { await refreshPublishTasks(true); vpRender(); toast('任务队列已刷新'); }
+    catch (error) { toast('刷新任务队列失败：' + error.message); }
+  }
   function vpToggleAll(el) {
     document.querySelectorAll('[data-vpcheck]').forEach(c => { c.checked = el.checked; });
   }
@@ -3774,22 +4027,47 @@
     const h = document.getElementById('vpCheckAll');
     if (h) { h.checked = all.length > 0 && sel === all.length; h.indeterminate = sel > 0 && sel < all.length; }
   }
-  function vpStopSelected() {
+  async function vpStopSelected() {
     const boxes = [...document.querySelectorAll('[data-vpcheck]')];
-    const n = boxes.filter(c => c.checked).length;
+    const selected = boxes.filter(c => c.checked);
+    const n = selected.length;
     if (!n) { toast('请先勾选要停止的任务'); return; }
-    boxes.forEach(c => { c.checked = false; });
-    vpSyncCheckAll();
-    toast('已停止 ' + n + ' 项所选任务（演示）');
+    try {
+      await Promise.all(selected.map(async (box) => {
+        const row = vpRecords[vpPlat][Number(box.dataset.i)];
+        if (row?.engineTaskId) await wbApi('publish/cancel', { method: 'POST', body: JSON.stringify({ id: row.engineTaskId }) });
+      }));
+      await refreshPublishTasks(true); vpRender(); toast('已停止 ' + n + ' 项所选任务');
+    } catch (error) { toast('停止任务失败：' + error.message); }
   }
-  function vpPubNow(i) {
-    vpRecords[vpPlat][i].status = 'published';
-    vpRecords[vpPlat][i].time = '刚刚 · 立即发布';
-    vpRender(); toast('已触发立即发布（演示）');
+  async function vpPubNow(i) {
+    const row = vpRecords[vpPlat][i];
+    if (!row) return;
+    try {
+      if (row.engineTaskId) {
+        await wbApi('publish/run', { method: 'POST', body: JSON.stringify({ id: row.engineTaskId }) });
+      } else if (row.batchId) {
+        await wbApi('publish/batch', { method: 'POST', body: JSON.stringify({ id: row.batchId, op: 'run' }) });
+      } else {
+        throw new Error('任务未关联真实发布引擎，请重新创建任务');
+      }
+      await refreshPublishTasks(true); vpRender(); toast('已触发立即发布');
+    } catch (error) { toast('立即发布失败：' + error.message); }
   }
-  function vpDel(i) {
-    vpRecords[vpPlat].splice(i, 1);
-    vpRender(); toast('已删除该任务（演示）');
+  async function vpDel(i) {
+    const row = vpRecords[vpPlat][i];
+    if (!row) return;
+    try {
+      if (row.engineTaskId) await wbApi('publish/delete', { method: 'DELETE', body: JSON.stringify({ id: row.engineTaskId }) });
+      else if (row.batchId) await wbApi('publish/delete', { method: 'DELETE', body: JSON.stringify({ id: row.batchId }) });
+      await refreshPublishTasks(true); vpRender(); toast('已删除该任务');
+    } catch (error) { toast('删除任务失败：' + error.message); }
+  }
+
+  function vpExportRecords() {
+    const rows = vpRecords[vpPlat] || [];
+    const csv = ['平台,标题,状态,账号,时间,错误', ...rows.map(r => [VP_PLATS[vpPlat].name, r.title, VP_STATUS[r.status]?.label || r.status, r.account, r.time, r.error || ''].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))].join('\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(["\\ufeff" + csv], { type: 'text/csv;charset=utf-8' })); a.download = `publish-${vpPlat}.csv`; a.click(); URL.revokeObjectURL(a.href);
   }
 
   // 编辑发布任务弹窗（参考图 3）
@@ -3801,7 +4079,7 @@
             <div class="vp-head-ico">✎</div>
             <div><div class="vp-modal-title">编辑发布任务</div><div class="vp-modal-sub">1 个附件保持不变，调整文案、账号、预约时间与权限。</div></div>
           </div>
-          <span class="vp-modal-x" onclick="vpCloseEdit()">✕</span>
+          <button class="vp-modal-x" data-vp-action="close-edit" type="button">✕</button>
         </div>
         <div class="vp-modal-body">
           <div class="vp-field"><label>发布账号</label><select id="efAccount" class="vp-input"></select></div>
@@ -3819,7 +4097,7 @@
         </div>
         <div class="vp-modal-foot">
           <span>更改仅在保存后生效</span>
-          <div><button class="vp-ghost" onclick="vpCloseEdit()">取消</button><button class="vp-primary" onclick="vpSaveEdit()">✓ 保存修改</button></div>
+          <div><button class="vp-ghost" data-vp-action="close-edit" type="button">取消</button><button class="vp-primary" data-vp-action="save-edit" type="button">✓ 保存修改</button></div>
         </div>
       </div>
     </div>`;
@@ -3828,13 +4106,15 @@
     vpEditIdx = i;
     const r = vpRecords[vpPlat][i], P = VP_PLATS[vpPlat], g = id => document.getElementById(id);
     g('efAccount').innerHTML = P.accounts.map(a => `<option ${a === r.account ? 'selected' : ''}>${a}</option>`).join('');
+    const matched = accountsFor(vpPlat).find(account => account.name === r.account);
+    if (matched) g('efAccount').dataset.accountId = matched.id;
     g('efTitle').value = r.title; g('efBody').value = r.body; g('efTopics').value = r.topics;
     g('efSchedule').value = r.schedule;
     g('efVisible').value = r.visible; g('efSave').value = r.save;
     g('vpEditMask').classList.add('show');
   }
   function vpCloseEdit() { document.getElementById('vpEditMask').classList.remove('show'); vpEditIdx = null; }
-  function vpSaveEdit() {
+  async function vpSaveEdit() {
     if (vpEditIdx == null) return;
     const g = id => document.getElementById(id), r = vpRecords[vpPlat][vpEditIdx];
     Object.assign(r, {
@@ -3843,7 +4123,46 @@
       visible: g('efVisible').value, save: g('efSave').value
     });
     if (r.schedule) r.time = vpFmtTime(r.schedule);
-    vpCloseEdit(); vpRender(); toast('修改已保存（演示）');
+    try {
+      if (r.engineTaskId) {
+        const selected = accountsFor(vpPlat).find(account => account.name === r.account);
+        await wbApi('publish/tasks', { method: 'PUT', body: JSON.stringify({
+          id: r.engineTaskId, accountId: selected?.id,
+          title: r.title, desc: r.body, topics: r.topics,
+          scheduledAt: r.schedule || null, visibility: r.visible === '公开' ? 'public' : (r.visible === '好友可见' ? 'friends' : 'private'),
+          allowSave: r.save !== '不允许',
+        }) });
+        await refreshPublishTasks(true);
+      }
+      vpCloseEdit(); vpRender(); toast('修改已保存');
+    } catch (error) { toast('保存修改失败：' + error.message); }
+  }
+
+  // EasyWork 的嵌入浏览器可能禁用内联 onclick；发布区统一使用事件委托，
+  // 这样队列每次刷新后新生成的按钮也能继续工作。
+  if (!window.__vpActionsBound) {
+    window.__vpActionsBound = true;
+    document.addEventListener('click', event => {
+      const button = event.target.closest('[data-vp-action]');
+      if (!button || !document.getElementById('publishRoot')?.contains(button)) return;
+      const action = button.dataset.vpAction;
+      const index = Number(button.dataset.index);
+      if (action === 'pick-file') return void vpOpenFilePicker();
+      if (action === 'submit-current') return void vpSubmit();
+      if (action === 'submit-all') return void vpSubmitAllPlatforms();
+      if (action === 'close-edit') return void vpCloseEdit();
+      if (action === 'save-edit') return void vpSaveEdit();
+      if (action === 'edit') return void vpOpenEdit(index);
+      if (action === 'publish-now') return void vpPubNow(index);
+      if (action === 'delete') return void vpDel(index);
+      if (action === 'save-default') return void vpSaveDefault(button.dataset.platform);
+      if (action === 'refresh-defaults') return void vpLoadDefaults().then(vpRender).catch(error => toast('刷新失败：' + error.message));
+    });
+    document.addEventListener('change', event => {
+      const input = event.target.closest('[data-vp-action="batch-platform"]');
+      if (!input || !document.getElementById('publishRoot')?.contains(input)) return;
+      vpSetBatchPlatform(input.dataset.platform, input.checked);
+    });
   }
 
   vpRender();  // 首次渲染，默认抖音 + 发布页

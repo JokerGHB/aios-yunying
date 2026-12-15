@@ -59,12 +59,20 @@ export function apply(ctx, config) {
     const url = new URL(req.url)
     if (kind === 'publish' && action === 'upload' && req.method === 'POST') {
       await runtime.ensure('shortvideo')
-      return await runtime.proxy('shortvideo', 'POST', '/api/publish/upload', req.body, '', {
+      // Match CreatorHub's UploadFile path: forward the multipart stream directly
+      // so large videos are written in chunks by the local engine instead of being
+      // buffered as one giant ArrayBuffer in the workbench process.
+      const body = req.body
+      if (!body) throw Object.assign(new Error('上传请求没有文件内容'), { status: 400, code: 'EMPTY_UPLOAD' })
+      return await runtime.proxy('shortvideo', 'POST', '/api/publish/upload', body, '', {
         stream: true,
         // Large videos are forwarded as a stream; give slow connections enough time
         // to finish without buffering the request in memory.
         timeoutMs: 30 * 60 * 1000,
-        headers: { 'content-type': req.headers.get('content-type') || 'application/octet-stream' },
+        headers: {
+          'content-type': req.headers.get('content-type') || 'application/octet-stream',
+          ...(req.headers.get('content-length') ? { 'content-length': req.headers.get('content-length') } : {}),
+        },
       })
     }
     const data = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) ? await req.json().catch(() => ({})) : {}
@@ -81,6 +89,9 @@ export function apply(ctx, config) {
       if (action === 'accounts') {
         if (req.method === 'GET') return await runtime.proxy('shortvideo', 'GET', '/api/accounts', undefined, url.search)
         if (req.method === 'POST') return await runtime.proxy('shortvideo', 'POST', '/api/accounts', data)
+      }
+      if (action === 'upload-base64' && req.method === 'POST') {
+        return await runtime.proxy('shortvideo', 'POST', '/api/publish/upload-base64', data)
       }
       if (action === 'account-delete' && req.method === 'DELETE') {
         if (!data.id) throw Object.assign(new Error('缺少账号 ID'), { status: 400 })
@@ -155,12 +166,20 @@ export function apply(ctx, config) {
       if (action === 'queue') return await runtime.proxy('shortvideo', 'GET', '/api/task-queue')
       if (action === 'run' && data.id) return await runtime.proxy('shortvideo', 'POST', `/api/publish/${encodeURIComponent(data.id)}/run-now`, {}, '', { timeoutMs: 30 * 60 * 1000 })
       if (action === 'cancel' && data.id) return await runtime.proxy('shortvideo', 'POST', `/api/publish/${encodeURIComponent(data.id)}/cancel`, {})
+      if (action === 'delete' && data.id) {
+        if (String(data.id).startsWith('batch-')) return await runtime.proxy('shortvideo', 'DELETE', `/api/publish/batches/${encodeURIComponent(data.id)}`)
+        return await runtime.proxy('shortvideo', 'DELETE', `/api/publish/${encodeURIComponent(data.id)}`)
+      }
       if (action === 'confirm' && req.method === 'POST' && data.id) return await runtime.proxy('shortvideo', 'POST', `/api/publish/${encodeURIComponent(data.id)}/confirm`, {})
       if (action === 'retry' && req.method === 'POST' && data.id) return await runtime.proxy('shortvideo', 'POST', `/api/publish/${encodeURIComponent(data.id)}/retry`, {})
       if (action === 'index') return await load(publishIndexFile, [])
       throw Object.assign(new Error('未知 publish 动作'), { status: 404 })
     }
     if (kind === 'dashboard') {
+      if (action === 'four-platform-data' && req.method === 'GET') {
+        await runtime.ensure('shortvideo')
+        return await runtime.proxy('shortvideo', 'GET', '/api/dashboard/data', undefined, url.search)
+      }
       if (action === 'shortvideo-overview') {
         await runtime.ensure('shortvideo')
         return await runtime.proxy('shortvideo', 'GET', '/api/overview/summary', undefined, url.search)
@@ -757,8 +776,8 @@ export function apply(ctx, config) {
     const pdRoutes = [
       ['runtime', 'status'], ['runtime', 'ensure'],
       ['publish', 'accounts'], ['publish', 'login-start'], ['publish', 'login-status'], ['publish', 'login-complete'],
-      ['publish', 'upload'], ['publish', 'account-delete'], ['publish', 'tasks'], ['publish', 'queue'], ['publish', 'run'], ['publish', 'cancel'], ['publish', 'confirm'], ['publish', 'retry'], ['publish', 'index'], ['publish', 'defaults'], ['publish', 'batches'], ['publish', 'batch'],
-      ['dashboard', 'shortvideo-overview'], ['dashboard', 'shortvideo-works'], ['dashboard', 'shortvideo-sync'], ['dashboard', 'shortvideo-social'], ['dashboard', 'shortvideo-monitors'], ['dashboard', 'shortvideo-monitor-contents'], ['dashboard', 'shortvideo-monitor-comments'], ['dashboard', 'shortvideo-export'], ['dashboard', 'shortvideo-health'],
+      ['publish', 'upload'], ['publish', 'upload-base64'], ['publish', 'account-delete'], ['publish', 'tasks'], ['publish', 'queue'], ['publish', 'run'], ['publish', 'cancel'], ['publish', 'delete'], ['publish', 'confirm'], ['publish', 'retry'], ['publish', 'index'], ['publish', 'defaults'], ['publish', 'batches'], ['publish', 'batch'],
+      ['dashboard', 'four-platform-data'], ['dashboard', 'shortvideo-overview'], ['dashboard', 'shortvideo-works'], ['dashboard', 'shortvideo-sync'], ['dashboard', 'shortvideo-social'], ['dashboard', 'shortvideo-monitors'], ['dashboard', 'shortvideo-monitor-contents'], ['dashboard', 'shortvideo-monitor-comments'], ['dashboard', 'shortvideo-export'], ['dashboard', 'shortvideo-health'],
       ['dashboard', 'gzh-status'], ['dashboard', 'gzh-overview'], ['dashboard', 'gzh-matrix'], ['dashboard', 'gzh-users'], ['dashboard', 'gzh-articles'],
       ['dashboard', 'gzh-messages'], ['dashboard', 'gzh-report'], ['dashboard', 'gzh-egress-ip'], ['dashboard', 'gzh-sync'], ['dashboard', 'gzh-demo'],
       ['dashboard', 'gzh-accounts'], ['dashboard', 'gzh-test'],
@@ -766,7 +785,7 @@ export function apply(ctx, config) {
     for (const [kind, action] of pdRoutes) {
       add({
         path: `${PREFIX}/${kind}/${action}`,
-        methods: action === 'account-delete' ? ['DELETE'] : action === 'defaults' ? ['GET', 'POST', 'PUT'] : ['GET', 'POST'],
+        methods: action === 'account-delete' || action === 'delete' ? ['DELETE', 'POST'] : action === 'defaults' ? ['GET', 'POST', 'PUT'] : ['GET', 'POST'],
         requestBody: kind === 'publish' && action === 'upload' ? 'streaming' : 'buffered',
         async fetch(req) {
           try {

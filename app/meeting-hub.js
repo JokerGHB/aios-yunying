@@ -88,7 +88,7 @@ export function createMeetingHub({ root, api, getPlans, render, refreshPlans, me
           : '未加载'
     const syncButtonLabel = syncStatus === 'loading' ? '同步中…' : syncStatus === 'idle' ? '加载会议' : syncStatus === 'error' ? '重试同步' : '刷新会议'
     const options = connections.map(connection => `<option value="${escapeHtml(connection.key)}" ${connection.key === selectedConnection ? 'selected' : ''}>${escapeHtml(connection.displayName || connection.name || connection.connectionName || connection.key)}</option>`).join('')
-    const card = meeting => `<article class="remote-meeting"><div><strong>${escapeHtml(meeting.title)}</strong><small>${escapeHtml(timeLabel(meeting))}${meeting.endAt ? ` - ${escapeHtml(timeLabel({ startAt: meeting.endAt }))}` : ''}${meeting.meetingCode ? ` · 会议号 ${escapeHtml(meeting.meetingCode)}` : ''}${meeting.status ? ` · ${escapeHtml(meeting.status)}` : ''}</small></div><div class="remote-meeting-actions">${meeting.joinUrl || meeting.meetingCode ? `<button data-meeting-join="${escapeHtml(meeting.id)}">打开腾讯会议</button>` : '<button disabled title="连接器未提供入会链接或会议号">无法进入</button>'}${meeting.meetingCode ? `<button data-meeting-copy="${escapeHtml(meeting.id)}">复制会议号</button>` : ''}${meeting.source === 'tencent' && !getPlans().some(plan => plan.meetingId && plan.meetingId === meeting.id) ? `<button data-meeting-add="${escapeHtml(meeting.id)}">加入日历</button>` : ''}</div></article>`
+    const card = meeting => `<article class="remote-meeting"><div><strong>${escapeHtml(meeting.title)}</strong><small>${escapeHtml(timeLabel(meeting))}${meeting.endAt ? ` - ${escapeHtml(timeLabel({ startAt: meeting.endAt }))}` : ''}${meeting.meetingCode ? ` · 会议号 ${escapeHtml(meeting.meetingCode)}` : ''}${meeting.status ? ` · ${escapeHtml(meeting.status)}` : ''}</small></div><div class="remote-meeting-actions">${meetingUrl(meeting) ? `<button data-meeting-join="${escapeHtml(meeting.id)}">打开腾讯会议</button>` : '<button disabled title="请先提交腾讯会议链接">请先提交会议链接</button>'}${meeting.meetingCode ? `<button data-meeting-copy="${escapeHtml(meeting.id)}">复制会议号</button>` : ''}${meeting.source === 'tencent' && !getPlans().some(plan => plan.meetingId && plan.meetingId === meeting.id) ? `<button data-meeting-add="${escapeHtml(meeting.id)}">加入日历</button>` : ''}</div></article>`
     const emptyText = syncStatus === 'idle'
       ? '点击「加载会议」才会同步腾讯会议，打开页面不会自动请求'
       : syncStatus === 'loading'
@@ -146,13 +146,21 @@ export function createMeetingHub({ root, api, getPlans, render, refreshPlans, me
     if (url) return openJoinUrl(url)
     const appUrl = tencentMeetingAppUrl(meeting?.meetingCode)
     if (!appUrl) return
-    let opened = false
+    // A custom protocol cannot be reliably probed from a browser: Chromium
+    // often reports success even when no desktop handler is installed. Assign
+    // it as the direct result of the click, then give the user a visible
+    // fallback instead of silently doing nothing.
     try {
-      const popup = window.open(appUrl, '_blank')
-      opened = Boolean(popup)
-      if (popup) popup.opener = null
+      // The calendar runs inside the workbench iframe. Navigate the top level
+      // browsing context so the desktop protocol handler is invoked outside
+      // the iframe instead of being treated as an iframe navigation.
+      const targetWindow = window.top || window
+      targetWindow.location.href = appUrl
+      await new Promise(resolve => setTimeout(resolve, 900))
     } catch {}
-    if (!opened) await copyToClipboard(meeting.meetingCode, '会议号')
+    await showDialog('正在打开腾讯会议', `<p>如果客户端没有自动启动，请先安装并登录腾讯会议，然后重新点击“打开腾讯会议”。</p><p>也可以复制会议号 <strong>${escapeHtml(meeting.meetingCode)}</strong>，在腾讯会议中选择“加入会议”。</p>`, '<button value="copy" class="primary">复制会议号</button><button value="close">关闭</button>').then(action => {
+      if (action === 'copy') return copyToClipboard(meeting.meetingCode, '会议号')
+    })
   }
   const maybeShowSummary = async () => {
     if (closed || summaryOpen || syncStatus === 'idle') return

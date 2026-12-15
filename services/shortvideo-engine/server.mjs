@@ -20,6 +20,7 @@ import { mergeKuaishouSync, kuaishouSummary } from './kuaishou-dashboard.mjs'
 import { mergeXiaohongshuSync, xiaohongshuSummary } from './xiaohongshu-dashboard.mjs'
 import { creatorHubSocialPlan } from './platform-social.mjs'
 import { matchCreatorHubAccount } from './creatorhub-account-match.mjs'
+import { buildDashboard, captureWorkHistory } from './dashboard-data.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const HOST = process.env.HOST || '127.0.0.1'
@@ -36,6 +37,7 @@ const FILES = {
   health: join(DATA_DIR, 'work-health.json'),
   logins: join(DATA_DIR, 'login-sessions.json'),
   social: join(DATA_DIR, 'account-social.json'),
+  workHistory: join(DATA_DIR, 'account-work-history.json'),
   monitors: join(DATA_DIR, 'monitor-targets.json'),
   monitorContents: join(DATA_DIR, 'monitor-contents.json'),
   monitorComments: join(DATA_DIR, 'monitor-comments.json'),
@@ -115,6 +117,7 @@ async function syncChannelsAccount(account) {
       await save(FILES.works, next.works)
       await save(FILES.snapshots, next.snapshots)
       await save(FILES.accounts, next.accounts)
+      await captureAccountWorkHistory(account.id)
       return { ok: true, synced: remote.works.length, complete: remote.complete,
         message: `已同步 ${remote.works.length} 条作品${remote.complete ? '（已确认全量）' : '（部分采集，账号总数以后台为准）'}` }
     })
@@ -148,6 +151,11 @@ async function resolveCreatorHubAccountId(account, platform) {
   Object.assign(account, { engineAccountId: matched.id, engineUid: matched.sec_uid || '', ready: true, status: 'connected' })
   if (stored) { Object.assign(stored, account); await save(FILES.accounts, storedAccounts) }
   return String(matched.id)
+}
+
+async function captureAccountWorkHistory(accountId) {
+  const [history, works] = await Promise.all([load(FILES.workHistory, []), load(FILES.works, [])])
+  await save(FILES.workHistory, captureWorkHistory(history, works.filter(item => item.accountId === accountId)))
 }
 
 async function syncKuaishouAccount(account) {
@@ -189,6 +197,7 @@ async function syncKuaishouAccount(account) {
       await save(FILES.works, merged.works)
       await save(FILES.snapshots, merged.snapshots)
       await save(FILES.accounts, merged.accounts)
+      await captureAccountWorkHistory(account.id)
       return { ok: true, synced: remote.fetched ?? remote.works.length, account: merged.account,
         message: `已同步 ${remote.fetched ?? remote.works.length} 条快手作品` }
     })
@@ -237,6 +246,7 @@ async function syncXiaohongshuAccount(account) {
       await save(FILES.works, merged.works)
       await save(FILES.snapshots, merged.snapshots)
       await save(FILES.accounts, merged.accounts)
+      await captureAccountWorkHistory(account.id)
       return { ok: true, synced: remote.fetched ?? remote.works.length, account: merged.account,
         message: `已同步 ${remote.fetched ?? remote.works.length} 篇小红书笔记` }
     })
@@ -296,8 +306,12 @@ async function tickAccountSync() {
   }
 }
 
-const pythonRuntime = createPythonRuntime({ requirements: join(HERE, 'requirements-min.txt') })
-const creatorHubRuntime = createPythonRuntime({ requirements: join(HERE, 'upstream', 'requirements.txt'), checkDeps: CREATORHUB_CHECK_DEPS, requireBundledBrowser: !systemChromeAvailable() })
+const bundledRuntimeOptions = {
+  bundledRoot: HERE,
+  offline: process.env.YUNYI_RELEASE_RUNTIME === '1',
+}
+const pythonRuntime = createPythonRuntime({ requirements: join(HERE, 'requirements-min.txt'), ...bundledRuntimeOptions })
+const creatorHubRuntime = createPythonRuntime({ requirements: join(HERE, 'upstream', 'requirements.txt'), checkDeps: CREATORHUB_CHECK_DEPS, requireBundledBrowser: !systemChromeAvailable(), ...bundledRuntimeOptions })
 const CREATORHUB_DIR = join(DATA_DIR, 'creatorhub')
 const CREATORHUB_CONFIG = join(CREATORHUB_DIR, 'config.json')
 
@@ -587,6 +601,7 @@ async function persistDouyinSync(account, sync) {
   await save(FILES.works, merged.works)
   await save(FILES.snapshots, merged.snapshots)
   await save(FILES.accounts, merged.accounts)
+  await captureAccountWorkHistory(account.id)
   return {
     ok: true,
     synced: sync.synced ?? merged.synced,
@@ -773,28 +788,32 @@ async function runPublishBatch(batchId) {
   batch.status = 'running'; batch.startedAt ||= new Date().toISOString()
   await save(FILES.publishBatches, batches)
   for (const child of [...batch.children].sort((a, b) => a.sortOrder - b.sortOrder)) {
-    if (child.status === 'published' || child.status === 'skipped' || child.status === 'blocked') continue
+    if (child.status === 'submitted' || child.status === 'published' || child.status === 'skipped' || child.status === 'blocked') continue
     child.status = 'publishing'; child.startedAt = new Date().toISOString()
     await save(FILES.publishBatches, batches)
     try {
       const response = await fetch(`http://${HOST}:${PORT}/api/publish`, {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ ...batch.payload, platform: child.platform, accountId: child.accountId }),
+        body: JSON.stringify({ ...batch.payload, ...(child.payload || {}), platform: child.platform, accountId: child.accountId }),
         signal: AbortSignal.timeout(PUBLISH_RUN_TIMEOUT_MS),
       })
       const data = await response.json().catch(() => ({}))
-      if (!response.ok) throw Object.assign(new Error(data.error || `发布失败 (${response.status})`), { code: data.code })
-      child.status = data.status === 'failed' ? 'failed' : 'published'
-      child.taskId = data.id; child.error = data.error || data.blockedReason || ''
+      if (!response.ok) throw Object.assign(new Error(data.error || `发布失败 (${response.status})`), { code: data.code, status: response.status })
+      child.taskId = data.id
+      child.taskStatus = data.status || 'pending'
+      child.error = data.error || data.blockedReason || ''
+      child.status = data.status === 'failed' ? 'failed' : data.status === 'uncertain' ? 'uncertain' : 'submitted'
     } catch (error) {
-      child.status = 'failed'; child.error = error.message || String(error)
-      batch.status = 'partial_failed'; batch.finishedAt = new Date().toISOString()
-      await save(FILES.publishBatches, batches)
-      return batch
+      // A transport error may occur after the engine accepted the task. Keep
+      // that result distinct so the queue can ask the user to verify it.
+      child.status = error.status ? 'failed' : 'uncertain'
+      child.error = error.message || String(error)
+      child.finishedAt = new Date().toISOString()
     }
     await save(FILES.publishBatches, batches)
   }
-  batch.status = batch.children.every(item => ['published', 'skipped'].includes(item.status)) ? 'completed' : 'partial_failed'
+  const hasFailures = batch.children.some(item => ['failed', 'blocked', 'uncertain'].includes(item.status))
+  batch.status = hasFailures ? 'partial_failed' : 'submitted'
   batch.finishedAt = new Date().toISOString()
   await save(FILES.publishBatches, batches)
   return batch
@@ -1056,8 +1075,26 @@ async function handle(req, res, url) {
       : (PLATFORMS.has(normalizePlatform(rawPlatform))
         ? decorated.filter((item) => normalizePlatform(item.platform) === normalizePlatform(rawPlatform))
         : decorated)
-    filtered.sort((a, b) => accountRecency(b) - accountRecency(a))
-    return json(res, 200, filtered)
+    filtered.sort((a, b) => {
+      // Prefer an account that is currently usable, then the most recently
+      // connected record.  This also makes the result deterministic when
+      // old login records were written more than once.
+      if (Boolean(a.ready) !== Boolean(b.ready)) return a.ready ? -1 : 1
+      return accountRecency(b) - accountRecency(a)
+    })
+    // A repeated login used to append another local row with the same
+    // platform and display name.  The publish selectors only display the
+    // name, so those rows looked like many different accounts.  Collapse
+    // duplicate labels at the API boundary while retaining the newest,
+    // usable record selected above.
+    const seenLabels = new Set()
+    const unique = filtered.filter((item) => {
+      const key = `${normalizePlatform(item.platform)}\u0000${String(item.name || '').trim()}`
+      if (seenLabels.has(key)) return false
+      seenLabels.add(key)
+      return true
+    })
+    return json(res, 200, unique)
   }
 
   if (req.method === 'POST' && path === '/api/accounts') {
@@ -1243,13 +1280,70 @@ async function handle(req, res, url) {
       const accounts = await load(FILES.accounts, [])
       const existing = accounts.find((item) => item.id === account.id)
       const merged = existing ? { ...existing, ...account, connectedAt: new Date().toISOString() } : { ...account, connectedAt: new Date().toISOString() }
-      await save(FILES.accounts, [merged, ...accounts.filter((item) => item.id !== account.id)])
+      const normalizedPlatform = normalizePlatform(session.platform)
+      const staleAccounts = accounts.filter((item) => normalizePlatform(item.platform) === normalizedPlatform && item.id !== merged.id)
+      const staleAccountIds = new Set(staleAccounts.flatMap(item => [item.id, item.engineAccountId].filter(value => value != null).map(String)))
+      const nextAccounts = [merged, ...accounts.filter((item) => (
+        item.id !== account.id
+        && !(normalizePlatform(item.platform) === normalizedPlatform && String(item.name || '').trim() === String(merged.name || '').trim())
+      ))]
+      await save(FILES.accounts, nextAccounts)
+      // A successful re-login creates/returns a new CreatorHub account id.
+      // Make it the default and move queued tasks off the stale account so a
+      // QR login actually repairs the publish queue the user is looking at.
+      const defaults = await getPublishDefaults()
+      defaults[normalizedPlatform] = merged.id
+      await save(FILES.publishDefaults, defaults)
+      const tasks = await load(FILES.tasks, [])
+      let tasksChanged = false
+      for (const task of tasks) {
+        if (normalizePlatform(task.platform) !== normalizedPlatform) continue
+        if (task.status === 'done' || task.status === 'published' || task.status === 'canceled') continue
+        if (staleAccountIds.has(String(task.accountId ?? task.account_id ?? ''))) {
+          task.accountId = merged.id
+          task.account_id = merged.id
+          if (task.status === 'failed' && /登录|重新/.test(String(task.error || task.blockedReason || ''))) {
+            task.status = 'pending'; task.error = ''; task.blockedReason = ''
+          }
+          tasksChanged = true
+        }
+      }
+      if (tasksChanged) await save(FILES.tasks, tasks)
+      let reboundCreatorHubTasks = 0
+      try {
+        const remoteTasks = await creatorHubFetch('GET', '/api/publish')
+        for (const task of Array.isArray(remoteTasks) ? remoteTasks : []) {
+          if (normalizePlatform(task.platform) !== normalizedPlatform) continue
+          const oldAccountId = String(task.accountId ?? task.account_id ?? '')
+          if (!staleAccountIds.has(oldAccountId)) continue
+          const authFailure = task.status === 'failed' && /登录|重新/.test(String(task.error || task.blockedReason || ''))
+          if (task.status !== 'pending' && !authFailure) continue
+          await creatorHubFetch('PUT', `/api/publish/${encodeURIComponent(task.id)}`, { account_id: merged.id })
+          reboundCreatorHubTasks += 1
+        }
+      } catch (error) {
+        console.warn(`[publish] account ${merged.id} connected, queued task rebind failed: ${error.message}`)
+      }
+      const batches = await load(FILES.publishBatches, [])
+      let batchesChanged = false
+      for (const batch of batches) {
+        for (const child of (batch.children || [])) {
+          if (normalizePlatform(child.platform) !== normalizedPlatform) continue
+          if (staleAccountIds.has(String(child.accountId ?? '')) && !child.taskId) {
+            child.accountId = merged.id; child.accountName = merged.name; batchesChanged = true
+            if (child.status === 'failed' && /登录|重新/.test(String(child.error || ''))) {
+              child.status = 'pending'; child.error = ''
+            }
+          }
+        }
+      }
+      if (batchesChanged) await save(FILES.publishBatches, batches)
       session.status = 'completed'; session.accountId = account.id; session.completedAt = new Date().toISOString()
       await save(FILES.logins, sessions)
       let sync = null
       try { sync = session.platform === 'shipinhao' ? await syncChannelsAccount(merged) : session.platform === 'kuaishou' ? await syncKuaishouAccount(merged) : await syncXiaohongshuAccount(merged) }
       catch (error) { sync = { ok: false, error: error.message, message: `账号已接入，首次同步未完成：${error.message}` } }
-      return json(res, 200, { session, account: merged, sync })
+      return json(res, 200, { session, account: merged, sync, reboundPublishTasks: reboundCreatorHubTasks })
     }
 
     // 抖音真扫码：若还在 waiting，先再 poll 一次
@@ -1419,17 +1513,41 @@ async function handle(req, res, url) {
       if (!platforms.length) return json(res, 400, { error: '请至少选择一个发布平台', code: 'NO_PLATFORMS' })
       const order = Array.isArray(body.platformOrder) ? body.platformOrder.map(normalizePlatform) : platforms
       const ordered = [...new Set([...order, ...platforms])].filter(p => platforms.includes(p))
-      const children = ordered.map((platform, index) => {
+      const videos = Array.isArray(body.videos) && body.videos.length
+        ? body.videos : [body]
+      if (videos.some(video => !Array.isArray(video.mediaPaths || video.media_paths)
+        || !(video.mediaPaths || video.media_paths).length)) {
+        return json(res, 400, { error: '请为每个视频选择素材', code: 'NO_MEDIA' })
+      }
+      const children = ordered.flatMap((platform, platformIndex) => {
         const requestedItem = (Array.isArray(body.platforms) ? body.platforms : []).find(item => normalizePlatform(typeof item === 'string' ? item : item.platform) === platform)
         const accountId = typeof requestedItem === 'object' && requestedItem.accountId ? requestedItem.accountId : defaults[platform]
         const account = accounts.find(item => String(item.id) === String(accountId) && accountReadyForPublish(item, platform))
-        return { id: randomUUID(), platform, accountId: account?.id || accountId || '', accountName: account?.name || '', sortOrder: index + 1, status: account ? 'pending' : 'blocked', error: account ? '' : '请先设置或授权默认账号' }
+        return videos.map((video, videoIndex) => ({
+          id: randomUUID(), platform, accountId: account?.id || accountId || '',
+          accountName: account?.name || '', sortOrder: platformIndex * videos.length + videoIndex + 1,
+          videoIndex, title: String(video.title || body.title || ''),
+          status: account ? 'pending' : 'blocked',
+          error: account ? '' : '请先设置或授权默认账号',
+          payload: {
+            title: String(video.title || body.title || ''),
+            desc: video.desc ?? body.desc ?? '', topics: video.topics ?? body.topics ?? [],
+            mediaType: video.mediaType || video.media_type || body.mediaType || body.media_type || 'video',
+            mediaPaths: video.mediaPaths || video.media_paths,
+            visibility: video.visibility || body.visibility || 'public',
+            allowSave: video.allowSave ?? video.allow_save ?? body.allowSave ?? body.allow_save ?? true,
+            scheduledAt: video.scheduledAt ?? video.scheduled_at ?? body.scheduledAt ?? body.scheduled_at ?? null,
+          },
+        }))
       })
-      const mediaPaths = Array.isArray(body.mediaPaths) ? body.mediaPaths : []
-      if (!mediaPaths.length) return json(res, 400, { error: '请先选择视频素材', code: 'NO_MEDIA' })
-      const batch = { id: `batch-${randomUUID()}`, status: 'queued', mode: body.mode === 'parallel' ? 'parallel' : 'serial', createdAt: new Date().toISOString(), title: String(body.title || ''), payload: { ...body, mediaPaths }, children }
+      const mediaPaths = Array.isArray(body.mediaPaths) ? body.mediaPaths : (videos[0].mediaPaths || videos[0].media_paths || [])
+      const batchPayload = { ...body, mediaPaths }
+      delete batchPayload.videos
+      const now = new Date().toISOString()
+      const hasPending = children.some(item => item.status === 'pending')
+      const batch = { id: `batch-${randomUUID()}`, status: hasPending ? 'queued' : 'partial_failed', mode: body.mode === 'parallel' ? 'parallel' : 'serial', createdAt: now, ...(!hasPending ? { finishedAt: now } : {}), title: String(body.title || ''), payload: batchPayload, children }
       batches.push(batch); await save(FILES.publishBatches, batches)
-      if (body.autoRun !== false && children.some(item => item.status === 'pending')) runPublishBatch(batch.id).catch(() => {})
+      if (body.autoRun !== false && hasPending) runPublishBatch(batch.id).catch(() => {})
       return json(res, 200, batch)
     }
   }
@@ -1439,6 +1557,20 @@ async function handle(req, res, url) {
     const id = decodeURIComponent(batchRun[1]); const batch = (await load(FILES.publishBatches, [])).find(item => item.id === id)
     if (!batch) return json(res, 404, { error: '批次不存在' })
     runPublishBatch(id).catch(() => {}); return json(res, 202, { ...batch, status: 'running' })
+  }
+  const batchDelete = /^\/api\/publish\/batches\/([^/]+)$/.exec(path)
+  if (req.method === 'DELETE' && batchDelete) {
+    const id = decodeURIComponent(batchDelete[1])
+    const batches = await load(FILES.publishBatches, [])
+    const batch = batches.find(item => item.id === id)
+    if (!batch) return json(res, 404, { error: '批次不存在' })
+    if (batch.status === 'running') return json(res, 409, { error: '批次正在执行，不能删除，请先停止任务', code: 'BATCH_RUNNING' })
+    batch.status = 'canceled'; batch.finishedAt = new Date().toISOString()
+    for (const child of batch.children || []) {
+      if (['queued', 'pending', 'publishing'].includes(child.status)) child.status = 'canceled'
+    }
+    await save(FILES.publishBatches, batches)
+    return json(res, 200, { ok: true, id, deleted: true })
   }
   if (req.method === 'GET' && /^\/api\/publish\/batches\/[^/]+$/.test(path)) {
     const id = decodeURIComponent(path.split('/').pop()); const batch = (await load(FILES.publishBatches, [])).find(item => item.id === id)
@@ -1511,6 +1643,27 @@ async function handle(req, res, url) {
   }
 
   const publishTaskMatch = /^\/api\/publish\/([^/]+)$/.exec(path)
+  if (req.method === 'DELETE' && publishTaskMatch) {
+    const id = decodeURIComponent(publishTaskMatch[1])
+    if (/^\d+$/.test(id)) {
+      try {
+        const result = await creatorHubFetch('DELETE', `/api/publish/${encodeURIComponent(id)}`)
+        return json(res, 200, result)
+      } catch (error) {
+        if (error?.status !== 404) throw error
+        const hidden = await load(FILES.hiddenPublishTasks, [])
+        if (!hidden.some(item => String(item) === String(id))) hidden.push(String(id))
+        await save(FILES.hiddenPublishTasks, hidden.slice(-1000))
+        return json(res, 200, { ok: true, id: Number(id), deleted: false, hidden: true })
+      }
+    }
+    const tasks = await load(FILES.tasks, [])
+    const index = tasks.findIndex(item => String(item.id) === String(id))
+    if (index < 0) return json(res, 404, { error: '任务不存在' })
+    tasks.splice(index, 1)
+    await save(FILES.tasks, tasks)
+    return json(res, 200, { ok: true, id, deleted: true })
+  }
   if (req.method === 'PUT' && publishTaskMatch) {
     const id = decodeURIComponent(publishTaskMatch[1])
     if (!/^\d+$/.test(id)) return json(res, 409, { error: '该旧任务尚未关联真实发布引擎，请重新创建发布任务', code: 'TASK_NOT_LINKED' })
@@ -1671,6 +1824,37 @@ async function handle(req, res, url) {
       ]),
       workItems: sortedWorks.slice(0, 20),
     })
+  }
+
+  if (req.method === 'GET' && path === '/api/dashboard/data') {
+    const [accounts, works, snapshots, oldHistory, monitors, publishTasks] = await Promise.all([
+      load(FILES.accounts, []), load(FILES.works, []), load(FILES.snapshots, []),
+      load(FILES.workHistory, []), load(FILES.monitors, []), load(FILES.tasks, []),
+    ])
+    const history = captureWorkHistory(oldHistory, works)
+    if (history.length !== oldHistory.length || history.some((row, i) => row !== oldHistory[i])) {
+      await save(FILES.workHistory, history)
+    }
+    let taskRows = publishTasks
+    if (accounts.some(account => account.engineAccountId)) {
+      try {
+        const remote = await creatorHubFetch('GET', '/api/publish', undefined, 30_000)
+        const links = new Map(accounts.filter(account => account.engineAccountId)
+          .map(account => [String(account.engineAccountId), account.id]))
+        const mapped = (Array.isArray(remote) ? remote : []).map(task => ({
+          id: task.id, platform: normalizePlatform(task.platform), accountId: links.get(String(task.account_id)) || null,
+          title: task.title || '', status: task.status || '', resultUrl: task.result_url || '',
+          createdAt: task.created_at || '', engineItemId: task.item_id || task.result_item_id || '',
+        })).filter(task => task.accountId)
+        taskRows = [...taskRows, ...mapped]
+      } catch (_) { /* work and account analytics remain available while publish history is offline */ }
+    }
+    try {
+      return json(res, 200, buildDashboard({ accounts, works, snapshots, history, monitors, comments: [], tasks: taskRows },
+        Object.fromEntries(url.searchParams), Date.now()))
+    } catch (error) {
+      return json(res, 400, { error: error.message })
+    }
   }
 
   if (req.method === 'GET' && path === '/api/account-works') {

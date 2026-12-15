@@ -73,8 +73,8 @@ async function showPage(page) {
     else {
       const frame = document.createElement('iframe')
       frame.className = 'demo-frame'
-      frame.title = '内容运营工作台'
-      frame.src = `./demo.html?page=${encodeURIComponent(page)}`
+      frame.title = page === 'dash' ? '四平台运营数据看板' : '内容运营工作台'
+      frame.src = page === 'dash' ? './four-platform-dashboard.html' : `./demo.html?page=${encodeURIComponent(page)}`
       frame.onload = () => { syncDemoTheme(); syncDemoAIState() }
       root.append(frame)
     }
@@ -83,6 +83,7 @@ async function showPage(page) {
 document.querySelectorAll('.nav').forEach((button) => button.addEventListener('click', () => showPage(button.dataset.page)))
 document.getElementById('ai-toggle').addEventListener('click', () => sendHost('toggle-ai'))
 window.addEventListener('message', (event) => {
+  if (event.origin === location.origin && event.source === document.querySelector('.demo-frame')?.contentWindow && event.data?.channel === 'dsh-yunying-workbench' && event.data.type === 'open-publish') { showPage('publish'); return }
   if (event.origin === location.origin && event.source === document.querySelector('.demo-frame')?.contentWindow && event.data?.channel === 'dsh-yunying-workbench' && ['open-ai', 'video-prompt'].includes(event.data.type)) { window.parent.postMessage(event.data, location.origin); return }
   if (event.origin !== location.origin || event.source !== window.parent || event.data?.channel !== 'dsh-yunying-workbench') return
   if (event.data.type === 'ai-state') {

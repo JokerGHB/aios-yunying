@@ -259,7 +259,9 @@ export function createRuntimeManager({ root }) {
     if (opts.stream) {
       init.headers = { ...init.headers, ...(opts.headers || {}) }
       init.body = body
-      init.duplex = 'half'
+      // Node fetch requires half-duplex for a Web ReadableStream request body.
+      // Keep Buffer/Uint8Array uploads compatible with older EasyWork runtimes.
+      if (!Buffer.isBuffer(body) && !(body instanceof Uint8Array)) init.duplex = 'half'
     } else if (body !== undefined && method !== 'GET' && method !== 'HEAD') {
       init.headers['content-type'] = 'application/json; charset=utf-8'
       init.body = JSON.stringify(body ?? {})

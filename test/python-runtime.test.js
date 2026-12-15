@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, readFile, writeFile, access, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createPythonRuntime, runtimeDirectory, runtimeError, runCommand, systemChromeAvailable } from '../services/shortvideo-engine/python-runtime.mjs'
+import { bundledBrowserPath, bundledPythonPath, createPythonRuntime, runtimeDirectory, runtimeError, runCommand, systemChromeAvailable } from '../services/shortvideo-engine/python-runtime.mjs'
 
 async function fixture(t) {
   const root = await mkdtemp(join(tmpdir(), 'sv-'))
@@ -14,6 +14,34 @@ async function fixture(t) {
 test('Windows runtime uses a stable short user directory independent of package generations', () => {
   assert.equal(runtimeDirectory({ LOCALAPPDATA: 'C:\\Users\\test\\AppData\\Local' }, 'win32'), join('C:\\Users\\test\\AppData\\Local', 'Yunyi', 'sv', 'v1'))
   assert.equal(runtimeDirectory({ YUNYI_SHORTVIDEO_RUNTIME_DIR: 'C:\\sv' }, 'win32'), 'C:\\sv')
+})
+
+test('bundled Python is preferred over the host interpreter', async (t) => {
+  const root = await fixture(t)
+  const bundled = join(root, 'python-runtime', 'Scripts', 'python.exe')
+  await mkdir(join(root, 'python-runtime', 'Scripts'), { recursive: true })
+  await writeFile(bundled, '')
+  assert.equal(bundledPythonPath(root, {}, 'win32'), bundled)
+  const calls = []
+  const runtime = createPythonRuntime({ root, platform: 'win32', requirements: 'requirements-min.txt', run: async (command, args) => {
+    calls.push({ command, args })
+    if (args.includes('-c') && args.at(-1).includes('raise RuntimeError')) throw new Error('missing bundled deps')
+    if (args.includes('venv')) return ''
+    if (args.includes('pip')) return ''
+    return ''
+  }, checkDeps: 'import sys; raise RuntimeError("test")' })
+  await assert.rejects(runtime.ensure(), /内置 Python 环境不完整/)
+  assert.equal(calls.some((call) => call.args.includes('venv')), false)
+  assert.ok(calls.every((call) => call.command === bundled))
+})
+
+test('bundled Chromium is preferred over the user cache', async (t) => {
+  const root = await fixture(t)
+  const browsers = join(root, 'browsers')
+  await mkdir(browsers, { recursive: true })
+  assert.equal(bundledBrowserPath(root), browsers)
+  const runtime = createPythonRuntime({ root: join(root, 'cache'), bundledRoot: root, env: {}, requirements: 'requirements-min.txt', run: async () => '' })
+  assert.equal(runtime.env.PLAYWRIGHT_BROWSERS_PATH, browsers)
 })
 
 test('detects installed system Chrome without searching outside known locations', async (t) => {

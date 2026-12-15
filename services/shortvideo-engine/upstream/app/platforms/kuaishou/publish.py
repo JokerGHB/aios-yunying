@@ -29,12 +29,17 @@ _IMAGE_TAB = (
 )
 _DESC_SEL = (
     '#work-description-edit',
+    '[data-testid*="description" i]',
+    '[class*="description" i][contenteditable="true"]',
     'div[contenteditable="true"][placeholder*="描述"]',
     'div[contenteditable="true"]',
     'textarea[placeholder*="描述"]',
+    'textarea[aria-label*="描述"]',
+    'input[placeholder*="描述"]',
     'textarea',
 )
-_VERIFY_KW = ("安全验证", "扫码验证", "短信验证", "验证码", "拖动滑块", "身份验证")
+_VERIFY_KW = ("安全验证", "扫码验证", "短信验证", "验证码", "拖动滑块", "身份验证",
+             "实名认证", "手机上实名认证", "扫码成功")
 _DEBUG_DIR = Path("./data/debug")
 
 
@@ -106,19 +111,27 @@ async def _click_first_visible(page, selectors, timeout=3000) -> bool:
 
 
 async def _fill_first(page, selectors, text, timeout=4000) -> bool:
-    for selector in selectors:
-        try:
-            editor = page.locator(selector).first
-            await editor.wait_for(state="visible", timeout=timeout)
-            await editor.click(timeout=timeout)
+    # Creator pages have shipped the editor both in the top document and in
+    # an iframe. Search every frame so a layout change cannot be reported as
+    # a false "description field missing" after a successful upload.
+    frames = [page, *list(page.frames)]
+    for frame in frames:
+        for selector in selectors:
             try:
-                await editor.fill(text, timeout=timeout)
+                loc = frame.locator(selector)
+                for index in range(await loc.count()):
+                    editor = loc.nth(index)
+                    if not await editor.is_visible():
+                        continue
+                    await editor.click(timeout=timeout)
+                    try:
+                        await editor.fill(text, timeout=timeout)
+                    except Exception:
+                        await frame.keyboard.press("Control+A")
+                        await frame.keyboard.type(text, delay=15)
+                    return True
             except Exception:
-                await page.keyboard.press("Control+A")
-                await page.keyboard.type(text, delay=15)
-            return True
-        except Exception:
-            continue
+                continue
     return False
 
 
@@ -132,6 +145,43 @@ async def _visible_text(page, keywords) -> str:
         except Exception:
             continue
     return ""
+
+
+async def _wait_for_login(page, timeout_ms: int = 300000) -> bool:
+    """Wait in the visible account window for an explicit user login."""
+    deadline = asyncio.get_running_loop().time() + timeout_ms / 1000
+    while asyncio.get_running_loop().time() < deadline:
+        url = (page.url or "").lower()
+        text = ""
+        try:
+            text = await page.locator("body").inner_text()
+        except Exception:
+            pass
+        if not ("passport" in url or "/login" in url
+                or "请先登录" in text or "扫码登录" in text
+                or "立即登录" in text):
+            return True
+        await page.wait_for_timeout(1000)
+    return False
+
+
+async def _wait_for_editor_or_verification(page, timeout_ms: int) -> tuple[bool, str]:
+    deadline = asyncio.get_running_loop().time() + timeout_ms / 1000
+    while asyncio.get_running_loop().time() < deadline:
+        for frame in [page, *list(page.frames)]:
+            for selector in _DESC_SEL:
+                try:
+                    loc = frame.locator(selector)
+                    for index in range(await loc.count()):
+                        if await loc.nth(index).is_visible():
+                            return True, ""
+                except Exception:
+                    continue
+        verification = await _visible_text(page, _VERIFY_KW)
+        if verification:
+            return False, verification
+        await page.wait_for_timeout(500)
+    return False, await _visible_text(page, _VERIFY_KW)
 
 
 async def _upload_files(page, media_type: str, files: List[str]) -> bool:
@@ -170,13 +220,15 @@ async def _upload_files(page, media_type: str, files: List[str]) -> bool:
 async def _wait_editor(page, timeout_ms: int) -> bool:
     deadline = asyncio.get_running_loop().time() + timeout_ms / 1000
     while asyncio.get_running_loop().time() < deadline:
-        for selector in _DESC_SEL:
-            try:
-                loc = page.locator(selector).first
-                if await loc.count() and await loc.is_visible():
-                    return True
-            except Exception:
-                continue
+        for frame in [page, *list(page.frames)]:
+            for selector in _DESC_SEL:
+                try:
+                    loc = frame.locator(selector)
+                    for index in range(await loc.count()):
+                        if await loc.nth(index).is_visible():
+                            return True
+                except Exception:
+                    continue
         await page.wait_for_timeout(500)
     return False
 
@@ -250,7 +302,7 @@ async def publish_kuaishou(mgr: BrowserManager, identity: Identity,
     # 当前发布页明确显示 0/500。
     body = body.strip()[:500]
 
-    ctx = await mgr.open_headed(identity)
+    ctx = await mgr.open_headed(identity, reuse=True)
     page = await ctx.new_page()
     ok, result_url, error = False, "", ""
     publish_response = {"seen": False, "ok": False, "message": "", "url": ""}
@@ -295,9 +347,15 @@ async def publish_kuaishou(mgr: BrowserManager, identity: Identity,
         except Exception:
             pass
         if ("passport" in page.url or "/login" in page.url
-                or "立即登录" in body_text):
+                or "立即登录" in body_text
+                or "扫码登录" in body_text
+                or "请先登录" in body_text):
             await _dump(page, "loggedout")
-            return False, "", "logged_out:快手创作平台未登录"
+            _log("快手账号需要登录，等待用户在可见窗口完成授权")
+            if not await _wait_for_login(page):
+                return False, "", "logged_out:在快手账号窗口完成登录后请重试"
+            await page.goto(PUBLISH_URL, wait_until="domcontentloaded", timeout=40000)
+            await page.wait_for_timeout(2500)
 
         if media_type == "images":
             if not await _click_first_visible(page, _IMAGE_TAB, timeout=3500):
@@ -309,11 +367,21 @@ async def publish_kuaishou(mgr: BrowserManager, identity: Identity,
             await _dump(page, "upload-failed")
             return False, "", "上传文件失败:未找到可用的快手上传入口"
 
+        # Kuaishou may require QR or real-name verification after upload.
+        # Keep the visible page open and wait for the modal to clear instead of
+        # misreporting the covered editor as a missing description field.
         editor_timeout = 120000 if media_type == "video" else 45000
-        if not await _wait_editor(page, editor_timeout):
-            await _dump(page, "no-editor")
-            return False, "", ("文件已选择，但上传后未进入编辑页。请查看弹出的快手窗口，"
-                                  "确认文件格式、尺寸或转码状态")
+        editor_ready, verification = await _wait_for_editor_or_verification(
+            page, editor_timeout)
+        if not editor_ready and verification:
+            _log(f"Kuaishou verification required: {verification}; waiting")
+            editor_ready, verification = await _wait_for_editor_or_verification(
+                page, 300000)
+        if not editor_ready:
+            await _dump(page, "verification-required" if verification else "no-editor")
+            if verification:
+                return False, "", f"platform_verification_required:{verification}; complete it in the visible window and retry"
+            return False, "", "File uploaded but the Kuaishou editor did not open; check transcoding status"
 
         if body and not await _fill_first(page, _DESC_SEL, body):
             await _dump(page, "no-editor-fill")
@@ -371,7 +439,9 @@ async def publish_kuaishou(mgr: BrowserManager, identity: Identity,
         error = f"发布异常: {exc!r}"
     finally:
         try:
-            await ctx.close()
+            await page.close()
         except Exception:
             pass
+        # Keep the account's headed context alive so its authenticated session
+        # is reused by the next task in a serial multi-video batch.
     return ok, result_url, error

@@ -3,6 +3,7 @@ const SERVICE = 'tencent_meeting_mcp'
 
 const asObject = value => value && typeof value === 'object' && !Array.isArray(value) ? value : {}
 const first = (...values) => values.find(value => value !== undefined && value !== null && value !== '')
+const meetingUrl = meeting => meeting?.joinUrl || meeting?.meetingUrl || (/^https?:\/\//i.test(meeting?.location || '') ? meeting.location : '')
 
 function parseResponse(value) {
   if (typeof value !== 'string') return value
@@ -194,7 +195,8 @@ export function mergeMeetings(localPlans = [], remoteMeetings = []) {
     if (!existing) { merged.set(key, { ...item, id: item.id || key, source: item.source || (remoteMeetings.includes(item) ? 'tencent' : 'local') }); continue }
     const preferred = item.source === 'local' || item.type === 'meeting' ? item : existing
     const fallback = preferred === item ? existing : item
-    merged.set(key, { ...fallback, ...existing, ...item, title: preferred.title || fallback.title, joinUrl: preferred.joinUrl || fallback.joinUrl, meetingCode: preferred.meetingCode || fallback.meetingCode, startAt: preferred.startAt || fallback.startAt, endAt: preferred.endAt || fallback.endAt })
+    const localUrl = meetingUrl(preferred) || meetingUrl(existing) || meetingUrl(fallback)
+    merged.set(key, { ...fallback, ...existing, ...item, title: preferred.title || fallback.title, joinUrl: preferred.joinUrl || item.joinUrl || localUrl, meetingUrl: preferred.meetingUrl || existing.meetingUrl || fallback.meetingUrl || localUrl, meetingCode: preferred.meetingCode || fallback.meetingCode, startAt: preferred.startAt || fallback.startAt, endAt: preferred.endAt || fallback.endAt })
   }
   return [...merged.values()].sort((a, b) => String(a.startAt || a.date || '').localeCompare(String(b.startAt || b.date || '')))
 }

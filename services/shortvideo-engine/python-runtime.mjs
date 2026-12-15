@@ -1,8 +1,9 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, open, readFile, rename, unlink } from 'node:fs/promises'
+import { mkdir, open, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import { delimiter, join, resolve } from 'node:path'
 import { homedir } from 'node:os'
+import { createHash } from 'node:crypto'
 
 export function runtimeDirectory(env = process.env, platform = process.platform) {
   if (env.YUNYI_SHORTVIDEO_RUNTIME_DIR) return resolve(env.YUNYI_SHORTVIDEO_RUNTIME_DIR)
@@ -10,6 +11,28 @@ export function runtimeDirectory(env = process.env, platform = process.platform)
     ? env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local')
     : env.XDG_CACHE_HOME || join(homedir(), '.cache')
   return join(base, 'Yunyi', 'sv', 'v1')
+}
+
+export function bundledPythonPath(root, env = process.env, platform = process.platform) {
+  const configured = env.YUNYI_SHORTVIDEO_PYTHON || env.YUNYI_BUNDLED_PYTHON
+  if (configured) return resolve(configured)
+  const executablePaths = platform === 'win32'
+    ? [join('python.exe'), join('Scripts', 'python.exe')]
+    : [join('bin', 'python3'), join('bin', 'python'), join('bin', 'python3.12')]
+  const candidates = [
+    ...executablePaths.map((path) => join(resolve(root), 'python-runtime', path)),
+    ...executablePaths.map((path) => join(resolve(root), 'bundled-python', path)),
+  ]
+  return candidates.find((candidate) => existsSync(candidate)) || null
+}
+
+export function bundledBrowserPath(root) {
+  const candidates = [
+    join(resolve(root), 'browsers'),
+    join(resolve(root), 'python-runtime', 'browsers'),
+    join(resolve(root), 'bundled-python', 'browsers'),
+  ]
+  return candidates.find((candidate) => existsSync(candidate)) || null
 }
 
 export function systemChromeAvailable(env = process.env, platform = process.platform) {
@@ -87,6 +110,13 @@ async function acquireLock(root) {
   }
 }
 
+async function installFingerprint(requirements, platform, bundledPython) {
+  const hash = createHash('sha256')
+  hash.update(`platform=${platform};python=${bundledPython || 'system'};`)
+  try { hash.update(await readFile(requirements)) } catch { hash.update(String(requirements || '')) }
+  return hash.digest('hex')
+}
+
 const CHECK_PYTHON = 'import sys; assert sys.prefix != sys.base_prefix, "Python is not running in a virtual environment"'
 const CHECK_DEPS = `import os, subprocess
 import curl_cffi
@@ -110,13 +140,21 @@ export function createPythonRuntime({
   root = runtimeDirectory(), platform = process.platform, env = process.env,
   requirements, run = runCommand, checkDeps = CHECK_DEPS,
   requireBundledBrowser = true,
+  bundledRoot = root,
+  offline = false,
 } = {}) {
   root = resolve(root)
+  bundledRoot = resolve(bundledRoot)
   const venv = join(root, 'venv')
-  const python = platform === 'win32' ? join(venv, 'Scripts', 'python.exe') : join(venv, 'bin', 'python')
+  const bundledPython = bundledPythonPath(bundledRoot, env, platform)
+  const usingBundledPython = Boolean(bundledPython)
+  const python = bundledPython || (platform === 'win32' ? join(venv, 'Scripts', 'python.exe') : join(venv, 'bin', 'python'))
+  const bootstrapPython = bundledPython || (platform === 'win32' ? 'python' : 'python3')
+  const marker = join(root, '.runtime-install.json')
+  const browserRoot = bundledBrowserPath(bundledRoot) || join(root, 'browsers')
   const environment = {
     ...env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8',
-    PLAYWRIGHT_BROWSERS_PATH: join(root, 'browsers'),
+    PLAYWRIGHT_BROWSERS_PATH: browserRoot,
   }
   // Do not inherit a host application's Python installation or virtualenv overrides.
   delete environment.PYTHONHOME
@@ -133,25 +171,37 @@ export function createPythonRuntime({
     try { await execute(python, ['-I', ...args], '检查 Python 环境失败'); return true } catch { return false }
   }
   async function bootstrap() {
+    if (offline && !usingBundledPython) {
+      throw new Error('发行版缺少内置 Python：请重新安装包含 python-runtime 的工作台安装包')
+    }
     await mkdir(root, { recursive: true })
     const unlock = await acquireLock(root)
     try {
-      if (!await check(['-c', CHECK_PYTHON])) {
+      if (!usingBundledPython && !await check(['-c', CHECK_PYTHON])) {
         // Preserve a broken environment for diagnosis; account data lives elsewhere.
         try { await rename(venv, join(root, `broken-${Date.now()}`)) } catch (error) {
           if (error.code !== 'ENOENT') throw error
         }
-        await execute(platform === 'win32' ? 'python' : 'python3', ['-m', 'venv', venv], '创建 Python 虚拟环境失败')
+        await execute(bootstrapPython, ['-m', 'venv', venv], '创建 Python 虚拟环境失败')
         await execute(python, ['-I', '-c', CHECK_PYTHON], '验证 Python 虚拟环境失败')
       }
-      if (!await check(['-m', 'pip', '--version'])) {
+      if (!usingBundledPython && !await check(['-m', 'pip', '--version'])) {
         await execute(python, ['-I', '-m', 'ensurepip', '--upgrade'], '自动修复 pip 失败')
         await execute(python, ['-I', '-m', 'pip', '--version'], '验证 pip 失败')
       }
+      const fingerprint = await installFingerprint(requirements, platform, bundledPython)
+      let markerMatches = false
+      try { markerMatches = JSON.parse(await readFile(marker, 'utf8')).fingerprint === fingerprint } catch {}
       if (!await check(['-c', checkDeps])) {
+        if (usingBundledPython || offline) {
+          throw new Error('发行包内置 Python 环境不完整：请重新安装完整工作台运行包（需包含依赖和 Chromium）')
+        }
         await execute(python, ['-I', '-m', 'pip', 'install', '--force-reinstall', '-r', requirements], '安装 Python 依赖失败')
         await execute(python, ['-I', '-m', 'patchright', 'install', 'chromium'], '安装 Chromium 失败')
         await execute(python, ['-I', '-c', checkDeps], '验证 Python 依赖和浏览器失败')
+        await writeFile(marker, JSON.stringify({ fingerprint, python: bundledPython || 'system' }))
+      } else if (usingBundledPython && !markerMatches) {
+        await writeFile(marker, JSON.stringify({ fingerprint, python: bundledPython }))
       }
     } finally { await unlock() }
   }

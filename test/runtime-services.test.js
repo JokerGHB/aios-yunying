@@ -51,4 +51,12 @@ test('runtime manager can start both local engines and proxy health', async (t) 
 
   const listed = await runtime.proxy('shortvideo', 'GET', '/api/accounts')
   assert.ok(listed.some((item) => item.id === accounts.id))
+
+  const dashboard = await runtime.proxy('shortvideo', 'GET', '/api/dashboard/data', undefined, '?platform=all&days=7')
+  assert.equal(dashboard.mode, 'real')
+  assert.equal(dashboard.accounts.length, 1)
+  assert.equal(dashboard.accounts[0].id, accounts.id)
+  assert.equal(dashboard.summary.fans, null)
+  assert.deepEqual(dashboard.works, [])
+
 })

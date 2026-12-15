@@ -1696,7 +1696,7 @@ class BrowserManager:
         """Backward-compatible alias for the former CDP-only collector."""
         return await self.collect_idle_sessions(now=now)
 
-    async def open_headed(self, identity: Identity) -> BrowserContext:
+    async def open_headed(self, identity: Identity, *, reuse: bool = False) -> BrowserContext:
         """Return the shared headed XHS context or a temporary legacy one."""
         if identity.platform == "xhs":
             snapshot = capture_window_snapshot(CHROMIUM_WINDOW_CLASSES)
@@ -1705,8 +1705,13 @@ class BrowserManager:
                                     CHROMIUM_WINDOW_CLASSES, "", 1.5)
             return ctx
         snapshot = capture_window_snapshot(CHROMIUM_WINDOW_CLASSES)
-        await self.close_context(identity.key)
-        ctx = await self._launch_persistent(identity, headless=False)
+        if reuse:
+            # Reuse the account's resident context. Closing and relaunching it
+            # for every video discards live login/verification state.
+            ctx = await self.context_for(identity)
+        else:
+            await self.close_context(identity.key)
+            ctx = await self._launch_persistent(identity, headless=False)
         await asyncio.to_thread(bring_window_to_front, snapshot,
                                 CHROMIUM_WINDOW_CLASSES, "", 1.5)
         return ctx
