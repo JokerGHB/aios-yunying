@@ -1,54 +1,28 @@
-import { access, mkdir, readFile, writeFile } from 'node:fs/promises'
-import { createHash } from 'node:crypto'
-import { join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { copyFile, mkdir, stat, writeFile } from 'node:fs/promises'
+import { dirname, isAbsolute, join, relative, sep } from 'node:path'
+import { RUNTIME_SCHEMA, RUNTIME_REQUIREMENTS, sha256File, validateRuntimeManifest } from '../services/shortvideo-engine/runtime-manifest.mjs'
+import { SERVICE, runtimeRoot, target, assertTarget, pythonPath, buildEnvironment, command } from './runtime-common.mjs'
 
-const root = resolve(fileURLToPath(new URL('..', import.meta.url)))
-const service = join(root, 'services', 'shortvideo-engine')
-const pythonRoot = join(service, 'python-runtime')
-const requirements = join(service, 'upstream', 'requirements.txt')
-const platform = process.env.RUNTIME_PLATFORM || process.platform
-const arch = process.env.RUNTIME_ARCH || process.arch
-
-if (platform !== process.platform) {
-  throw new Error(`请在目标平台执行：当前 ${process.platform}/${process.arch}，目标 ${platform}/${arch}`)
+assertTarget()
+const probe = JSON.parse(await command(pythonPath(), ['-I', join(SERVICE, 'check_runtime.py'), '--smoke'], { env: buildEnvironment(), capture: true }))
+const expectedMachine = process.arch === 'arm64' ? /^(arm64|aarch64)$/i : /^(amd64|x86_64)$/i
+if (!expectedMachine.test(probe.machine)) throw new Error(`Python 处理器架构错误：${probe.machine}`)
+const manifest = {
+  schema: RUNTIME_SCHEMA, platform: process.platform, arch: process.arch,
+  pythonVersion: probe.pythonVersion, offline: true, requirements: {}, artifacts: {},
+  dependencies: probe.dependencies,
 }
-
-const executable = platform === 'win32'
-  ? (await firstExisting(join(pythonRoot, 'python.exe'), join(pythonRoot, 'Scripts', 'python.exe')))
-  : (await firstExisting(join(pythonRoot, 'bin', 'python3'), join(pythonRoot, 'bin', 'python'), join(pythonRoot, 'bin', 'python3.12')))
-try { await access(executable) } catch {
-  throw new Error(`缺少内置 Python：${executable}\n请先准备 ${platform}/${arch} 的 Python 3.12 运行时`) 
+for (const path of RUNTIME_REQUIREMENTS) {
+  const destination = join(runtimeRoot, path)
+  await mkdir(dirname(destination), { recursive: true })
+  await copyFile(join(SERVICE, path), destination)
+  manifest.requirements[path] = await sha256File(destination)
 }
-const sitePackages = [
-  join(pythonRoot, 'Lib', 'site-packages'),
-  join(pythonRoot, 'lib', 'python3.12', 'site-packages'),
-]
-if (!(await anyExisting(sitePackages))) {
-  throw new Error('内置 Python 缺少 Lib/site-packages，请先离线安装 requirements.txt')
+for (const [name, path] of Object.entries(probe.artifacts)) {
+  const rel = relative(runtimeRoot, path)
+  if (!rel || isAbsolute(rel) || rel === '..' || rel.startsWith(`..${sep}`)) throw new Error(`发现运行包外部依赖：${name}`)
+  manifest.artifacts[name] = { path: rel.split(sep).join('/'), size: (await stat(path)).size, sha256: await sha256File(path) }
 }
-try { await access(join(service, 'browsers')) } catch {
-  throw new Error('缺少 services/shortvideo-engine/browsers，请先执行 patchright install chromium')
-}
-const hash = createHash('sha256').update(await readFile(requirements)).digest('hex')
-await mkdir(service, { recursive: true })
-await writeFile(join(service, 'runtime-manifest.json'), JSON.stringify({
-  schema: 1, platform, arch, python: '3.12', requirementsSha256: hash,
-  bundledPython: executable,
-  offline: true,
-}, null, 2) + '\n')
-console.log(`Prepared runtime manifest for ${platform}/${arch}`)
-
-async function firstExisting(...paths) {
-  for (const path of paths) {
-    try { await access(path); return path } catch {}
-  }
-  return paths[0]
-}
-
-async function anyExisting(paths) {
-  for (const path of paths) {
-    try { await access(path); return true } catch {}
-  }
-  return false
-}
+await writeFile(join(runtimeRoot, 'runtime-manifest.json'), JSON.stringify(manifest, null, 2) + '\n')
+await validateRuntimeManifest(runtimeRoot, { verifyHashes: true })
+console.log(`运行时就绪：${target}，Python ${probe.pythonVersion}，${Object.keys(probe.dependencies).length} 个依赖；Chromium 启动通过`)

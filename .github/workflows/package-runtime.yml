@@ -1,0 +1,38 @@
+name: Build Easywork platform packages
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: win32-x64
+          - os: macos-15
+            target: darwin-arm64
+          - os: macos-15-intel
+            target: darwin-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Confirm native architecture
+        run: node -e "if (process.platform + '-' + process.arch !== '${{ matrix.target }}') process.exit(1)"
+      - name: Build and verify relocated package
+        run: npm run build:release
+        env:
+          EASYWORK_PACKAGE_DIR: ${{ github.workspace }}/build/packages
+      - uses: actions/upload-artifact@v4
+        with:
+          name: easywork-${{ matrix.target }}
+          path: |
+            build/packages/*.tgz
+            build/packages/*.sha256
+          if-no-files-found: error

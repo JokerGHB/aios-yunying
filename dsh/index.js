@@ -14,6 +14,7 @@ import { normalizeMeetingReminderState } from './meeting-reminder-state.js'
 import { validateVideoResult } from './video-data.js'
 import { createHotTopics } from './hot-topics.js'
 import { createRuntimeManager } from './runtime-manager.js'
+import { createPythonRuntime } from '../services/shortvideo-engine/python-runtime.mjs'
 
 export const name = 'dsh-yunying-workbench'
 export const inject = ['connection', 'tools', 'systemPrompt']
@@ -50,6 +51,11 @@ export function apply(ctx, config) {
   const hotTopicsFile = join(root, 'hot-topics.json')
   const hotTopics = createHotTopics({ readCache: () => load(hotTopicsFile, null), writeCache: value => save(hotTopicsFile, value) })
   const runtime = createRuntimeManager({ root })
+  const articleRuntime = createPythonRuntime({
+    bundledRoot: resolve(APP, '../services/shortvideo-engine'),
+    requirements: resolve(APP, '../services/shortvideo-engine/requirements-min.txt'),
+    requireBundledBrowser: false,
+  })
   const publishIndexFile = join(root, 'publish', 'tasks-index.json')
   const liveBySession = new Map()
   const liveByArticle = new Map()
@@ -701,7 +707,12 @@ export function apply(ctx, config) {
       const version = task.id, dir = join(root, 'article-versions', task.articleId, version)
       await mkdir(dir, { recursive: true }); const input = join(dir, 'article.json'); await save(input, payload)
       const delivery = join(dir, 'delivery')
-      try { await runFile('python3', [join(SKILL, 'scripts/build_article.py'), input, '--output-dir', delivery], { timeout: 120000, maxBuffer: 1024 * 1024 }) }
+      try {
+        await articleRuntime.ensure()
+        await runFile(articleRuntime.python, [join(SKILL, 'scripts/build_article.py'), input, '--output-dir', delivery], {
+          timeout: 120000, maxBuffer: 1024 * 1024, env: articleRuntime.env, windowsHide: true,
+        })
+      }
       catch (e) {
         if (live?.id === task.id) { live.status = 'failed'; live.message = '排版失败，请在对话中查看原因并重试。' }
         await exclusive(async () => { const tasks = await load(generationFile, []), current = tasks.find(item => item.id === task.id); if (current) { current.status = 'failed'; current.error = String(e.stderr || e.message).slice(0, 1000); current.failedAt = new Date().toISOString(); await save(generationFile, tasks) } })

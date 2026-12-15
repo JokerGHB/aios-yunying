@@ -2,3 +2,8 @@ teacher/
 
 __pycache__/
 *.pyc
+build/runtime/
+build/downloads/
+build/packages/
+build/staging/
+build/smoke/

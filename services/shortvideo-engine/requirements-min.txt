@@ -1,2 +1,2 @@
-curl_cffi>=0.15.0
+curl_cffi==0.15.0
 patchright==1.61.2

@@ -503,7 +503,7 @@ class BrowserManager:
         账号 UA 池写死了 Chrome 版本,但真实内核可能是另一版本 —— 二者不一致时,
         Sec-CH-UA 请求头 / navigator.userAgentData 由真实内核发出,会和 UA 字符串对不上,
         成为自动化特征。这里读一次真实 UA,后续把账号 UA 的版本号归一到它。"""
-        for channel in ("chrome", None):
+        for channel in ((None,) if os.environ.get("YUNYI_BUNDLED_BROWSER") else ("chrome", None)):
             launch_kwargs: Dict[str, Any] = {
                 "headless": True,
             }

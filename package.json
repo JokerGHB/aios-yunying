@@ -1,7 +1,7 @@
 {
   "name": "dsh-yunying-workbench",
-  "version": "0.1.49",
-  "description": "DSH 内容运营工作台",
+  "version": "0.1.50",
+  "description": "Easywork 内容运营工作台",
   "repository": {
     "type": "git",
     "url": "https://github.com/aios/dsh-yunying-workbench"
@@ -39,8 +39,12 @@
     "test": "node --test test/*.test.js",
     "verify": "node scripts/verify.mjs",
     "build:local": "node scripts/build-local.mjs",
+    "build:release": "node scripts/build-release.mjs",
+    "test:release": "node scripts/test-release.mjs",
+    "prepack": "node scripts/prepack.mjs",
     "prepare:runtime": "node scripts/prepare-runtime.mjs",
-    "prepare:runtime:mac": "bash scripts/bootstrap-platform-runtime.sh"
+    "prepare:runtime:mac": "node scripts/bootstrap-runtime.mjs",
+    "bootstrap:runtime": "node scripts/bootstrap-runtime.mjs"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.2",

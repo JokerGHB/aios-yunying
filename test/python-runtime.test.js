@@ -5,6 +5,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { bundledBrowserPath, bundledPythonPath, createPythonRuntime, runtimeDirectory, runtimeError, runCommand, systemChromeAvailable } from '../services/shortvideo-engine/python-runtime.mjs'
 
+// These legacy bootstrap tests exercise the explicit source-development mode.
+const developmentRuntime = (options) => createPythonRuntime({ offline: false, ...options })
+
 async function fixture(t) {
   const root = await mkdtemp(join(tmpdir(), 'sv-'))
   t.after(() => rm(root, { recursive: true, force: true }))
@@ -23,7 +26,7 @@ test('bundled Python is preferred over the host interpreter', async (t) => {
   await writeFile(bundled, '')
   assert.equal(bundledPythonPath(root, {}, 'win32'), bundled)
   const calls = []
-  const runtime = createPythonRuntime({ root, platform: 'win32', requirements: 'requirements-min.txt', run: async (command, args) => {
+  const runtime = developmentRuntime({ root, platform: 'win32', requirements: 'requirements-min.txt', run: async (command, args) => {
     calls.push({ command, args })
     if (args.includes('-c') && args.at(-1).includes('raise RuntimeError')) throw new Error('missing bundled deps')
     if (args.includes('venv')) return ''
@@ -40,7 +43,7 @@ test('bundled Chromium is preferred over the user cache', async (t) => {
   const browsers = join(root, 'browsers')
   await mkdir(browsers, { recursive: true })
   assert.equal(bundledBrowserPath(root), browsers)
-  const runtime = createPythonRuntime({ root: join(root, 'cache'), bundledRoot: root, env: {}, requirements: 'requirements-min.txt', run: async () => '' })
+  const runtime = developmentRuntime({ root: join(root, 'cache'), bundledRoot: root, env: {}, requirements: 'requirements-min.txt', run: async () => '' })
   assert.equal(runtime.env.PLAYWRIGHT_BROWSERS_PATH, browsers)
 })
 
@@ -59,7 +62,7 @@ function simulatedRuntime(root, options = {}) {
   let depsOk = options.depsOk ?? false
   let installs = 0
   const calls = []
-  const runtime = createPythonRuntime({ root, requirements: 'requirements-min.txt', requireBundledBrowser: options.requireBundledBrowser, run: async (command, args, execOptions) => {
+  const runtime = developmentRuntime({ root, requirements: 'requirements-min.txt', requireBundledBrowser: options.requireBundledBrowser, run: async (command, args, execOptions) => {
     calls.push({ command, args, options: execOptions })
     await new Promise((done) => setTimeout(done, 2))
     const text = args.join(' ')
@@ -129,8 +132,8 @@ test('independent runtime instances serialize shared environment initialization'
     await new Promise(done => setTimeout(done, 5))
     active--
   }
-  const a = createPythonRuntime({ root, run })
-  const b = createPythonRuntime({ root, run })
+  const a = developmentRuntime({ root, run })
+  const b = developmentRuntime({ root, run })
   await Promise.all([a.ensure(), b.ensure()])
   assert.equal(maximum, 1)
 })
@@ -147,7 +150,7 @@ test('real Python venv created without pip is repaired successfully', async (t) 
   const hostPython = process.platform === 'win32' ? 'python' : 'python3'
   await runCommand(hostPython, ['-m', 'venv', '--without-pip', join(root, 'venv')], { cwd: root })
   let repaired = false
-  const runtime = createPythonRuntime({ root, requireBundledBrowser: false, run: async (command, args, options) => {
+  const runtime = developmentRuntime({ root, requireBundledBrowser: false, checkDeps: 'import sys', run: async (command, args, options) => {
     // Package downloads are covered separately; this regression exercises real ensurepip.
     if (args.includes('--force-reinstall')) return ''
     const output = await runCommand(command, args, options)

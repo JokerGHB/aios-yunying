@@ -308,7 +308,7 @@ async function tickAccountSync() {
 
 const bundledRuntimeOptions = {
   bundledRoot: HERE,
-  offline: process.env.YUNYI_RELEASE_RUNTIME === '1',
+  offline: process.env.YUNYI_RELEASE_RUNTIME === '1' || process.env.YUNYI_ALLOW_SYSTEM_PYTHON !== '1',
 }
 const pythonRuntime = createPythonRuntime({ requirements: join(HERE, 'requirements-min.txt'), ...bundledRuntimeOptions })
 const creatorHubRuntime = createPythonRuntime({ requirements: join(HERE, 'upstream', 'requirements.txt'), checkDeps: CREATORHUB_CHECK_DEPS, requireBundledBrowser: !systemChromeAvailable(), ...bundledRuntimeOptions })

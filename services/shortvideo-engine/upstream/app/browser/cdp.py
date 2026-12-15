@@ -168,6 +168,9 @@ class ChromeLocator:
         self.which = which or shutil.which
 
     def find(self) -> Path | None:
+        bundled = self.environ.get("yunyi_bundled_browser")
+        if bundled:
+            return Path(bundled) if self.exists(bundled) else None
         candidates: list[Path] = []
         if self.system == "Windows":
             for env_name in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):

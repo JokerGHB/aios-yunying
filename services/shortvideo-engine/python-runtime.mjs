@@ -1,9 +1,10 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, open, readFile, rename, unlink, writeFile } from 'node:fs/promises'
-import { delimiter, join, resolve } from 'node:path'
+import { delimiter, dirname, join, resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { createHash } from 'node:crypto'
+import { runtimePath, validateRuntimeManifest } from './runtime-manifest.mjs'
 
 export function runtimeDirectory(env = process.env, platform = process.platform) {
   if (env.YUNYI_SHORTVIDEO_RUNTIME_DIR) return resolve(env.YUNYI_SHORTVIDEO_RUNTIME_DIR)
@@ -118,7 +119,8 @@ async function installFingerprint(requirements, platform, bundledPython) {
 }
 
 const CHECK_PYTHON = 'import sys; assert sys.prefix != sys.base_prefix, "Python is not running in a virtual environment"'
-const CHECK_DEPS = `import os, subprocess
+export const CHECK_DEPS = `import os, subprocess, sys
+assert sys.version_info[:2] == (3, 12), 'Python 3.12 required'
 import curl_cffi
 from importlib.metadata import version
 from patchright.sync_api import sync_playwright
@@ -129,7 +131,7 @@ driver, cli = compute_driver_executable()
 assert os.path.isfile(cli), 'Patchright CLI missing'
 subprocess.run([str(driver), '--version'], check=True)
 `
-const CHECK_BROWSER = `import os
+export const CHECK_BROWSER = `import os
 from patchright.sync_api import sync_playwright
 with sync_playwright() as p:
     assert os.path.isfile(p.chromium.executable_path), 'Chromium missing'
@@ -137,16 +139,17 @@ with sync_playwright() as p:
 export const CREATORHUB_CHECK_DEPS = `${CHECK_DEPS.replace('from patchright.sync_api import sync_playwright', '')}\nimport fastapi, sqlmodel, yaml, multipart, PIL, cv2`
 
 export function createPythonRuntime({
-  root = runtimeDirectory(), platform = process.platform, env = process.env,
+  root = runtimeDirectory(), platform = process.platform, arch = process.arch, env = process.env,
   requirements, run = runCommand, checkDeps = CHECK_DEPS,
   requireBundledBrowser = true,
   bundledRoot = root,
-  offline = false,
+  offline = env.YUNYI_RELEASE_RUNTIME === '1' || env.YUNYI_ALLOW_SYSTEM_PYTHON !== '1',
 } = {}) {
   root = resolve(root)
   bundledRoot = resolve(bundledRoot)
   const venv = join(root, 'venv')
-  const bundledPython = bundledPythonPath(bundledRoot, env, platform)
+  // A release must not inherit a developer's Python override or cached venv.
+  const bundledPython = bundledPythonPath(bundledRoot, offline ? {} : env, platform)
   const usingBundledPython = Boolean(bundledPython)
   const python = bundledPython || (platform === 'win32' ? join(venv, 'Scripts', 'python.exe') : join(venv, 'bin', 'python'))
   const bootstrapPython = bundledPython || (platform === 'win32' ? 'python' : 'python3')
@@ -154,11 +157,13 @@ export function createPythonRuntime({
   const browserRoot = bundledBrowserPath(bundledRoot) || join(root, 'browsers')
   const environment = {
     ...env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8',
+    PYTHONNOUSERSITE: '1', PYTHONDONTWRITEBYTECODE: '1',
     PLAYWRIGHT_BROWSERS_PATH: browserRoot,
   }
   // Do not inherit a host application's Python installation or virtualenv overrides.
-  delete environment.PYTHONHOME
-  delete environment.PYTHONPATH
+  for (const key of Object.keys(environment)) {
+    if (/^(PYTHONHOME|PYTHONPATH|PYTHONUSERBASE|VIRTUAL_ENV|__PYVENV_LAUNCHER__|PLAYWRIGHT_NODEJS_PATH|NODE_OPTIONS|NODE_PATH)$/i.test(key)) delete environment[key]
+  }
   let pending
   const execute = async (command, args, label) => {
     // CreatorHub can use an installed system Chrome; only the Douyin bridge needs bundled Chromium.
@@ -173,6 +178,19 @@ export function createPythonRuntime({
   async function bootstrap() {
     if (offline && !usingBundledPython) {
       throw new Error('发行版缺少内置 Python：请重新安装包含 python-runtime 的工作台安装包')
+    }
+    if (offline) {
+      const manifest = await validateRuntimeManifest(bundledRoot, { platform, arch })
+      if (resolve(python) !== runtimePath(bundledRoot, manifest.artifacts.python.path)) {
+        throw new Error('运行包内置 Python 路径与清单不一致，请重新安装完整工作台运行包')
+      }
+      environment.PLAYWRIGHT_NODEJS_PATH = runtimePath(bundledRoot, manifest.artifacts.node.path)
+      environment.YUNYI_BUNDLED_BROWSER = runtimePath(bundledRoot, manifest.artifacts.browser.path)
+      environment.IMAGEIO_FFMPEG_EXE = runtimePath(bundledRoot, manifest.artifacts.ffmpeg.path)
+      // PyExecJS also needs Node. Use Patchright's bundled Node, even on a clean machine.
+      const pathKey = Object.keys(environment).find(key => key.toUpperCase() === 'PATH') || 'PATH'
+      const nodeDir = dirname(environment.PLAYWRIGHT_NODEJS_PATH)
+      environment[pathKey] = [nodeDir, ...(environment[pathKey] || '').split(delimiter).filter(path => path !== nodeDir)].join(delimiter)
     }
     await mkdir(root, { recursive: true })
     const unlock = await acquireLock(root)
@@ -192,7 +210,9 @@ export function createPythonRuntime({
       const fingerprint = await installFingerprint(requirements, platform, bundledPython)
       let markerMatches = false
       try { markerMatches = JSON.parse(await readFile(marker, 'utf8')).fingerprint === fingerprint } catch {}
-      if (!await check(['-c', checkDeps])) {
+      const depsReady = await check(['-c', checkDeps])
+      const browserReady = !(offline || requireBundledBrowser) || await check(['-c', CHECK_BROWSER])
+      if (!depsReady || !browserReady) {
         if (usingBundledPython || offline) {
           throw new Error('发行包内置 Python 环境不完整：请重新安装完整工作台运行包（需包含依赖和 Chromium）')
         }
