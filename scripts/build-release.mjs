@@ -1,7 +1,7 @@
 import { cp, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
 import { join, resolve, relative, sep } from 'node:path'
 import { validateRuntimeManifest, sha256File } from '../services/shortvideo-engine/runtime-manifest.mjs'
-import { ROOT, runtimeRoot, target, assertTarget, command, packageInfo } from './runtime-common.mjs'
+import { ROOT, runtimeRoot, target, assertTarget, command, packageInfo, pythonPath, buildEnvironment } from './runtime-common.mjs'
 
 assertTarget()
 try {
@@ -41,7 +41,11 @@ try {
   await cp(runtimeRoot, service, { recursive: true, dereference: true,
     filter: path => !/(^|[\\/])__pycache__([\\/]|$)|\.py[co]$/.test(path) })
   await validateRuntimeManifest(service, { verifyHashes: true })
-  await command('tar', ['-czf', pending, '-C', staging, 'package'])
+  // Windows' system tar can crash while compressing large Chromium bundles.
+  // Use the verified bundled interpreter's standard library on every platform.
+  await command(pythonPath(), ['-I', '-c',
+    'import sys, tarfile; archive = tarfile.open(sys.argv[1], "w:gz", compresslevel=6); archive.add(sys.argv[2], arcname="package"); archive.close()',
+    pending, packageRoot], { env: buildEnvironment() })
   // Verify the archive after relocation, before making it available to installers.
   await command(process.execPath, [join(ROOT, 'scripts', 'test-release.mjs'), pending])
   await rename(pending, archive)
