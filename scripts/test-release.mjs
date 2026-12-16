@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { ROOT, command } from './runtime-common.mjs'
+import { ROOT, command, extractReleaseArchive } from './runtime-common.mjs'
 
 const archive = process.argv[2]
 if (!archive) throw new Error('用法：node scripts/test-release.mjs <安装包.tgz>')
@@ -10,7 +10,7 @@ const parent = join(ROOT, 'build', 'smoke')
 await mkdir(parent, { recursive: true })
 const temp = await mkdtemp(join(parent, 'relocated space-'))
 try {
-  await command('tar', ['-xzf', resolve(archive), '-C', temp])
+  await extractReleaseArchive(archive, temp)
   const service = join(temp, 'package', 'services', 'shortvideo-engine')
   const { validateRuntimeManifest } = await import(pathToFileURL(join(service, 'runtime-manifest.mjs')))
   const { createPythonRuntime, CREATORHUB_CHECK_DEPS } = await import(pathToFileURL(join(service, 'python-runtime.mjs')))

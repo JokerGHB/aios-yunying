@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { join, resolve, toNamespacedPath } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)))
@@ -38,6 +38,20 @@ export async function command(file, args, { cwd = ROOT, env = process.env, captu
     child.on('error', reject)
     child.on('close', code => code === 0 ? done(output.trim()) : reject(new Error(`${file} 执行失败 (${code})\n${errors}`)))
   })
+}
+
+export async function extractReleaseArchive(archive, destination, { run = command } = {}) {
+  // Use the same verified interpreter as the packer; Windows' system tar can crash.
+  // Namespaced paths let Python extract deeply nested files on Windows.
+  await run(pythonPath(), ['-I', '-c', [
+    'import os, sys, tarfile',
+    'def member_filter(member, path):',
+    '    member = tarfile.data_filter(member, path)',
+    // extractall also uses member.name when restoring directory attributes.
+    '    return member.replace(name=os.path.normpath(member.name)) if os.name == "nt" else member',
+    'with tarfile.open(sys.argv[1], "r:gz") as archive:',
+    '    archive.extractall(sys.argv[2], filter=member_filter)',
+  ].join('\n'), toNamespacedPath(resolve(archive)), toNamespacedPath(resolve(destination))], { env: buildEnvironment() })
 }
 
 export async function packageInfo() {
